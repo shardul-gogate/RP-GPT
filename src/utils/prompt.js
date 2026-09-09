@@ -82,19 +82,16 @@ const buildGamePrompt = (summary, messages, quests, plotPoints, gameState) => {
   console.log("# of Triggered Plot Points:", triggeredPlotPoints.length);
   const plotPointText = triggeredPlotPoints.map(plotPoint => `- ${plotPoint.description}`).join("\n");
 
-  const prompt = `
-${summaryText ? `Previous story summary: ${summaryText}` : ''}
+  const sections = [
+    summaryText && `Previous story summary:\n${summaryText}`,
+    activeQuestsText && `Active Quests:\n${activeQuestsText}`,
+    plotPointText && `Relevant Context:\n${plotPointText}`,
+    `Day and Time: ${gameState.dayAndDate} - ${gameState.timeOfDay}`,
+    contextMessages && `Story:\n${contextMessages}`,
+    `Prompt: ${latestInput}`,
+  ].filter(Boolean);
 
-Story: ${contextMessages}
-${activeQuestsText ? `\nActive Quests:
-${activeQuestsText}` : ''}
-${plotPointText ? `\nRelevant Context:
-${plotPointText}` : ''}
-
-Day and Time: ${gameState.dayAndDate} - ${gameState.timeOfDay}
-
-Prompt: ${latestInput}
-`;
+  const prompt = sections.join("\n\n");
   console.log(prompt);
   return prompt;
 }
