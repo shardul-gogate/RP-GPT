@@ -1,19 +1,9 @@
-import defaultClient from '../utils/ollamaClient.js';
+import defaultClient, { publicUrl, redact } from '../utils/ollamaClient.js';
+
+export { publicUrl };
 import { ApiPaths, Ollama_Host_URL } from '../utils/constants.js';
 
 let activeStream = null;
-
-// The URL shown to the user: credentials, if any were put in OLLAMA_URL, are removed.
-export const publicUrl = (raw) => {
-  try {
-    const u = new URL(raw);
-    u.username = '';
-    u.password = '';
-    return u.toString().replace(/\/$/, '');
-  } catch {
-    return 'invalid OLLAMA_URL';
-  }
-};
 
 // client and healthTimeoutMs are injectable so tests need no network.
 export default function register(app, { client = defaultClient, healthTimeoutMs = 2000 } = {}) {
@@ -48,7 +38,7 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
       res.status(500).json({
         ok: false,
         message: 'Failed to retrieve Ollama models. Is Ollama running?',
-        error: err.message,
+        error: redact(err.message),
       });
     }
   });
@@ -87,7 +77,7 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
           .json({
             ok: false,
             message: "An unexpected error occurred",
-            error: err.message,
+            error: redact(err.message),
           });
       } else {
         console.error("An error occurred after headers were sent:", err);
