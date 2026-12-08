@@ -1,0 +1,120 @@
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import SavedGamesModal from "./SavedGamesModal";
+import { SmallModalTypEnum } from "../utils/enums";
+
+const saves = [
+  { name: "alpha", modified: "2024-02-01T00:00:00.000Z" },
+  { name: "beta", modified: "2024-01-01T00:00:00.000Z" },
+];
+
+let listGames, renameGame, deleteGame, onConfirm, onCancel;
+beforeEach(() => {
+  listGames = jest.fn().mockResolvedValue(saves);
+  renameGame = jest.fn().mockResolvedValue(true);
+  deleteGame = jest.fn().mockResolvedValue(true);
+  onConfirm = jest.fn();
+  onCancel = jest.fn();
+});
+
+const open = (type = SmallModalTypEnum.LOAD) =>
+  render(<SavedGamesModal smallModalTypeEnum={type} {...{ listGames, renameGame, deleteGame, onConfirm, onCancel }} />);
+
+test("lists the saves in the order given", async () => {
+  open();
+  await screen.findByText("alpha");
+  const names = screen.getAllByText(/^(alpha|beta)/).map((e) => e.textContent.trim().slice(0, 5).trim());
+  expect(names).toEqual(["alpha", "beta"]);
+});
+
+test("shows an empty state, and also when listing fails", async () => {
+  listGames.mockResolvedValue([]);
+  const { unmount } = open();
+  await screen.findByText("No saved games yet.");
+  unmount();
+  listGames.mockRejectedValue("boom");
+  open();
+  await screen.findByText("No saved games yet.");
+});
+
+test("Load calls onConfirm with the save name", async () => {
+  open();
+  fireEvent.click(await screen.findByLabelText("Load beta"));
+  expect(onConfirm).toHaveBeenCalledWith("beta");
+});
+
+test("Save mode has no Load buttons; a new name saves directly", async () => {
+  open(SmallModalTypEnum.SAVE);
+  await screen.findByText("alpha");
+  expect(screen.queryByLabelText("Load alpha")).toBeNull();
+  fireEvent.change(screen.getByPlaceholderText("Enter the game name"), { target: { value: " fresh " } });
+  fireEvent.click(screen.getByText("Save", { selector: "button" }));
+  expect(onConfirm).toHaveBeenCalledWith("fresh");
+});
+
+test("Save is disabled for a blank name", async () => {
+  open(SmallModalTypEnum.SAVE);
+  await screen.findByText("alpha");
+  expect(screen.getByText("Save", { selector: "button" }).disabled).toBe(true);
+});
+
+test("saving over an existing name asks first, and Cancel does not save", async () => {
+  open(SmallModalTypEnum.SAVE);
+  await screen.findByText("alpha");
+  fireEvent.change(screen.getByPlaceholderText("Enter the game name"), { target: { value: "alpha" } });
+  fireEvent.click(screen.getByText("Save", { selector: "button" }));
+  expect(onConfirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Cancel"));
+  expect(onConfirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Save", { selector: "button" }));
+  fireEvent.click(screen.getByText("Overwrite"));
+  expect(onConfirm).toHaveBeenCalledWith("alpha");
+});
+
+test("Delete needs a confirm step, then deletes and re-lists", async () => {
+  open();
+  fireEvent.click(await screen.findByLabelText("Delete alpha"));
+  expect(deleteGame).not.toHaveBeenCalled();
+  expect(screen.getByText(/Delete 'alpha'\?/)).toBeTruthy();
+  listGames.mockResolvedValue([saves[1]]);
+  fireEvent.click(screen.getByText("Confirm delete"));
+  await waitFor(() => expect(deleteGame).toHaveBeenCalledWith("alpha"));
+  await waitFor(() => expect(screen.queryByText("alpha")).toBeNull());
+  expect(screen.getByText("beta")).toBeTruthy();
+});
+
+test("cancelling the delete confirm deletes nothing", async () => {
+  open();
+  fireEvent.click(await screen.findByLabelText("Delete alpha"));
+  fireEvent.click(screen.getByText("Cancel"));
+  expect(deleteGame).not.toHaveBeenCalled();
+  expect(screen.queryByText("Confirm delete")).toBeNull();
+});
+
+test("Rename sends the new name and re-lists", async () => {
+  open();
+  fireEvent.click(await screen.findByLabelText("Rename alpha"));
+  fireEvent.change(screen.getByLabelText("New name for alpha"), { target: { value: "gamma" } });
+  listGames.mockResolvedValue([{ ...saves[0], name: "gamma" }, saves[1]]);
+  fireEvent.click(screen.getByText("OK"));
+  await waitFor(() => expect(renameGame).toHaveBeenCalledWith("alpha", "gamma"));
+  await screen.findByText("gamma");
+  expect(screen.queryByLabelText("New name for alpha")).toBeNull();
+});
+
+test("a failed rename keeps the rename field open", async () => {
+  renameGame.mockResolvedValue(false);
+  open();
+  fireEvent.click(await screen.findByLabelText("Rename alpha"));
+  fireEvent.change(screen.getByLabelText("New name for alpha"), { target: { value: "beta" } });
+  fireEvent.click(screen.getByText("OK"));
+  await waitFor(() => expect(renameGame).toHaveBeenCalled());
+  await waitFor(() => expect(listGames).toHaveBeenCalledTimes(2));
+  expect(screen.getByLabelText("New name for alpha")).toBeTruthy();
+});
+
+test("Close calls onCancel", async () => {
+  open();
+  await screen.findByText("alpha");
+  fireEvent.click(screen.getByText("Close"));
+  expect(onCancel).toHaveBeenCalled();
+});

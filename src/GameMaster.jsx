@@ -10,7 +10,7 @@ import { useSummary } from "./hooks/useSummary";
 import TopAppBar from "./components/TopAppBar";
 import { useSmallModal } from "./hooks/useSmallModal";
 import { useLargeModal } from "./hooks/useLargeModal";
-import SmallModal from "./components/SmallModal";
+import SavedGamesModal from "./components/SavedGamesModal";
 import PlotPointsModal from "./components/PlotPointsModal";
 import { LargeModalTypeEnum } from "./utils/enums";
 import QuestsModal from "./components/QuestsModal";
@@ -47,7 +47,7 @@ export default function GameMaster() {
   const { summary, saveSummary, generateSummary, refetch: refetchSummary } = useSummary();
   // shortcut: the six refetches run in parallel and each swallows its own failure (api toasts it),
   // so one failing GET leaves that resource stale. Upgrade if partial refresh needs a visible state.
-  const { saveFullGame, loadGame } = useFullSave(() => {
+  const { saveFullGame, loadGame, listGames, renameGame, deleteGame } = useFullSave(() => {
     setLatestSummary("");
     refetchGameState();
     refetchPlotPoints();
@@ -168,7 +168,7 @@ export default function GameMaster() {
           />
         }
       </div>
-      {isSmallModalOpen && <SmallModal smallModalTypeEnum={smallModalTypeEnum} onConfirm={handleSaveSmallModal} onCancel={handleCancelSmallModal} />}
+      {isSmallModalOpen && <SavedGamesModal smallModalTypeEnum={smallModalTypeEnum} listGames={listGames} renameGame={renameGame} deleteGame={deleteGame} onConfirm={handleSaveSmallModal} onCancel={handleCancelSmallModal} />}
       {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.PLOT_POINTS &&
         <PlotPointsModal
