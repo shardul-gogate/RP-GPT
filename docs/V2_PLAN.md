@@ -4,7 +4,7 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 
 **Branching.** Epic branch `rpgpt-v2` (local, cut from `main` at fd1c86c, not pushed). Story branches `feature/v2-sNN-short-name` are cut from `rpgpt-v2` and merge back into it. `main` is untouched until release. Story ids are `V2-Sn` so they do not clash with the finished housekeeping stories S1 to S7.
 
-**Status of the evidence.** Nothing here has been run against a live Ollama. Model behaviour (structured output, cache reuse, extraction quality) is measured in V2-S2b and V2-S7. If a measurement contradicts this plan, change the plan in the same PR.
+**Status of the evidence.** Nothing here has been run against a live Ollama. Model behaviour is measured as follows: cache reuse in V2-S2b and V2-S5, extraction quality in V2-S7 (scoring kit). If a measurement contradicts this plan, change the plan in the same PR.
 
 ## 1. Decisions (approved by the owner)
 
@@ -14,11 +14,11 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 4. **Two model settings,** `worldModel` and `summaryModel`. The owner picks each; they may be the same or different; both default to the story model. No model is fixed in code. V2-S7 ships a scoring kit, `node/scripts/score-model.mjs <model>`, with about 10 sample turns and their expected changes. It runs on any installed model.
 5. **Story turns use Ollama `/api/chat`** with roles. Each turn has an `id` and a `role`.
 6. **Prompt layout and cut order** are in §4.
-7. **Triggers are replaced** by the Mentions layer (§4.2). Old triggers migrate to aliases.
+7. **Triggers are replaced** by the Mentions layer (§4.2). Every old plot point becomes a Story Byte, and its old trigger words are kept on it as an optional `legacyKeywords` list (editable, nothing is lost). **Aliases exist on Characters and Locations only; old triggers do not become aliases.** Between V2-S3 and V2-S5 the old matcher reads `legacyKeywords`. From V2-S5 on they are not matched at all; they stay visible on the Story Byte so the owner can copy the useful ones into the aliases of a Character or Location.
 8. **Typed plot points** (Character, Location, Story Byte) and their fields are in §3. Items are archived, never deleted. Undoing an AI-created item hides (archives) it.
 9. **Game state** gains Year, current location and present characters. **Quests** gain states and per-objective states (§3.2, §3.3). The AI may propose new quests. Characters enter and leave one at a time.
 10. **One change log** covers owner edits and accepted AI changes for plot points, game state and quests. Undo goes newest first. Pending proposals live in `proposals.json`, not in the capped log (§5).
-11. **Load Game** also loads proposals and cancels running AI calls. A file missing from an old save resets to its seed. A load is all or nothing (§7). Existing data is rewritten once to the new format by the worker of the story that changes the format. There is no server migration code beyond what this plan states, and no stray files are left in `node/data/`.
+11. **Load Game** also loads proposals and cancels running AI calls. A file missing from an old save resets to its seed. A load is all or nothing (§7). Existing data is rewritten once to the new format by the worker of the story that changes the format. The worker first copies the originals to `/tmp` (never into `node/data/`) as a backup. There is no server migration code, and no stray files are left in `node/data/`.
 12. **Auto summary** (V2-S9) replaces dropping old turns with summarising them (§6).
 13. **Story order:** V2-S1, S3, S4, S2a, S2b, S5, S6, S7, S8, S9, S10.
 14. **Embedding search** (V2-S10) stays optional.
@@ -26,11 +26,11 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 ## 2. Story turns and the chat API (V2-S2a, V2-S2b)
 
 - A turn is `{ id, role: "user" | "assistant", text, createdAt }`. The id is `t_` plus 8 random characters, made by the client before the reply starts. `progress.json` becomes `{ schemaVersion: 2, turns: [...] }`.
-- Summary chapters, proposals and change-log entries point at turn ids, never at array positions.
-- Retry makes a new assistant turn with a new id. The old id's pending proposals are discarded and its applied changes are offered for undo. Erase works the same way. Editing the text of a turn marks any chapter that covers it as "edited after summary" and does nothing else.
+- Summary chapters, proposals and change-log entries point at turn ids, never at array positions. V2-S2a converts old chapters (`lastIndex`) to `{ id, fromTurnId, toTurnId, text }`; V2-S9 adds `source` and `edited`.
+- Retry makes a new assistant turn with a new id. The old id's pending proposals are discarded and its applied changes are offered for undo. Erase works the same way. Editing the text of a turn marks any chapter that covers it as "edited after summary" and does nothing else (V2-S2a).
 - **Continue** (no new player input) sends a hidden synthetic user line. It is not stored as a turn, so the last message is never an assistant message.
 - New route `POST /api/ollama/chat-stream` calls `ollama.chat({ stream: true, messages })`. It uses the same newline-delimited stream and an absolute frontend URL on port 3001, like the old route. The frontend reads `chunk.message.content`. Every call sets `think: false` and drops any thinking text. The rule "a stream that ends without `done: true` is a failed generation" carries over.
-- Stop is per request: the client sends a request id, and the story, world and summary calls each have their own abort. The old `generate-stream` route stays only if V2-S2b still needs it for the summary call; V2-S9 removes it.
+- Stop is per request: the client sends a request id, and the story, world and summary calls each have their own abort. The old `generate-stream` route stays in V2-S2b because the summary modal still uses it; V2-S9 removes it.
 - Setting `replyLength`: `normal` or `short`. `short` adds a rule to Rules: a few paragraphs, ending on the player's choice.
 
 ## 3. Data model
@@ -39,15 +39,15 @@ All files live in `node/data/live/`, are copied by full save, and have a seed in
 
 ### 3.1 Plot points (`plotpoints.json`, array of typed items)
 
-Common fields: `id` (`pp_` + 8 chars), `type`, `rev` (integer, +1 on every change), `locked`, `archived`, `sample`, `source` (`user` | `ai`), `createdAt`, `updatedAt`. There are no `triggers`.
+Common fields: `id` (`pp_` + 8 chars; Characters, Locations and Story Bytes share this prefix), `type`, `rev` (integer, +1 on every change), `locked`, `archived`, `sample` (marks seed sample items so they can be hidden), `source` (`user` | `ai`), `createdAt`, `updatedAt`. There are no `triggers`.
 
 | Type | Fields |
 |---|---|
 | Character | Name; Aliases (list); Age (free text); Skills (list of short items); Personality Traits (list); Appearance; Goal; Description (free text for anything that does not warrant its own field, for example allegiance); Pinned (true or false, set by hand) |
 | Location | Name; Aliases (list); Ambience |
-| Story Byte | Plot; Timestamp `{ year, day, timeOfDay }`; optional `locationId`; optional `characterIds` (list); `turnId` (empty for hand-made bytes) |
+| Story Byte | Plot; Timestamp `{ year, day, timeOfDay }`; optional `locationId`; optional `characterIds` (list); `turnId` (empty for hand-made bytes); optional `legacyKeywords` (list of the old trigger words, editable; matched only by the stop-gap matcher between V2-S3 and V2-S5, shown but never matched from V2-S5 on) |
 
-Limits: name 80 characters; text fields 600; lists at most 8 items of 40 characters each. A pinned Character card is always in the Mentions layer, whatever the scene.
+Limits: name 80 characters; text fields 600; lists at most 8 items of 40 characters each, except `legacyKeywords` (at most 50 items of 40 characters, so no old trigger is lost). A pinned Character card is always in the Mentions layer, whatever the scene. At most 3 Characters may be pinned; the UI refuses a 4th.
 
 ### 3.2 Game state (`gamestate.json`)
 
@@ -60,11 +60,11 @@ Day and Year are free text. `currentLocationId` is empty or points to a non-arch
 
 ### 3.3 Quests (`quests.json`)
 
-`id`, `rev`, `name`, `description`, `state` (`Inactive` | `Active` | `Completed` | `Failed`), `objectives` (each `{ id, text, state: pending | done | failed }`), `locked`, `sample`, `source`. The old `status` and `{ name, completed }` fields and the game state field `dayAndDate` are renamed in the story that changes them (V2-S4), with the data move done by the worker.
+`id` (`q_` + 8 chars), `rev`, `name`, `description`, `state` (`Inactive` | `Active` | `Completed` | `Failed`), `objectives` (each `{ id` (`o_` + 8 chars)`, text, state: pending | done | failed }`), `locked`, `sample`, `source`. The old `status` and `{ name, completed }` fields and the game state field `dayAndDate` are renamed in the story that changes them (V2-S4), with the data move done by the worker.
 
 ### 3.4 Settings (`ollamasettings.json`)
 
-New: `worldUpdates` (`off` | `manual` | `review`), `worldModel`, `summaryModel`, `replyLength`, `contextBudgetWords`, `minRecentTurns` (default 3), `mentionTurns` (default 3), `cutOrder` (default `memory, summary, mentions`), `recentShare`, `summaryShare` (§6). `contextBudgetWords` defaults from `num_ctx` (about 55% of it, converted at roughly 0.7 words per token), so room is left for `num_predict`. A word count is an estimate; the preview shows estimated tokens against `num_ctx`.
+New: `worldUpdates` (`off` | `manual` | `review`), `worldModel`, `summaryModel`, `replyLength`, `contextBudgetWords`, `minRecentTurns` (default 3), `mentionTurns` (default 3), `cutOrder` (default `memory, summary, mentions`), `recentShare`, `summaryShare` (§6). Which story adds what: V2-S2b `replyLength`; V2-S5 `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`; V2-S7 `worldUpdates`, `worldModel`, `summaryModel` (fields and validation); V2-S8 the Settings form for them and the warning when `worldModel` differs from the story model; V2-S9 `recentShare`, `summaryShare`. `contextBudgetWords` defaults from `num_ctx` (about 55% of it, converted at roughly 0.7 words per token), so room is left for `num_predict`. V2-S5 tests the default. A word count is an estimate; the preview shows estimated tokens against `num_ctx`.
 
 ## 4. Context builder (V2-S5)
 
@@ -80,7 +80,7 @@ A pure module `src/utils/context.js` builds the chat messages. One `system` mess
 | Recent story | 6th | reserved floor of `minRecentTurns` (default 3) whole turns, then the rest of the budget | last, oldest turn first, never below the floor |
 | Player's input | 7th | full | never |
 
-**Cost.** A change of scene (time, location, present characters, quests) alters the system message, so Ollama cannot reuse its cached prompt after that point and recomputes the recent-story part. Stable parts (Rules, Summary) come first so that a turn with an unchanged scene reuses the most. This cost is accepted for better scene accuracy; V2-S2b and V2-S5 measure it.
+**Cost.** A change of scene (time, location, present characters, quests) alters the system message, so Ollama cannot reuse its cached prompt after that point and recomputes the recent-story part. Stable parts (Rules, Summary) come first so that a turn with an unchanged scene reuses the most. This cost is accepted for better scene accuracy; V2-S2b and V2-S5 measure it and note the result in their tickets.
 
 ### 4.1 Layers
 
@@ -93,11 +93,11 @@ A pure module `src/utils/context.js` builds the chat messages. One `system` mess
 
 - Scan the last `mentionTurns` (default 3) turns plus the player's input.
 - Match the Name and Aliases of non-archived Characters and Locations.
-- Whole words only. A name that starts with a capital letter matches case-sensitively. Names shorter than 3 letters are skipped.
+- Whole words only. A name that starts with a capital letter matches case-sensitively; a name that starts lowercase matches case-insensitively. A possessive (`Mira's`) counts as a whole-word match of `Mira`. Names shorter than 3 letters are skipped.
 - Skip anything already in Scene. Most recent mention first. Cap at about 5 cards, each labelled "background, not in the scene".
-- Pinned Characters are always included first and do not count toward the cap.
+- Pinned Characters (at most 3) are always included first, whatever the scene, and do not count toward the ~5 cap. A pinned Character already in Scene is not repeated. Pinned cards are cut together with the Mentions layer (third in the cut order), so they never push the never-cut parts out.
 - Under space pressure a Character card loses fields in this order: Appearance first, then Skills, Age, Personality Traits, Goal; Description last.
-- Old trigger words migrate to aliases of the item they belonged to (V2-S3).
+- Aliases apply to Characters and Locations only. Old trigger words are kept as `legacyKeywords` on Story Bytes (V2-S3) and are not matched from V2-S5 on.
 
 ### 4.3 Budget
 
@@ -105,14 +105,14 @@ The allocator counts Rules, Scene, the floor of recent turns and the player's in
 
 ## 5. Change log, proposals and undo (V2-S6 to V2-S8)
 
-- **Writes.** Every write to plot points, game state or quests, from an editor or from an accepted AI change, goes through `POST /api/changes` `{ turnId?, changes[] }`. The route is generic over a whitelist of files with a validator per file (V2-S9 adds `summary`). Each change carries `baseRev` (the item's `rev`, or the game state `revision`); a mismatch gives 409 for that change only.
+- **Writes.** Every write to plot points, game state or quests, from an editor or from an accepted AI change, goes through `POST /api/changes` `{ turnId?, changes[] }`. The route is generic over a whitelist of files with a validator per file (V2-S9 adds `summary`). Each change carries `baseRev` (the item's `rev`, or the game state `revision`); a mismatch gives 409 for that change only. When Accept gets a 409, the proposal is marked "out of date" and offered for Decline (it is never applied or re-proposed). A linked group with one stale member goes out of date as a whole, and none of its changes is written.
 - **Guarantee.** The server validates every change first, then writes all temp files, then renames them with the log last. A leftover journal is finished or rolled back at startup. One in-process mutex per file set serialises writes, so two Accept clicks or an accept plus an undo cannot interleave.
-- **Log** (`changelog.json`, newest last, capped at 1000 entries and by size): `{ id, turnId, at, source: user|ai, file, target, op: create|update|archive|set, before, after, status: applied|undone }`.
+- **Log** (`changelog.json`, newest last, capped at 1000 entries or 2 MB, whichever comes first): `{ id, turnId, at, source: user|ai, file, target, op: create|update|archive|set, before, after, status: applied|undone }`.
 - **Undo** goes newest first: only the newest applied entry of a target can be undone, or the UI offers to undo the newer ones with it. Undoing a create archives the item and, in the same batch, clears links that point at it (location, present characters, Story Byte links); the UI shows this first. If a target changed since (`after` no longer matches), the UI asks before overwriting. There is no redo. A log entry whose turn was erased shows "turn removed".
-- **Proposals** (`proposals.json`, not capped, in the seed list and in full save): `{ id, turnId, createdAt, groupId, change, baseRev, status: pending|declined }`. Accept sends the change through `/api/changes` and removes the proposal. Declined proposals are kept for 5 turns, so the same change is not proposed again. Retry or erase of the turn discards its proposals.
+- **Proposals** (`proposals.json`, not capped, in the seed list and in full save): `{ id, turnId, createdAt, groupId, change, baseRev, status: pending|declined }`. Accept sends the change through `/api/changes` and removes the proposal. Declined proposals are kept for 5 turns, so the same change is not proposed again. Retry or erase of the turn discards its proposals (V2-S8) and offers undo of its applied changes; the log shows "turn removed" for its entries (V2-S6).
 - **Extraction ops** (V2-S7): `set_game_state` (time, day, year), `set_location`, `character_enters`, `character_leaves` (one at a time), `create` and `update` for Character, Location and Story Byte, `create_quest`, `set_quest_state`, `add_objective`, `set_objective_state`. List fields on `update` are appended with the cap, never replaced. No delete, no edit of `locked` items. Batch-local ids (`new1`, `new2`) let one batch refer to an item it creates; the group is accepted or declined together, and the server checks again on accept.
-- **Validator limits:** 8 ops and 3 creates per turn; enums, lengths and counts; no backwards quest state; ids must exist; no-op changes dropped. Dropped ops are listed, never lost silently.
-- **Blocking.** The extra call must not block play: a running update is cancelled when the owner sends the next message (§1.3), the same `num_ctx` is used as for the story call so the model is not reloaded, and a `worldModel` different from the story model shows a warning in Settings. A count chip "N pending changes" shows beside the input. Pending proposals never enter the prompt.
+- **Validator limits** (each has a test in V2-S7): 8 ops and 3 creates per turn; list fields are appended, not replaced; enums, lengths and counts; no backwards quest state; ids must exist; no-op changes dropped. Dropped ops are listed, never lost silently.
+- **Blocking.** The extra call must not block play: a running update is cancelled when the owner sends the next message (§1.3), the same `num_ctx` is used as for the story call so the model is not reloaded, and a `worldModel` different from the story model shows a warning in Settings (V2-S8). A count chip "N pending changes" shows beside the input. Pending proposals never enter the prompt.
 - **Failure.** One retry on invalid JSON, then a "world update failed, Retry" chip. The story is never blocked.
 
 ## 6. Auto summary (V2-S9)
@@ -135,7 +135,7 @@ Chapter: `{ id, fromTurnId, toTurnId, text, source: "ai" | "user" | "merge", edi
 - Load is all or nothing: files are copied into a temp folder, checked, then renamed into `live/`.
 - A file missing from a save (older save) resets the live file to its seed; it never keeps the previous game's file.
 - Proposals travel with the save. A running story, world or summary call is cancelled on load; a late result is dropped (each run has a run id, like `generationRef` today), and accept checks that the turn id exists.
-- Existing `live/` and `saved_games/` files are rewritten once to the new format by the worker of the story that changes it, as part of that story. No server migration code, no stray files in `node/data/`.
+- Existing `live/` and `saved_games/` files are rewritten once to the new format by the worker of the story that changes it, as part of that story. The worker first copies the originals to `/tmp` as a backup (never into `node/data/`). No server migration code, no stray files in `node/data/`.
 
 ## 8. Stories
 
@@ -147,13 +147,13 @@ Chapter: `{ id, fromTurnId, toTurnId, text, source: "ai" | "user" | "merge", edi
 | 4 | V2-S2a Turn ids and roles | M | V2-S1 |
 | 5 | V2-S2b Chat API | M | V2-S2a |
 | 6 | V2-S5 Context builder and prompt preview | L | V2-S2b, V2-S3, V2-S4 |
-| 7 | V2-S6 Change log and undo | L | V2-S3, V2-S4 |
+| 7 | V2-S6 Change log and undo | L | V2-S2a, V2-S3, V2-S4 |
 | 8 | V2-S7 Proposal engine and scoring kit | L | V2-S5, V2-S6 |
 | 9 | V2-S8 Review screen | L | V2-S7 |
 | 10 | V2-S9 Auto summary | L | V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 |
 | 11 | V2-S10 Optional semantic memory search | M | V2-S5 |
 
-S3 and S4 come first so the owner gets hand-edit value early. Sizes: M about a day, L several days.
+V2-S3 and V2-S4 come first so the owner gets hand-edit value early. Sizes: M about a day, L several days.
 
 ## 9. Not in 2.0
 
@@ -163,5 +163,5 @@ Auto mode for AI changes, AI delete of items, redo after undo, tool calling, ret
 
 - Undone AI-created characters and locations are hidden (archived), not removed.
 - Memory holds Story Bytes only, not summary chapters.
-- V2-S7 scores the owner's story model plus one other, by hand; the kit has no model list.
+- V2-S7 scores the owner's story model plus one other, by hand, and notes the results in its ticket; the kit has no model list.
 - An empty new world starts with no location; the first AI batch can create one and move there as a linked group. There is no "new game" action in 2.0; the owner deletes `live/<name>.json` files and restarts, as today.
