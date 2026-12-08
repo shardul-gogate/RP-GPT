@@ -12,7 +12,7 @@ This file is the **single source of truth for status**. The specification of eac
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
-| S1 | Load Game refreshes the UI | In progress | | 2026-12-08 | | Code and unit test written; `npm test`/`npm run build` not yet run (no Node on this machine); browser check pending |
+| S1 | Load Game refreshes the UI | In progress | | 2026-12-08 | | Gates pass (Node 22; build needs typescript@5 locally, see B-001); browser check of refresh items pending |
 | S4 | Commit lockfiles | Todo | | | | |
 | S3 | Untrack live game data | Todo | | | | |
 | S5 | Tests | Todo | | | | |
@@ -28,8 +28,8 @@ Depends on: none · Branch: `feature/s01-load-refresh` · Spec: STORIES.md S1
 - [ ] After Load Game, game state (day/time) shows the loaded values without a page refresh
 - [ ] Plot points, quests and summary show the loaded values
 - [ ] The message transcript shows the loaded game's messages
-- [ ] A failed load leaves the current UI state unchanged and shows the error
-- [ ] `npm test` and `npm run build` pass
+- [x] A failed load leaves the current UI state unchanged and shows the error
+- [x] `npm test` and `npm run build` pass
 
 ### S4: Commit lockfiles
 Depends on: none · Branch: `feature/s04-lockfiles` · Spec: STORIES.md S4
@@ -81,3 +81,4 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 
 | ID | Title | Status | Notes |
 |---|---|---|---|
+| B-001 | `npm run build` fails on a fresh install without a lockfile | Todo | npm resolves typescript 7, which breaks eslint-plugin-jest (`jest/globals` unknown). Workaround: `npm install --no-save typescript@5`. Fixed by committing lockfiles (S4). |
