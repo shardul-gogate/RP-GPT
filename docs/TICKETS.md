@@ -29,14 +29,15 @@ Depends on: none · Branch: `feature/s01-load-refresh` · Spec: STORIES.md S1
 - [ ] Plot points, quests and summary show the loaded values
 - [ ] The message transcript shows the loaded game's messages
 - [ ] A failed load leaves the current UI state unchanged and shows the error
-- [ ] `npm test` and `npm run build` pass
+- [ ] A root test covers the refresh after Load Game
+- [ ] Gates in STORIES §1 pass
 
 ### S4: Commit lockfiles
 Depends on: none · Branch: `feature/s04-lockfiles` · Spec: STORIES.md S4
 - [ ] `package-lock.json` no longer appears in `.gitignore` (root and `node/`)
 - [ ] `package-lock.json` is committed at the root and in `node/`
 - [ ] `npm ci` works in both locations
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in STORIES §1 pass
 
 ### S3: Untrack live game data
 Depends on: none · Branch: `feature/s03-untrack-data` · Spec: STORIES.md S3
@@ -45,7 +46,7 @@ Depends on: none · Branch: `feature/s03-untrack-data` · Spec: STORIES.md S3
 - [ ] A fresh clone starts with working data files created from the seeds
 - [ ] Existing files are never overwritten by the seeds
 - [ ] README or AGENTS.md mentions the seed location
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in STORIES §1 pass
 
 ### S5: Tests
 Depends on: none · Branch: `feature/s05-tests` · Spec: STORIES.md S5
@@ -64,7 +65,7 @@ Depends on: S1, S5 · Branch: `feature/s02-saved-games` · Spec: STORIES.md S2
 - [ ] Names containing `..`, `/` or `\` are rejected by every endpoint
 - [ ] Renaming onto an existing name is rejected, not overwritten
 - [ ] Backend tests cover the new endpoints
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in STORIES §1 pass
 
 ### S6: Ollama unreachable banner
 Depends on: none · Branch: `feature/s06-ollama-banner` · Spec: STORIES.md S6
@@ -73,7 +74,7 @@ Depends on: none · Branch: `feature/s06-ollama-banner` · Spec: STORIES.md S6
 - [ ] The app re-checks on its own at an interval
 - [ ] The banner disappears when Ollama is reachable again
 - [ ] Generation errors no longer rely on a toast alone
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in STORIES §1 pass
 
 ## Other tickets
 

@@ -8,15 +8,17 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6**. S1 is the most visib
 
 **One story in flight at a time.**
 
-**Branching.** Each story works on `feature/sNN-short-name`. Until `docs/agents-and-tracking` merges to `main`, branch from `docs/agents-and-tracking`; after that, branch from `main`. (Temporary: delete this sentence in the commit that merges the docs branch.) Merge by pull request (squash).
+**Branching.** Each story works on `feature/sNN-short-name`. Until `docs/agents-and-tracking` merges to `main`, branch from `docs/agents-and-tracking`; after that, branch from `main`. Merge by pull request (squash).
+
+(Temporary: delete this paragraph and the branching sentence about `docs/agents-and-tracking` in the commit that merges the docs branch.)
 
 **Gates before a story merges:**
-1. `CI=true npm test` at the repo root passes. Until S5 adds tests the root has none, and Jest exits 1 with "No tests found". That failure is expected before S5; use `CI=true npm test -- --passWithNoTests` for those stories.
+1. `CI=true npm test` at the repo root passes. S1 adds the first root test. If a story runs before any root test exists, Jest exits 1 with "No tests found"; use `CI=true npm test -- --passWithNoTests` then.
 2. `npm run build` at the repo root succeeds.
 3. Once S5 lands: `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
 
-**Each story must** include its own tests (S1 onward add tests for what they change; CRA's setup exists but the repo has no tests until then), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
+**Each story must** include its own tests (S1 adds the first root test; later stories add tests for what they change), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
 ## 2. Stories
 
@@ -30,7 +32,8 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6**. S1 is the most visib
 - [ ] Plot points, quests and summary show the loaded values
 - [ ] The message transcript shows the loaded game's messages
 - [ ] A failed load leaves the current UI state unchanged and shows the error
-- [ ] `npm test` and `npm run build` pass
+- [ ] A root test covers the refresh after Load Game
+- [ ] Gates in §1 pass
 
 ### S2: Saved-game browser
 **Problem:** The save/load dialog (`src/components/SmallModal.jsx`) takes a free-text name. Users must remember names, and cannot rename or delete saves.
@@ -44,7 +47,7 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6**. S1 is the most visib
 - [ ] Names containing `..`, `/` or `\` are rejected by every endpoint
 - [ ] Renaming onto an existing name is rejected, not overwritten
 - [ ] Backend tests cover the new endpoints
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in §1 pass
 
 **Depends on:** S1, S5 (backend test setup).
 
@@ -59,7 +62,7 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6**. S1 is the most visib
 - [ ] A fresh clone starts with working data files created from the seeds
 - [ ] Existing files are never overwritten by the seeds
 - [ ] README or AGENTS.md mentions the seed location
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in §1 pass
 
 ### S4: Commit lockfiles
 **Problem:** `package-lock.json` is in `.gitignore` for both the root and `node/`, so installs are not reproducible.
@@ -70,7 +73,7 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6**. S1 is the most visib
 - [ ] `package-lock.json` no longer appears in `.gitignore` (root and `node/`)
 - [ ] `package-lock.json` is committed at the root and in `node/`
 - [ ] `npm ci` works in both locations
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in §1 pass
 
 ### S5: Tests
 **Problem:** There are no tests for the prompt logic, the hooks or the backend. `npm test` in `node/` is a stub that fails.
@@ -96,4 +99,4 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6**. S1 is the most visib
 - [ ] The app re-checks on its own at an interval
 - [ ] The banner disappears when Ollama is reachable again
 - [ ] Generation errors no longer rely on a toast alone
-- [ ] `npm test` and `npm run build` pass
+- [ ] Gates in §1 pass

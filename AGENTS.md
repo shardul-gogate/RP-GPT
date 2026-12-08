@@ -17,7 +17,7 @@ Detail lives in `docs/`. Read the file that matches your situation.
 ## Working rules
 
 1. One story in flight at a time, in the order set in `docs/TICKETS.md`.
-2. Gates before a story merges are listed in `docs/STORIES.md` §1 (root `CI=true npm test`, `npm run build`, `node/` tests once S5 lands, manual UI check). Root tests do not exist until S5, so `CI=true npm test` fails with "No tests found" before then; this is expected.
+2. Gates before a story merges are listed in `docs/STORIES.md` §1. "No tests found" from the root `npm test` is expected until S1 adds the first test.
 3. Keep `docs/TICKETS.md` current and tell the user the current and next story at session start (rules in `docs/ai/ticketing.md`).
 
 ## What this is
