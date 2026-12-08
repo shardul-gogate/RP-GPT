@@ -8,11 +8,11 @@ This file is the **single source of truth for status**. The specification of eac
 
 ## Status
 
-**Stories merged: 0 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
+**Stories merged: 1 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
-| S1 | Load Game refreshes the UI | Todo | | | | |
+| S1 | Load Game refreshes the UI | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash) |
 | S4 | Commit lockfiles | Todo | | | | |
 | S3 | Untrack live game data | Todo | | | | |
 | S5 | Tests | Todo | | | | |
@@ -25,12 +25,12 @@ Branch names follow `feature/sNN-short-name`; fixes use `fix/sNN-short-name`.
 
 ### S1: Load Game refreshes the UI
 Depends on: none · Branch: `feature/s01-load-refresh` · Spec: STORIES.md S1
-- [ ] After Load Game, game state (day/time) shows the loaded values without a page refresh
-- [ ] Plot points, quests and summary show the loaded values
-- [ ] The message transcript shows the loaded game's messages
-- [ ] A failed load leaves the current UI state unchanged and shows the error
-- [ ] A root test covers the refresh after Load Game
-- [ ] Gates in STORIES §1 pass
+- [x] After Load Game, game state (day/time) shows the loaded values without a page refresh
+- [x] Plot points, quests and summary show the loaded values
+- [x] The message transcript shows the loaded game's messages
+- [x] A failed load leaves the current UI state unchanged and shows the error
+- [x] A root test covers the refresh after Load Game
+- [x] Gates in STORIES §1 pass
 
 ### S4: Commit lockfiles
 Depends on: none · Branch: `feature/s04-lockfiles` · Spec: STORIES.md S4
@@ -82,3 +82,5 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 
 | ID | Title | Status | Notes |
 |---|---|---|---|
+| B-001 | `npm run build` fails on a fresh install without a lockfile | Todo | npm resolves typescript 7, which breaks eslint-plugin-jest. Workaround: `npm install --no-save typescript@5`. Fixed by committing lockfiles (S4). |
+| B-002 | Load Game can leave live data files mixed | Todo | `node/routes/fullSave.js` load copies files one by one; a save missing a file returns 500 after some live files were overwritten. Fix: check all sources exist before copying. Also, fire-and-forget POSTs sent just before a load could land after it, and the `useSettings` refetch can overwrite loaded `settings.json`. Found in S1 review. |
