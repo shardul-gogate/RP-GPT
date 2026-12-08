@@ -8,7 +8,7 @@ This file is the **single source of truth for status**. The specification of eac
 
 ## Status
 
-**Stories merged: 4 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
+**Stories merged: 5 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@ This file is the **single source of truth for status**. The specification of eac
 | S4 | Commit lockfiles | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). typescript pinned to 5.x via devDependency + override |
 | S3 | Untrack live game data | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). Seeds in `node/data/seed/` |
 | S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes are deferred (blocked by B-003). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
-| S2 | Saved-game browser | Todo | | | | |
+| S2 | Saved-game browser | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `validGameName` now also rejects `.`. Symlinked files inside a save are refused with 409. Server wiring lives in `node/app.js` (tested) |
 | S6 | Ollama unreachable banner | Todo | | | | |
 
 ## Story tickets
@@ -58,14 +58,14 @@ Depends on: none · Branch: `feature/s05-tests` · Spec: STORIES.md S5
 - [x] AGENTS.md "Commands" describes the backend tests
 
 ### S2: Saved-game browser
-Depends on: S1, S5 · Branch: `feature/s02-saved-games` · Spec: STORIES.md S2
-- [ ] The dialog lists existing saves
-- [ ] Load, rename and delete work from the list, with a confirm step for delete
-- [ ] Saving a new game still accepts a new name
-- [ ] Names containing `..`, `/` or `\` are rejected by every endpoint
-- [ ] Renaming onto an existing name is rejected, not overwritten
-- [ ] Backend tests cover the new endpoints
-- [ ] Gates in STORIES §1 pass
+Depends on: S1, S5 · Branch: `feature/s02-saved-game-browser` · Spec: STORIES.md S2
+- [x] The dialog lists existing saves
+- [x] Load, rename and delete work from the list, with a confirm step for delete
+- [x] Saving a new game still accepts a new name
+- [x] Names containing `..`, `/` or `\` are rejected by every endpoint
+- [x] Renaming onto an existing name is rejected, not overwritten
+- [x] Backend tests cover the new endpoints
+- [x] Gates in STORIES §1 pass
 
 ### S6: Ollama unreachable banner
 Depends on: none · Branch: `feature/s06-ollama-banner` · Spec: STORIES.md S6

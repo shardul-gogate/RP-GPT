@@ -20,16 +20,19 @@ const resetServer = () => {
     [ApiPaths.Api_Summary]: [],
     [ApiPaths.Api_Settings]: settings,
     [ApiPaths.Api_Ollama_Models]: [],
+    [ApiPaths.Api_SavedGames]: [{ name: "save1", modified: "2024-01-01T00:00:00.000Z" }],
   };
 };
 
+// Reads of the saved-game list (from opening the modal) are not game-data refetches.
+const dataGets = () => api.get.mock.calls.filter(([url]) => url !== ApiPaths.Api_SavedGames).length;
 const getCalls = (path) => api.get.mock.calls.filter(([url]) => url === path).length;
 
 const loadGame = async (name = "save1") => {
   fireEvent.click(screen.getByTitle("Load"));
-  fireEvent.change(screen.getByPlaceholderText("Enter the game name"), { target: { value: name } });
+  const loadButton = await screen.findByLabelText(`Load ${name}`);
   await act(async () => {
-    fireEvent.click(screen.getByText("Load", { selector: "button" }));
+    fireEvent.click(loadButton);
   });
 };
 
@@ -65,12 +68,12 @@ test("Load refetches every resource and replaces the transcript", async () => {
 test("a failed Load leaves the UI and data untouched", async () => {
   render(<GameMaster />);
   await screen.findByText(/old story/);
-  const calls = api.get.mock.calls.length;
+  const calls = dataGets();
   api.post.mockRejectedValue(new Error("boom"));
   await loadGame();
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_LoadGame, { gameName: "save1" }));
   await act(async () => {});
-  expect(api.get.mock.calls.length).toBe(calls);
+  expect(dataGets()).toBe(calls);
   expect(screen.getByText(/old story/)).toBeTruthy();
 });
 

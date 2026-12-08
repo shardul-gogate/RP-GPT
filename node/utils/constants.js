@@ -23,6 +23,9 @@ const Api_GameState = Api_Base + "gamestate";
 const Api_Progress = Api_Base + "progress";
 const Api_FullSave = Api_Base + "fullsave";
 const Api_LoadGame = Api_Base + "loadgame";
+const Api_SavedGames = Api_Base + "savedgames";
+const Api_SavedGames_Rename = Api_SavedGames + "/rename";
+const Api_SavedGames_Delete = Api_SavedGames + "/delete";
 const Api_Ollama_Models = Api_Base + "ollama/models";
 const Api_Ollama_Generate_Stream = Api_Base + "ollama/generate-stream";
 const Api_Ollama_Stop = Api_Base + "ollama/stop";
@@ -46,6 +49,9 @@ export const ApiPaths = {
     Api_Progress,
     Api_FullSave,
     Api_LoadGame,
+    Api_SavedGames,
+    Api_SavedGames_Rename,
+    Api_SavedGames_Delete,
     Api_Ollama_Models,
     Api_Ollama_Generate_Stream,
     Api_Ollama_Stop,

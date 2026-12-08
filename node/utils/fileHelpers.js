@@ -62,3 +62,16 @@ export const copyFile = async (sourcePath, destPath) => {
         throw new Error(`Failed to copy file ${sourcePath} to ${destPath}`);
     }
 };
+
+// Refuses a symlink at any of the paths (copyFile would follow it and read or write outside the save/data dirs). Missing paths are fine.
+export const assertNoSymlinks = async (paths) => {
+    for (const p of paths) {
+        try {
+            if ((await fs.promises.lstat(p)).isSymbolicLink()) {
+                throw Object.assign(new Error(`Refusing symlink ${p}`), { code: "ESYMLINK" });
+            }
+        } catch (err) {
+            if (err.code !== "ENOENT") throw err;
+        }
+    }
+};

@@ -592,3 +592,56 @@ body {
         transform: rotate(720deg);
     }
 }
+.saved-games-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.saved-game, .saved-games-new, .saved-games-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.saved-games-confirm {
+  flex-wrap: wrap;
+}
+
+.saved-games-confirm p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.saved-game input, .saved-games-new input {
+  flex: 1;
+  min-width: 0;
+}
+
+.saved-game-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.saved-game-name small {
+  display: block;
+  opacity: 0.7;
+}
+
+.saved-game button, .saved-games-new button, .saved-games-confirm button {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  background-color: var(--primary-accent-color);
+  color: var(--text-color);
+  font-weight: bold;
+  font-family: "Grenze";
+}
+
+.saved-games-new button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

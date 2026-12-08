@@ -72,12 +72,12 @@ test("fullsave and loadgame reject bad names with 400 and write nothing outside"
   assert.equal(fs.existsSync(path.join(path.dirname(DataDir), "evil")), false);
 });
 
-test("loadgame of an unknown save gives 500 and leaves live data unchanged", async () => {
+test("loadgame of an unknown save gives 404 and leaves live data unchanged", async () => {
   await app.call("POST", "/api/quests", [{ name: "keep" }]);
   const o = console.error; console.error = () => {};
   try {
     const { status, body } = await app.call("POST", "/api/loadgame", { gameName: "missing" });
-    assert.equal(status, 500);
+    assert.equal(status, 404);
     assert.equal(body.ok, false);
   } finally { console.error = o; }
   assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ name: "keep" }]);

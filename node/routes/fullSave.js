@@ -1,11 +1,12 @@
+import fs from "fs";
 import path from "path";
 import { ApiPaths, DataDir, SavedGamesDir } from "../utils/constants.js";
-import { makeDirectory, copyFile, getGameFilesToCopy } from "../utils/fileHelpers.js";
+import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks } from "../utils/fileHelpers.js";
 import { validGameName } from "../utils/validator.js";
 
 export default function register(app) {
     app.post(ApiPaths.Api_FullSave, async (req, res) => {
-        const { gameName } = req.body;
+        const { gameName } = req.body ?? {};
 
         if (!validGameName(gameName)) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
@@ -16,9 +17,14 @@ export default function register(app) {
         const newSaveDir = path.join(savedGamesDir, gameName);
 
         try {
+            // Refuse a symlink or file at the target; a missing path or a real directory is fine.
+            if ((await exists(newSaveDir)) && !(await isSaveDir(gameName))) {
+                return res.status(409).json({ ok: false, message: `'${gameName}' is not a save folder.` });
+            }
             await makeDirectory(newSaveDir);
 
             const filesToCopy = getGameFilesToCopy();
+            await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(dataDir, f), path.join(newSaveDir, f)]));
 
             for (const file of filesToCopy) {
                 const sourcePath = path.join(dataDir, file);
@@ -28,13 +34,14 @@ export default function register(app) {
 
             res.json({ ok: true, message: `Game saved successfully as '${gameName}'.` });
         } catch (err) {
+            if (err.code === "ESYMLINK") return res.status(409).json({ ok: false, message: `'${gameName}' contains a symbolic link.` });
             console.error(`Error during full save for '${gameName}':`, err);
             res.status(500).json({ ok: false, message: "Failed to save game." });
         }
     });
 
     app.post(ApiPaths.Api_LoadGame, async (req, res) => {
-        const { gameName } = req.body;
+        const { gameName } = req.body ?? {};
 
         if (!validGameName(gameName)) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
@@ -45,7 +52,11 @@ export default function register(app) {
         const loadDir = path.join(savedGamesDir, gameName);
 
         try {
+            if (!(await isSaveDir(gameName))) {
+                return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
+            }
             const filesToCopy = getGameFilesToCopy();
+            await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(loadDir, f), path.join(dataDir, f)]));
 
             for (const file of filesToCopy) {
                 const sourcePath = path.join(loadDir, file);
@@ -55,8 +66,114 @@ export default function register(app) {
 
             res.json({ ok: true, message: `Game loaded successfully from '${gameName}'.` });
         } catch (err) {
+            if (err.code === "ESYMLINK") return res.status(409).json({ ok: false, message: `'${gameName}' contains a symbolic link.` });
             console.error(`Error during load for '${gameName}':`, err);
             res.status(500).json({ ok: false, message: "Failed to load game." });
         }
     });
+
+    // Newest first. Only real directories (symlinks and stray files are skipped) with a valid name.
+    app.get(ApiPaths.Api_SavedGames, async (req, res) => {
+        try {
+            await fs.promises.mkdir(SavedGamesDir, { recursive: true });
+            const entries = await fs.promises.readdir(SavedGamesDir, { withFileTypes: true });
+            const saves = [];
+            for (const entry of entries) {
+                if (!entry.isDirectory() || !validGameName(entry.name)) continue;
+                try {
+                    saves.push({ name: entry.name, modified: await lastModified(path.join(SavedGamesDir, entry.name)) });
+                } catch (err) {
+                    console.error(`Skipping unreadable save '${entry.name}':`, err);
+                }
+            }
+            saves.sort((a, b) => b.modified.localeCompare(a.modified) || a.name.localeCompare(b.name));
+            res.json({ ok: true, data: saves });
+        } catch (err) {
+            console.error("Error listing saved games:", err);
+            res.status(500).json({ ok: false, message: "Failed to list saved games." });
+        }
+    });
+
+    app.post(ApiPaths.Api_SavedGames_Rename, async (req, res) => {
+        const { gameName, newName } = req.body ?? {};
+
+        if (!validGameName(gameName) || !validGameName(newName)) {
+            return res.status(400).json({ ok: false, message: "Invalid save name." });
+        }
+
+        try {
+            if (!(await isSaveDir(gameName))) {
+                return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
+            }
+            // shortcut: check-then-rename can race with a concurrent save of newName; fine for a single-user local app.
+            // A case-only rename on a case-insensitive filesystem finds the source itself: allow it if it is the same inode.
+            if (await exists(path.join(SavedGamesDir, newName)) && !(await isSameDir(gameName, newName))) {
+                return res.status(409).json({ ok: false, message: `A save named '${newName}' already exists.` });
+            }
+            await fs.promises.rename(path.join(SavedGamesDir, gameName), path.join(SavedGamesDir, newName));
+            res.json({ ok: true, message: `Renamed '${gameName}' to '${newName}'.` });
+        } catch (err) {
+            if (err.code === "ENOTEMPTY" || err.code === "EEXIST") {
+                return res.status(409).json({ ok: false, message: `A save named '${newName}' already exists.` });
+            }
+            console.error(`Error renaming '${gameName}':`, err);
+            res.status(500).json({ ok: false, message: "Failed to rename save." });
+        }
+    });
+
+    app.post(ApiPaths.Api_SavedGames_Delete, async (req, res) => {
+        const { gameName } = req.body ?? {};
+
+        if (!validGameName(gameName)) {
+            return res.status(400).json({ ok: false, message: "Invalid save name." });
+        }
+
+        try {
+            if (!(await isSaveDir(gameName))) {
+                return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
+            }
+            await fs.promises.rm(path.join(SavedGamesDir, gameName), { recursive: true });
+            res.json({ ok: true, message: `Deleted '${gameName}'.` });
+        } catch (err) {
+            console.error(`Error deleting '${gameName}':`, err);
+            res.status(500).json({ ok: false, message: "Failed to delete save." });
+        }
+    });
 }
+
+const exists = (p) => fs.promises.lstat(p).then(() => true, (err) => {
+    if (err.code === "ENOENT") return false;
+    throw err;
+});
+
+// A case-only rename (a -> A) only when both names point at the same directory.
+const isSameDir = async (a, b) => {
+    if (a === b || a.toLowerCase() !== b.toLowerCase()) return false;
+    const [sa, sb] = await Promise.all([a, b].map((n) => fs.promises.lstat(path.join(SavedGamesDir, n))));
+    return sa.ino === sb.ino && sa.dev === sb.dev;
+};
+
+// True only for a real directory (not a symlink) that sits directly inside SavedGamesDir.
+const isSaveDir = async (name) => {
+    const target = path.resolve(SavedGamesDir, name);
+    if (path.dirname(target) !== path.resolve(SavedGamesDir)) return false;
+    try {
+        return (await fs.promises.lstat(target)).isDirectory();
+    } catch (err) {
+        if (err.code === "ENOENT") return false;
+        throw err;
+    }
+};
+
+// Newest mtime of the game files (an overwrite save does not change the directory's own mtime).
+const lastModified = async (dir) => {
+    let newest = (await fs.promises.stat(dir)).mtimeMs;
+    for (const file of getGameFilesToCopy()) {
+        try {
+            newest = Math.max(newest, (await fs.promises.stat(path.join(dir, file))).mtimeMs);
+        } catch (err) {
+            if (err.code !== "ENOENT") throw err;
+        }
+    }
+    return new Date(newest).toISOString();
+};
