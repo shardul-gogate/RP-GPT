@@ -1,5 +1,5 @@
 import path from "path";
-import { ApiPaths } from "../utils/constants.js";
+import { ApiPaths, DataDir, SavedGamesDir } from "../utils/constants.js";
 import { makeDirectory, copyFile, getGameFilesToCopy } from "../utils/fileHelpers.js";
 import { validGameName } from "../utils/validator.js";
 
@@ -11,8 +11,8 @@ export default function register(app) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
         }
 
-        const dataDir = path.resolve(process.cwd(), 'data');
-        const savedGamesDir = path.join(dataDir, "saved_games");
+        const dataDir = DataDir;
+        const savedGamesDir = SavedGamesDir;
         const newSaveDir = path.join(savedGamesDir, gameName);
 
         try {
@@ -40,8 +40,8 @@ export default function register(app) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
         }
 
-        const dataDir = path.resolve(process.cwd(), 'data');
-        const savedGamesDir = path.join(dataDir, "saved_games");
+        const dataDir = DataDir;
+        const savedGamesDir = SavedGamesDir;
         const loadDir = path.join(savedGamesDir, gameName);
 
         try {

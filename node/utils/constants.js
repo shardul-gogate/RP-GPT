@@ -6,6 +6,7 @@ const __dirname = path.dirname(__filename);
 
 export const DataDir = path.join(__dirname, "../data");
 export const SeedDir = path.join(DataDir, "seed");
+export const SavedGamesDir = path.join(DataDir, "saved_games");
 
 const FilePath_PlotPoints = path.join(__dirname, "../data/plotpoints.json");
 const FilePath_Quests = path.join(__dirname, "../data/quests.json");
