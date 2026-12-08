@@ -4,17 +4,19 @@ import path from "path";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// RPGPT_DATA_DIR lets tests (or a second install) use another data directory. Default: node/data.
+// RPGPT_DATA_DIR sets the data root, which holds live/ (the playing files) and saved_games/. Default: node/data.
+// seed/ always comes from node/data/seed. Before S7 the live files sat directly in the data root (the "legacy" files).
 export const DataDir = process.env.RPGPT_DATA_DIR ? path.resolve(process.env.RPGPT_DATA_DIR) : path.join(__dirname, "../data");
 export const SeedDir = path.join(__dirname, "../data/seed");
+export const LiveDir = path.join(DataDir, "live");
 export const SavedGamesDir = path.join(DataDir, "saved_games");
 
-const FilePath_PlotPoints = path.join(DataDir, "plotpoints.json");
-const FilePath_Quests = path.join(DataDir, "quests.json");
-const FilePath_GameState = path.join(DataDir, "gamestate.json");
-const FilePath_Progress = path.join(DataDir, "progress.json");
-const FilePath_OllamaSettings = path.join(DataDir, "ollamasettings.json");
-const FilePath_Summary = path.join(DataDir, "summary.json");
+const FilePath_PlotPoints = path.join(LiveDir, "plotpoints.json");
+const FilePath_Quests = path.join(LiveDir, "quests.json");
+const FilePath_GameState = path.join(LiveDir, "gamestate.json");
+const FilePath_Progress = path.join(LiveDir, "progress.json");
+const FilePath_OllamaSettings = path.join(LiveDir, "ollamasettings.json");
+const FilePath_Summary = path.join(LiveDir, "summary.json");
 
 const Api_Base = "/api/";
 const Api_PlotPoints = Api_Base + "plotpoints";

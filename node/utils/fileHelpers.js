@@ -12,17 +12,51 @@ export const getGameFilesToCopy = () => {
     ];
 };
 
-// Creates any missing live data file from node/data/seed. Never overwrites an existing file.
+const isJson = (file) => {
+    try { JSON.parse(fs.readFileSync(file, "utf8")); return true; } catch { return false; }
+};
+
+// Makes sure dataDir/live has every game file. Per file: an existing live file is kept untouched; else a
+// legacy dataDir/<file> (the pre-S7 location) is COPIED in; else it is created from the seed. The legacy file is never
+// changed or deleted. A legacy symlink, non-file or invalid-JSON file is not copied (a warning names it) and the seed is used.
 export const ensureDataFiles = (dataDir, seedDir) => {
-    fs.mkdirSync(dataDir, { recursive: true });
+    const liveDir = path.join(dataDir, "live");
+    fs.mkdirSync(liveDir, { recursive: true });
+    const migrated = [];
     for (const file of getGameFilesToCopy()) {
+        const live = path.join(liveDir, file);
+        if (fs.existsSync(live) || isLink(live)) continue;
+        const legacy = path.join(dataDir, file);
+        if (copyLegacy(legacy, live)) { migrated.push(file); continue; }
         try {
-            fs.copyFileSync(path.join(seedDir, file), path.join(dataDir, file), fs.constants.COPYFILE_EXCL);
-            console.log(`Created ${file} from seed.`);
+            fs.copyFileSync(path.join(seedDir, file), live, fs.constants.COPYFILE_EXCL);
+            console.log(`Created live/${file} from seed.`);
         } catch (err) {
             if (err.code === "ENOENT") throw new Error(`Missing seed file ${path.join(seedDir, file)}; restore it from git.`);
             if (err.code !== "EEXIST") throw err;
         }
+    }
+    if (migrated.length) console.log(`Copied ${migrated.join(", ")} from ${dataDir} into ${liveDir}. The old files were left in place and can be deleted by hand.`);
+};
+
+const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
+
+// True when the legacy file was copied. False (never throws) when there is nothing usable to copy.
+const copyLegacy = (legacy, live) => {
+    let st;
+    try { st = fs.lstatSync(legacy); } catch (err) {
+        if (err.code === "ENOENT") return false;
+        console.warn(`Cannot read legacy file ${legacy} (${err.code}); not migrated.`);
+        return false;
+    }
+    if (!st.isFile()) { console.warn(`Legacy file ${legacy} is not a regular file; not migrated.`); return false; }
+    if (!isJson(legacy)) { console.warn(`Legacy file ${legacy} is not valid JSON; not migrated, left in place. Fix or delete it by hand.`); return false; }
+    try {
+        fs.copyFileSync(legacy, live, fs.constants.COPYFILE_EXCL);
+        return true;
+    } catch (err) {
+        if (err.code !== "EEXIST") console.warn(`Could not copy ${legacy} (${err.code}); not migrated.`);
+        return false;
     }
 };
 
