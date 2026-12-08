@@ -96,4 +96,4 @@ const buildGamePrompt = (summary, messages, quests, plotPoints, gameState) => {
   return prompt;
 }
 
-export { buildGamePrompt, buildSummary, buildSummaryPrompt };
+export { buildGamePrompt, buildSummary, buildSummaryPrompt, getContextMessages, getTriggeredPlotPoints };

@@ -8,14 +8,14 @@ This file is the **single source of truth for status**. The specification of eac
 
 ## Status
 
-**Stories merged: 3 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
+**Stories merged: 4 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
 | S1 | Load Game refreshes the UI | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash) |
 | S4 | Commit lockfiles | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). typescript pinned to 5.x via devDependency + override |
 | S3 | Untrack live game data | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). Seeds in `node/data/seed/` |
-| S5 | Tests | Todo | | | | |
+| S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes are deferred (blocked by B-003). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
 | S2 | Saved-game browser | Todo | | | | |
 | S6 | Ollama unreachable banner | Todo | | | | |
 
@@ -50,12 +50,12 @@ Depends on: none · Branch: `feature/s03-untrack-data` · Spec: STORIES.md S3
 
 ### S5: Tests
 Depends on: none · Branch: `feature/s05-tests` · Spec: STORIES.md S5
-- [ ] Tests cover `buildGamePrompt`, `getContextMessages`, `getTriggeredPlotPoints` and `buildSummaryPrompt`
-- [ ] Tests cover the main hooks (fetch on mount, save, error)
-- [ ] Backend tests cover `validGameName`, `readFile`/`writeFile` and the full save/load routes
-- [ ] Backend tests use a temporary data directory, never `node/data`
-- [ ] `npm test` passes at the root and in `node/`
-- [ ] AGENTS.md "Commands" describes the backend tests
+- [x] Tests cover `buildGamePrompt`, `getContextMessages`, `getTriggeredPlotPoints` and `buildSummaryPrompt`
+- [x] Tests cover the main hooks (fetch on mount, save, error)
+- [x] Backend tests cover `validGameName`, `readFile`/`writeFile` and the full save/load routes
+- [x] Backend tests use a temporary data directory, never `node/data`
+- [x] `npm test` passes at the root and in `node/`
+- [x] AGENTS.md "Commands" describes the backend tests
 
 ### S2: Saved-game browser
 Depends on: S1, S5 · Branch: `feature/s02-saved-games` · Spec: STORIES.md S2
@@ -84,3 +84,4 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 |---|---|---|---|
 | B-001 | `npm run build` fails on a fresh install without a lockfile | Resolved | npm resolved typescript 7, which breaks eslint-plugin-jest. Fixed in S4: lockfiles committed and typescript pinned to ^5.9.3 (devDependency + `overrides`). The override can go when react-scripts is replaced. Install with `--registry https://registry.npmjs.org/` if your npm config points at a mirror. |
 | B-002 | Load Game can leave live data files mixed | Todo | `node/routes/fullSave.js` load copies files one by one; a save missing a file returns 500 after some live files were overwritten. Fix: check all sources exist before copying. Also, fire-and-forget POSTs sent just before a load could land after it, and the `useSettings` refetch can overwrite loaded `settings.json`. Found in S1 review. |
+| B-003 | `api.postStream` swallows errors | Todo | `postStream` calls `handleError`/`handleResponse` without returning them, so `useOllama`'s catch never runs and the rejection is unhandled. Found in S5 (two `test.todo` in `src/utils/api.test.js`). |
