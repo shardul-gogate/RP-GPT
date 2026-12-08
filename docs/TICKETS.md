@@ -82,3 +82,4 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 | ID | Title | Status | Notes |
 |---|---|---|---|
 | B-001 | `npm run build` fails on a fresh install without a lockfile | Todo | npm resolves typescript 7, which breaks eslint-plugin-jest (`jest/globals` unknown). Workaround: `npm install --no-save typescript@5`. Fixed by committing lockfiles (S4). |
+| B-002 | Load Game can leave live data files mixed | Todo | `node/routes/fullSave.js` load copies files one by one. A save missing a file returns 500 after some live files were already overwritten. Fix: check all sources exist before copying. Also, fire-and-forget POSTs (`updateGameState`, `saveSettings`) sent just before a load could land after it and overwrite the loaded file. Found in S1 review. |
