@@ -59,6 +59,8 @@ cd node && npm start   # node/: Express server on :3001
 
 All game data lives in `node/data/*.json` (plot points, quests, game state, message progress, Ollama settings, summary — see `FilePaths` in [node/utils/constants.js](node/utils/constants.js)). Every resource route (`plotPoints.js`, `quests.js`, `gameState.js`, `progress.js`, `settings.js`, `summary.js`) follows the same shape: `GET` reads the whole file via [readFile](node/utils/fileHelpers.js), `POST` overwrites it wholesale via `writeFile`. There is no partial-update/patch semantics anywhere — the frontend always sends the full array/object it wants persisted.
 
+**Seeds:** the live files are git-ignored. Sample content is tracked in `node/data/seed/`. On startup, [ensureDataFiles](node/utils/fileHelpers.js) copies any missing live file from the seed and never overwrites an existing one. To reset a file (including a corrupt one, which makes GET return 500), delete it and restart the server. The server can be started from any directory: all data paths come from [node/utils/constants.js](node/utils/constants.js). The server port can be set with `PORT` (default 3001), but the frontend streaming URLs in `src/utils/constants.js` hard-code port 3001, so generation only works on 3001.
+
 "Full save" / "load" ([node/routes/fullSave.js](node/routes/fullSave.js)) copies that entire set of JSON files into/out of `node/data/saved_games/<name>/`. Save/load names are validated by [validGameName](node/utils/validator.js) to block path traversal (`..`, `/`, `\\`) since the name becomes a directory name.
 
 ### Frontend state: one hook per backend resource

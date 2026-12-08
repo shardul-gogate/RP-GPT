@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 
 export const getGameFilesToCopy = () => {
     return [
@@ -9,6 +10,20 @@ export const getGameFilesToCopy = () => {
         "ollamasettings.json",
         "summary.json"
     ];
+};
+
+// Creates any missing live data file from node/data/seed. Never overwrites an existing file.
+export const ensureDataFiles = (dataDir, seedDir) => {
+    fs.mkdirSync(dataDir, { recursive: true });
+    for (const file of getGameFilesToCopy()) {
+        try {
+            fs.copyFileSync(path.join(seedDir, file), path.join(dataDir, file), fs.constants.COPYFILE_EXCL);
+            console.log(`Created ${file} from seed.`);
+        } catch (err) {
+            if (err.code === "ENOENT") throw new Error(`Missing seed file ${path.join(seedDir, file)}; restore it from git.`);
+            if (err.code !== "EEXIST") throw err;
+        }
+    }
 };
 
 export const readFile = async (filePath) => {

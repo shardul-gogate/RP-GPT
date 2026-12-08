@@ -8,13 +8,13 @@ This file is the **single source of truth for status**. The specification of eac
 
 ## Status
 
-**Stories merged: 2 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
+**Stories merged: 3 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
 | S1 | Load Game refreshes the UI | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash) |
 | S4 | Commit lockfiles | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). typescript pinned to 5.x via devDependency + override |
-| S3 | Untrack live game data | Todo | | | | |
+| S3 | Untrack live game data | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). Seeds in `node/data/seed/` |
 | S5 | Tests | Todo | | | | |
 | S2 | Saved-game browser | Todo | | | | |
 | S6 | Ollama unreachable banner | Todo | | | | |
@@ -41,12 +41,12 @@ Depends on: none · Branch: `feature/s04-lockfiles` · Spec: STORIES.md S4
 
 ### S3: Untrack live game data
 Depends on: none · Branch: `feature/s03-untrack-data` · Spec: STORIES.md S3
-- [ ] `git ls-files node/data` lists only the seed files
-- [ ] `.gitignore` covers the live data files
-- [ ] A fresh clone starts with working data files created from the seeds
-- [ ] Existing files are never overwritten by the seeds
-- [ ] README or AGENTS.md mentions the seed location
-- [ ] Gates in STORIES §1 pass
+- [x] `git ls-files node/data` lists only the seed files
+- [x] `.gitignore` covers the live data files
+- [x] A fresh clone starts with working data files created from the seeds
+- [x] Existing files are never overwritten by the seeds
+- [x] README or AGENTS.md mentions the seed location
+- [x] Gates in STORIES §1 pass
 
 ### S5: Tests
 Depends on: none · Branch: `feature/s05-tests` · Spec: STORIES.md S5

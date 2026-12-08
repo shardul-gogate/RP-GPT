@@ -3,6 +3,8 @@
 node_modules
 node/node_modules
 node/data/saved_games/
+# Live game data; seeds live in node/data/seed/
+node/data/*.json
 # production build
 /build
 build
