@@ -1,10 +1,11 @@
 import toast from 'react-hot-toast';
 
 const api = {
-  get: async (url) => {
+  // silent: no toasts (the caller shows the failure itself, e.g. the Ollama status banner).
+  get: async (url, { silent = false } = {}) => {
     return fetch(url)
-      .then(handleResponse)
-      .catch(handleError);
+      .then((r) => handleResponse(r, silent))
+      .catch((e) => handleError(e, silent));
   },
   post: async (url, data) => {
     return fetch(url, {
@@ -29,8 +30,7 @@ const api = {
       });
 
       if (!response.ok) {
-        handleResponse(response);
-        return;
+        throw new Error(await errorText(response));
       }
 
       const reader = response.body.getReader();
@@ -48,7 +48,8 @@ const api = {
       if (error.name === 'AbortError') {
         return;
       }
-      handleError(error);
+      // No toast here: the caller (useOllama) reports the failure, so it can avoid repeating it under the banner.
+      throw error;
     }
   },
   put: async (url, data) => {
@@ -71,22 +72,29 @@ const api = {
   },
 };
 
-const handleResponse = async (response) => {
+// Server message (plus detail when given) from a failed response; falls back to the status text.
+const errorText = async (response) => {
+  const data = await response.json().catch(() => null);
+  const message = (data && data.message) || response.statusText || `HTTP ${response.status}`;
+  return data && data.error ? `${message}: ${data.error}` : message;
+};
+
+const handleResponse = async (response, silent = false) => {
   const data = await response.json();
   if (response.ok) {
-    if (data.message) {
+    if (data.message && !silent) {
       toast.success(data.message);
     }
     return data.data;
   } else {
     const error = (data && data.message) || response.statusText;
-    toast.error(error);
+    if (!silent) toast.error(error);
     return Promise.reject(error);
   }
 };
 
-const handleError = (error) => {
-  toast.error(error.toString());
+const handleError = (error, silent = false) => {
+  if (!silent) toast.error(error.toString());
   return Promise.reject(error);
 };
 

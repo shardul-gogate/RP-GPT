@@ -80,8 +80,40 @@ describe("postStream", () => {
     await expect(api.postStream("/s", {}, jest.fn())).resolves.toBeUndefined();
     expect(toast.error).not.toHaveBeenCalled();
   });
-  // Known bug (not fixed in S5): postStream calls handleError/handleResponse without returning them, so
-  // useOllama's catch never runs and the rejection is unhandled. Add real tests when that is fixed.
-  test.todo("network errors reject so useOllama can report them");
-  test.todo("a non-ok stream response rejects so useOllama can report it");
+  test("a network error rejects without a toast", async () => {
+    fetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(api.postStream("/s", {}, jest.fn())).rejects.toThrow("Failed to fetch");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+  test("a non-ok response rejects with the server message and detail", async () => {
+    fetch.mockResolvedValue(jsonResponse({ ok: false, message: "An unexpected error occurred", error: "fetch failed" }, false));
+    await expect(api.postStream("/s", {}, jest.fn())).rejects.toThrow("An unexpected error occurred: fetch failed");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+  test("a non-ok response that is not JSON falls back to the status text", async () => {
+    fetch.mockResolvedValue({ ok: false, statusText: "Bad Gateway", status: 502, json: () => Promise.reject(new Error("not json")) });
+    await expect(api.postStream("/s", {}, jest.fn())).rejects.toThrow("Bad Gateway");
+  });
+  test("a failure while reading the stream rejects", async () => {
+    fetch.mockResolvedValue({ ok: true, body: { getReader: () => ({ read: () => Promise.reject(new Error("reset")) }) } });
+    await expect(api.postStream("/s", {}, jest.fn())).rejects.toThrow("reset");
+  });
+});
+
+describe("get with silent", () => {
+  test("a failed response rejects without a toast", async () => {
+    fetch.mockResolvedValue(jsonResponse({ message: "nope" }, false));
+    await expect(api.get("/x", { silent: true })).rejects.toBe("nope");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+  test("a network error rejects without a toast", async () => {
+    fetch.mockRejectedValue(new Error("offline"));
+    await expect(api.get("/x", { silent: true })).rejects.toThrow("offline");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+  test("a success message is not toasted", async () => {
+    fetch.mockResolvedValue(jsonResponse({ ok: true, message: "hi", data: 1 }));
+    await expect(api.get("/x", { silent: true })).resolves.toBe(1);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
 });
