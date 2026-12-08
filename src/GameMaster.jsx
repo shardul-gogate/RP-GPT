@@ -58,6 +58,7 @@ export default function GameMaster() {
   });
 
   // Stop any running generation or summary before the load, so late output cannot land in the loaded game.
+  // If the load then fails, the stopped generation or summary stays stopped.
   const loadGameSafely = (gameName) => {
     generationRef.current++;
     summaryRunRef.current++;

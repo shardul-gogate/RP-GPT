@@ -91,7 +91,7 @@ test("Load during a running generation stops it and ignores late chunks", async 
   act(() => emit("partial"));
   await screen.findByText(/partial/);
 
-  server[ApiPaths.Api_Progress] = [];
+  server[ApiPaths.Api_Progress] = ["loaded story"];
   await loadGame();
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, {}));
   await waitFor(() => expect(screen.queryByText(/partial/)).toBeNull());
@@ -99,7 +99,7 @@ test("Load during a running generation stops it and ignores late chunks", async 
   act(() => emit(" late"));
   await act(async () => { finish(); });
   expect(screen.queryByText(/late/)).toBeNull();
-  expect(document.querySelectorAll(".canvas-message").length).toBe(0);
+  expect(screen.getByText(/loaded story/).textContent.trim()).toBe("loaded story");
 });
 
 test("a summary that finishes after a Load is dropped", async () => {
