@@ -150,6 +150,37 @@ test("fullsave and loadgame refuse a symlink and write nothing outside saved_gam
   fs.rmSync(target, { recursive: true });
 });
 
+test("fullsave refuses a symlinked file inside a real save and writes nothing outside", async () => {
+  mkSave("real");
+  const target = mkOutside();
+  const outFile = path.join(target, "out.json");
+  fs.writeFileSync(outFile, "untouched");
+  fs.rmSync(path.join(Saves, "real", "quests.json"));
+  fs.symlinkSync(outFile, path.join(Saves, "real", "quests.json"));
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "real" })).status, 409);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "untouched");
+  fs.rmSync(target, { recursive: true });
+});
+
+test("loadgame refuses a symlinked file inside a save and leaves live data alone", async () => {
+  mkSave("real");
+  const target = mkOutside();
+  const secret = path.join(target, "secret.json");
+  fs.writeFileSync(secret, '["secret"]');
+  fs.rmSync(path.join(Saves, "real", "quests.json"));
+  fs.symlinkSync(secret, path.join(Saves, "real", "quests.json"));
+  const before = (await app.call("GET", "/api/quests")).body.data;
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "real" })).status, 409);
+  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, before);
+  fs.rmSync(target, { recursive: true });
+});
+
+test("an oversized body gives 413 with its own message", async () => {
+  const r = await app.raw("POST", "/api/fullsave", JSON.stringify({ gameName: "x".repeat(11 * 1024 * 1024) }), { "Content-Type": "application/json" });
+  assert.equal(r.status, 413);
+  assert.equal(JSON.parse(r.text).message, "Request body too large.");
+});
+
 test("fullsave over a stray file is refused; loadgame of a missing save is 404", async () => {
   fs.writeFileSync(path.join(Saves, "file"), "x");
   assert.equal((await app.call("POST", "/api/fullsave", { gameName: "file" })).status, 409);

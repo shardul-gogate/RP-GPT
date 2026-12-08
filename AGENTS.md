@@ -54,7 +54,7 @@ cd node && npm start   # node/: Express server on :3001
 ### Two servers, one proxy
 
 - **Root** (`src/`): React 19 app (Create React App). `package.json` sets `"proxy": "http://localhost:3001"` so relative `/api/...` calls from the frontend reach the Express backend during `npm start`.
-- **`node/`** (`node/server.js`): Express app registering one router module per resource from `node/routes/*.js`. Each route file is self-contained (reads/writes one JSON file, or proxies to Ollama) and registered in `server.js` via a `registerX(app)` function.
+- **`node/`** (`node/server.js` starts the app built by `createApp()` in `node/app.js`, which tests also use): Express app registering one router module per resource from `node/routes/*.js`. Each route file is self-contained (reads/writes one JSON file, or proxies to Ollama) and registered in `server.js` via a `registerX(app)` function.
 - Frontend API paths live in [src/utils/constants.js](src/utils/constants.js); backend paths/file locations live in [node/utils/constants.js](node/utils/constants.js). These two files must be kept in sync manually — there's no shared source of truth. Note `Api_Ollama_Generate_Stream` on the frontend is a full absolute URL (bypasses the CRA proxy, since it's a streamed response), while every other frontend API path is relative.
 
 ### Persistence model: flat JSON files, no DB

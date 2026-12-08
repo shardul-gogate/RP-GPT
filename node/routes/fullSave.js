@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { ApiPaths, DataDir, SavedGamesDir } from "../utils/constants.js";
-import { makeDirectory, copyFile, getGameFilesToCopy } from "../utils/fileHelpers.js";
+import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks } from "../utils/fileHelpers.js";
 import { validGameName } from "../utils/validator.js";
 
 export default function register(app) {
@@ -24,6 +24,7 @@ export default function register(app) {
             await makeDirectory(newSaveDir);
 
             const filesToCopy = getGameFilesToCopy();
+            await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(dataDir, f), path.join(newSaveDir, f)]));
 
             for (const file of filesToCopy) {
                 const sourcePath = path.join(dataDir, file);
@@ -33,6 +34,7 @@ export default function register(app) {
 
             res.json({ ok: true, message: `Game saved successfully as '${gameName}'.` });
         } catch (err) {
+            if (err.code === "ESYMLINK") return res.status(409).json({ ok: false, message: `'${gameName}' contains a symbolic link.` });
             console.error(`Error during full save for '${gameName}':`, err);
             res.status(500).json({ ok: false, message: "Failed to save game." });
         }
@@ -54,6 +56,7 @@ export default function register(app) {
                 return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
             }
             const filesToCopy = getGameFilesToCopy();
+            await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(loadDir, f), path.join(dataDir, f)]));
 
             for (const file of filesToCopy) {
                 const sourcePath = path.join(loadDir, file);
@@ -63,6 +66,7 @@ export default function register(app) {
 
             res.json({ ok: true, message: `Game loaded successfully from '${gameName}'.` });
         } catch (err) {
+            if (err.code === "ESYMLINK") return res.status(409).json({ ok: false, message: `'${gameName}' contains a symbolic link.` });
             console.error(`Error during load for '${gameName}':`, err);
             res.status(500).json({ ok: false, message: "Failed to load game." });
         }

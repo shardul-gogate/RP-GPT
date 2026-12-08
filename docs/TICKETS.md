@@ -16,7 +16,7 @@ This file is the **single source of truth for status**. The specification of eac
 | S4 | Commit lockfiles | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). typescript pinned to 5.x via devDependency + override |
 | S3 | Untrack live game data | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). Seeds in `node/data/seed/` |
 | S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes are deferred (blocked by B-003). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
-| S2 | Saved-game browser | In review | | 2026-12-08 | | Branch `feature/s02-saved-game-browser`, not pushed or merged. `validGameName` now also rejects `.` |
+| S2 | Saved-game browser | In review | | 2026-12-08 | | Branch `feature/s02-saved-game-browser`, not pushed or merged. `validGameName` now also rejects `.`. Symlinked files inside a save are refused with 409. Server wiring lives in `node/app.js` (tested) |
 | S6 | Ollama unreachable banner | Todo | | | | |
 
 ## Story tickets
