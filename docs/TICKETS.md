@@ -12,7 +12,7 @@ This file is the **single source of truth for status**. The specification of eac
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
-| S1 | Load Game refreshes the UI | Todo | | | | |
+| S1 | Load Game refreshes the UI | In progress | | 2026-12-08 | | Code and unit test written; `npm test`/`npm run build` not yet run (no Node on this machine); browser check pending |
 | S4 | Commit lockfiles | Todo | | | | |
 | S3 | Untrack live game data | Todo | | | | |
 | S5 | Tests | Todo | | | | |

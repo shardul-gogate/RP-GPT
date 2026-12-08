@@ -1,15 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ApiPaths } from "../utils/constants";
 import api from "../utils/api";
 
 export function usePlotPoints() {
   const [plotPoints, setPlotPoints] = useState([]);
 
-  useEffect(() => {
-    api.get(ApiPaths.Api_PlotPoints)
-      .then((data) => setPlotPoints(data))
-      .catch(() => {});
-  }, []);
+  const refetch = useCallback(() => api.get(ApiPaths.Api_PlotPoints)
+    .then((data) => setPlotPoints(data))
+    .catch(() => {}), []);
+
+  useEffect(() => { refetch(); }, [refetch]);
 
   const addPlotPoint = (index) => {
     setPlotPoints(prev => {
@@ -34,5 +34,5 @@ export function usePlotPoints() {
   };
 
 
-  return { plotPoints, addPlotPoint, updatePlotPoint, deletePlotPoint };
+  return { plotPoints, addPlotPoint, updatePlotPoint, deletePlotPoint, refetch };
 }

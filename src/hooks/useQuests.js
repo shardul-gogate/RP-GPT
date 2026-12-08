@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ApiPaths } from "../utils/constants";
 import api from "../utils/api";
 import { QuestStatusEnum } from "../utils/enums";
@@ -6,11 +6,11 @@ import { QuestStatusEnum } from "../utils/enums";
 export function useQuests() {
   const [quests, setQuests] = useState([]);
 
-  useEffect(() => {
-    api.get(ApiPaths.Api_Quests)
-      .then((data) => setQuests(data))
-      .catch(() => {});
-  }, []);
+  const refetch = useCallback(() => api.get(ApiPaths.Api_Quests)
+    .then((data) => setQuests(data))
+    .catch(() => {}), []);
+
+  useEffect(() => { refetch(); }, [refetch]);
 
   const addNewQuest = (index) => {
     setQuests(prev => {
@@ -34,5 +34,5 @@ export function useQuests() {
     api.post(ApiPaths.Api_Quests, currentQuests).catch(() => {});
   };
 
-  return { quests, addNewQuest, updateQuest, deleteQuest };
+  return { quests, addNewQuest, updateQuest, deleteQuest, refetch };
 }

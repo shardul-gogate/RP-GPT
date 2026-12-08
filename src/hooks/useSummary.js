@@ -1,15 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../utils/api';
 import { ApiPaths } from '../utils/constants';
 
 export function useSummary() {
   const [summary, setSummary] = useState([]);
 
-  useEffect(() => {
-    api.get(ApiPaths.Api_Summary).then((data) => {
-      setSummary(data);
-    }).catch(() => {});
-  }, []);
+  const refetch = useCallback(() => api.get(ApiPaths.Api_Summary)
+    .then((data) => setSummary(data))
+    .catch(() => {}), []);
+
+  useEffect(() => { refetch(); }, [refetch]);
 
   const saveSummary = (newSummary) => {
     setSummary(newSummary);
@@ -32,5 +32,5 @@ export function useSummary() {
     }
   };
 
-  return { summary, saveSummary, generateSummary };
+  return { summary, saveSummary, generateSummary, refetch };
 }

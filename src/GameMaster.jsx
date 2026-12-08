@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import UserInput from "./components/UserInput";
 import Canvas from "./components/Canvas";
 import { useGameProgress } from "./hooks/useGameProgress";
@@ -28,16 +28,28 @@ export default function GameMaster() {
   const [messages, setMessages] = useState([]);
   const [latestSummary, setLatestSummary] = useState("");
 
-  useEffect(() => { api.get(ApiPaths.Api_Progress).then((data) => setMessages(data)).catch(() => {}); }, []);
+  const refetchMessages = useCallback(
+    () => api.get(ApiPaths.Api_Progress).then((data) => setMessages(data)).catch(() => {}),
+    []
+  );
+  useEffect(() => { refetchMessages(); }, [refetchMessages]);
 
-  const { gameState, updateGameState } = useGameState();  
-  const { plotPoints, addPlotPoint, updatePlotPoint, deletePlotPoint } = usePlotPoints();
-  const { quests, addNewQuest, updateQuest, deleteQuest } = useQuests();
-  const { saveFullGame, loadGame } = useFullSave();
+  const { gameState, updateGameState, refetch: refetchGameState } = useGameState();  
+  const { plotPoints, addPlotPoint, updatePlotPoint, deletePlotPoint, refetch: refetchPlotPoints } = usePlotPoints();
+  const { quests, addNewQuest, updateQuest, deleteQuest, refetch: refetchQuests } = useQuests();
   const { saveHistory } = useGameProgress();
   const { models, generateStream, loading, stopGeneration } = useOllama();
-  const { settings, saveSettings } = useSettings(models);
-  const { summary, saveSummary, generateSummary } = useSummary();
+  const { settings, saveSettings, refetch: refetchSettings } = useSettings(models);
+  const { summary, saveSummary, generateSummary, refetch: refetchSummary } = useSummary();
+  const { saveFullGame, loadGame } = useFullSave(() => {
+    setLatestSummary("");
+    refetchGameState();
+    refetchPlotPoints();
+    refetchQuests();
+    refetchSummary();
+    refetchSettings();
+    refetchMessages();
+  });
 
   const {
     isSmallModalOpen,
