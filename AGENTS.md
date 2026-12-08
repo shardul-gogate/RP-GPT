@@ -82,6 +82,10 @@ This is the core "game master" logic, entirely on the frontend:
 
 `useOllama.generateStream` → `api.postStream` → backend `/api/ollama/generate-stream` ([node/routes/ollama.js](node/routes/ollama.js)) which calls `ollama.generate({ ..., stream: true })` and writes newline-delimited JSON chunks (Ollama's native stream format) directly to the HTTP response. The frontend buffers by line, JSON-parses each complete line, and appends `chunk.response` text into the last element of `messages` as it arrives (see `handleStream` in `GameMaster.jsx`), so the UI updates token-by-token. `chunk.done === true` signals end of generation.
 
+### Ollama status banner
+
+`useOllamaStatus` calls `GET /api/ollama/health` (answers `{ ok, data: { reachable, url } }`, always 200, 2s timeout, credentials stripped from the URL). It checks on mount and on tab focus, every 45s while healthy, and at 5s doubling to 30s while unreachable; it stops while the tab is hidden. `OllamaBanner` (role `alert`, not dismissible) shows while `reachable === false`. A failed generation calls `recheck`, and no error toast is shown while the banner is up (the error still appears in the story). `api.postStream` rejects on failure and never toasts; `api.get(url, { silent: true })` skips toasts. All backend routes use one client from [node/utils/ollamaClient.js](node/utils/ollamaClient.js), which reads `OLLAMA_URL`.
+
 ### Modals
 
 Two categories, driven by enums in [src/utils/enums.js](src/utils/enums.js): `useSmallModal` (the Save/Load saved-game browser) and `useLargeModal` (full-screen editors — Plot Points, Quests, Settings, Summarize), switched on `LargeModalTypeEnum`/`SmallModalTypEnum`. Adding a new large modal means adding an enum value, a hook branch in `useLargeModal` usage in `GameMaster.jsx`, and a component under `src/components/`.
