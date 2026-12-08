@@ -20,6 +20,7 @@ export const ensureDataFiles = (dataDir, seedDir) => {
             fs.copyFileSync(path.join(seedDir, file), path.join(dataDir, file), fs.constants.COPYFILE_EXCL);
             console.log(`Created ${file} from seed.`);
         } catch (err) {
+            if (err.code === "ENOENT") throw new Error(`Missing seed file ${path.join(seedDir, file)}; restore it from git.`);
             if (err.code !== "EEXIST") throw err;
         }
     }
