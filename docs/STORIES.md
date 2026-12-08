@@ -8,15 +8,15 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6**. S1 is the most visib
 
 **One story in flight at a time.**
 
-**Branching.** Each story works on `feature/sNN-short-name`. Until `docs/agents-and-tracking` merges to `main`, branch from `docs/agents-and-tracking`; after that, branch from `main`. Merge by pull request (squash).
+**Branching.** Each story works on `feature/sNN-short-name`. Until `docs/agents-and-tracking` merges to `main`, branch from `docs/agents-and-tracking`; after that, branch from `main`. (Temporary: delete this sentence in the commit that merges the docs branch.) Merge by pull request (squash).
 
 **Gates before a story merges:**
-1. `CI=true npm test` at the repo root passes.
+1. `CI=true npm test` at the repo root passes. Until S5 adds tests the root has none, and Jest exits 1 with "No tests found". That failure is expected before S5; use `CI=true npm test -- --passWithNoTests` for those stories.
 2. `npm run build` at the repo root succeeds.
 3. Once S5 lands: `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
 
-**Each story must** include its own tests where a test setup exists, keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
+**Each story must** include its own tests (S1 onward add tests for what they change; CRA's setup exists but the repo has no tests until then), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
 ## 2. Stories
 

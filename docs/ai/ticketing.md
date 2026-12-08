@@ -5,7 +5,7 @@ How to read and update [TICKETS.md](../TICKETS.md). Read this before **changing*
 **Statuses:** `Todo` · `In progress` · `In review` (PR open) · `Blocked` · `Done` (merged) · `Dropped`.
 
 1. **One story at a time.** At most one story is `In progress` or `In review`. Do not start the next until the current one is `Done`.
-2. **Start a story.** Set `In progress` and fill in *Started* (`YYYY-MM-DD`). Create the branch named in the ticket (`feature/sNN-short-name`) from the base branch in STORIES.md §1.
+2. **Start a story.** Set `In progress` and fill in *Started* (`YYYY-MM-DD`). Create the branch named in the ticket (`feature/sNN-short-name`) from the base branch in STORIES.md §1. Commit the status change on the story branch as its first commit.
 3. **While working.** Tick checklist items only when demonstrably met (a passing test, or seen working in the browser). If work stops on something outside the story, set `Blocked` with the reason in *Notes*, and clear it when resolved.
 4. **Open the PR.** Set `In review` and add the PR link in the table.
 5. **Finish.** In the story's own PR, before the squash-merge: tick every item, set `Done`, fill in *Merged*, and update **Stories merged**. Mark `Done` only when the merge gates in STORIES.md §1 pass.
