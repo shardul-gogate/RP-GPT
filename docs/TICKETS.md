@@ -153,7 +153,9 @@ Depends on: V2-S1 · Branch: `feature/v2-s02a-turn-ids` · Spec: STORIES.md V2-S
 - [ ] Retry and erase act on the right turn after earlier turns were erased
 - [ ] Old saves open after the rewrite, and their summaries still cover the same turns
 - [ ] Editing a turn inside a chapter's range marks that chapter "edited after summary" and changes nothing else
-- [ ] Editing a turn changes its `updatedAt`; moving a chapter's `toTurnId` does not change the chapter's; converted old turns and chapters take `createdAt`
+- [ ] Editing a turn changes its `updatedAt`
+- [ ] Moving a chapter's `toTurnId` does not change the chapter's `updatedAt`
+- [ ] Conversion uses one time for all converted turns and chapters, and a converted save shows no chapter as "edited after summary"
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S2b: Chat API

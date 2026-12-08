@@ -140,7 +140,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S3: Typed plot points
 **Problem:** Plot points are free text with trigger words, so the AI and the owner cannot tell a character from a place or a past event.
 
-**Scope:** V2_PLAN §3.1: types Character, Location and Story Byte with their fields and limits, `rev`, `locked`, `archived`. Editor forms and filters in `PlotPointsModal`. Trigger lists are removed from the UI. Every old plot point becomes a Story Byte, and its old trigger words are kept on it as the optional `legacyKeywords` list (editable; data rewritten once by the worker). Aliases exist on Characters and Locations only; old triggers do not become aliases. Pinned is set by hand, at most 3 Characters (the UI refuses a 4th; the shared validator rejects it). The old matcher stays until V2-S5 and reads `legacyKeywords`. From V2-S5 on `legacyKeywords` are not matched; they stay visible so the owner can copy them into a Character or Location's aliases.
+**Scope:** V2_PLAN §3.1: types Character, Location and Story Byte with their fields and limits, `rev`, `locked`, `archived`. Editor forms and filters in `PlotPointsModal`. Trigger lists are removed from the UI. Every old plot point becomes a Story Byte, and its old trigger words are kept on it as the optional `legacyKeywords` list (editable; data rewritten once by the worker). Aliases exist on Characters and Locations only; old triggers do not become aliases. Pinned is set by hand, at most 3 Characters (the UI refuses a 4th; the shared validator rejects it; the validator lives in `node/utils/` and is reused by V2-S6 and V2-S7). The old matcher stays until V2-S5 and reads `legacyKeywords`. From V2-S5 on `legacyKeywords` are not matched; they stay visible so the owner can copy them into a Character or Location's aliases.
 
 **Acceptance:**
 - [ ] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
@@ -171,14 +171,16 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S2a: Turn ids and roles
 **Problem:** Messages are plain strings found by array index, so summaries, undo and retry break when turns are erased or edited.
 
-**Scope:** V2_PLAN §2: a turn is `{ id, role, text, createdAt, updatedAt }` (`updatedAt` changes when the text is edited; old turns and converted chapters take `createdAt`); `progress.json` becomes `{ schemaVersion: 2, turns }`. Edit, erase and retry work by id (`Canvas`, `UserInput`, `GameMaster`). Retry makes a new turn id. Summary chapters switch from `lastIndex` to `{ id, fromTurnId, toTurnId, text, updatedAt }` (old chapters converted once; V2-S9 adds `source` and `edited`). Editing the text of a turn marks a chapter that covers it "edited after summary": the mark is derived (a covered turn's `updatedAt` is newer than the chapter's) and is separate from the chapter's `edited` flag. Existing `progress.json` and saves are rewritten once by the worker. The prompt content and the model call do not change.
+**Scope:** V2_PLAN §2: a turn is `{ id, role, text, createdAt, updatedAt }` (`updatedAt` changes when the text is edited; conversion uses one single time for every converted turn (`createdAt`, `updatedAt`) and chapter (`updatedAt`); the mark uses strictly newer); `progress.json` becomes `{ schemaVersion: 2, turns }`. Edit, erase and retry work by id (`Canvas`, `UserInput`, `GameMaster`). Retry makes a new turn id. Summary chapters switch from `lastIndex` to `{ id, fromTurnId, toTurnId, text, updatedAt }` (old chapters converted once; V2-S9 adds `source` and `edited`). Editing the text of a turn marks a chapter that covers it "edited after summary": the mark is derived (a covered turn's `updatedAt` is newer than the chapter's) and is separate from the chapter's `edited` flag. Existing `progress.json` and saves are rewritten once by the worker. The prompt content and the model call do not change.
 
 **Acceptance:**
 - [ ] Every turn has an id and a role; they survive save, load, retry and erase
 - [ ] Retry and erase act on the right turn after earlier turns were erased
 - [ ] Old saves open after the rewrite, and their summaries still cover the same turns
 - [ ] Editing a turn inside a chapter's range marks that chapter "edited after summary" and changes nothing else
-- [ ] Editing a turn changes its `updatedAt`; moving a chapter's `toTurnId` does not change the chapter's; converted old turns and chapters take `createdAt`
+- [ ] Editing a turn changes its `updatedAt`
+- [ ] Moving a chapter's `toTurnId` does not change the chapter's `updatedAt`
+- [ ] Conversion uses one time for all converted turns and chapters, and a converted save shows no chapter as "edited after summary"
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S1.
