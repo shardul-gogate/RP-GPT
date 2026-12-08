@@ -24,6 +24,6 @@ Keep a story small enough to finish and merge in one branch. If it grows, split 
 
 ## Changing stories
 
-1. **Adding:** take the next free ID, place it where its dependencies allow, and add its section to STORIES.md and its row, checklist and ticket to TICKETS.md in the same commit.
+1. **Adding:** take the next free ID (`Sn` for housekeeping stories; Version 2 stories use `V2-Sn`, with a letter suffix such as `V2-S2a` when a story is split), place it where its dependencies allow, and add its section to STORIES.md (§2, or §3 for V2) and its row, checklist and ticket to TICKETS.md in the same commit.
 2. **Splitting or re-ordering:** keep the chain consistent across the order line in STORIES.md §1 and the order line and table in TICKETS.md. Never reorder a story that is `In progress` or `Done`.
 3. **Changing acceptance criteria:** update STORIES.md and the TICKETS.md checklist in the same commit.
