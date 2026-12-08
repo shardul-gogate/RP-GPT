@@ -140,3 +140,62 @@ test("a renamed save can still be loaded", async () => {
   assert.equal((await app.call("POST", "/api/loadgame", { gameName: "b" })).body.ok, true);
   assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ name: "kept" }]);
 });
+
+test("fullsave and loadgame refuse a symlink and write nothing outside saved_games", async () => {
+  const target = mkOutside();
+  fs.symlinkSync(target, path.join(Saves, "lnk"));
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "lnk" })).status, 409);
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "lnk" })).status, 404);
+  assert.deepEqual(fs.readdirSync(target), []);
+  fs.rmSync(target, { recursive: true });
+});
+
+test("fullsave over a stray file is refused; loadgame of a missing save is 404", async () => {
+  fs.writeFileSync(path.join(Saves, "file"), "x");
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "file" })).status, 409);
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "nope" })).status, 404);
+});
+
+test("long names and NUL bytes give 400, not 500", async () => {
+  mkSave("a");
+  const long = "x".repeat(300);
+  assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: long })).status, 400);
+  assert.equal((await app.call("POST", "/api/savedgames/delete", { gameName: "a\u0000b" })).status, 400);
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: long })).status, 400);
+});
+
+test("a missing or malformed body gives a JSON 400 from every name handler", async () => {
+  for (const url of ["/api/fullsave", "/api/loadgame", "/api/savedgames/rename", "/api/savedgames/delete"]) {
+    for (const [body, headers] of [["x", {}], [undefined, {}], ["{bad", { "Content-Type": "application/json" }]]) {
+      const r = await app.raw("POST", url, body, headers);
+      assert.equal(r.status, 400, `${url} ${body}`);
+      assert.match(r.type, /json/);
+      assert.equal(JSON.parse(r.text).ok, false);
+      assert.ok(!r.text.includes("node_modules"));
+    }
+  }
+});
+
+test("a case-only rename of the same save is allowed", async () => {
+  mkSave("alpha");
+  const { status } = await app.call("POST", "/api/savedgames/rename", { gameName: "alpha", newName: "Alpha" });
+  assert.equal(status, 200);
+  assert.deepEqual(fs.readdirSync(Saves), ["Alpha"]);
+});
+
+test("a rename onto a different existing save is still refused", async () => {
+  mkSave("alpha");
+  mkSave("Alpha2");
+  assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: "alpha", newName: "Alpha2" })).status, 409);
+});
+
+test("rename: ENOTEMPTY or EEXIST from the filesystem gives 409", async () => {
+  mkSave("a");
+  const orig = fs.promises.rename;
+  for (const code of ["ENOTEMPTY", "EEXIST"]) {
+    fs.promises.rename = async () => { throw Object.assign(new Error(code), { code }); };
+    try {
+      assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "b" })).status, 409, code);
+    } finally { fs.promises.rename = orig; }
+  }
+});

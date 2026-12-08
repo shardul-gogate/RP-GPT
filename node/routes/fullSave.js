@@ -6,7 +6,7 @@ import { validGameName } from "../utils/validator.js";
 
 export default function register(app) {
     app.post(ApiPaths.Api_FullSave, async (req, res) => {
-        const { gameName } = req.body;
+        const { gameName } = req.body ?? {};
 
         if (!validGameName(gameName)) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
@@ -17,6 +17,10 @@ export default function register(app) {
         const newSaveDir = path.join(savedGamesDir, gameName);
 
         try {
+            // Refuse a symlink or file at the target; a missing path or a real directory is fine.
+            if ((await exists(newSaveDir)) && !(await isSaveDir(gameName))) {
+                return res.status(409).json({ ok: false, message: `'${gameName}' is not a save folder.` });
+            }
             await makeDirectory(newSaveDir);
 
             const filesToCopy = getGameFilesToCopy();
@@ -35,7 +39,7 @@ export default function register(app) {
     });
 
     app.post(ApiPaths.Api_LoadGame, async (req, res) => {
-        const { gameName } = req.body;
+        const { gameName } = req.body ?? {};
 
         if (!validGameName(gameName)) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
@@ -46,6 +50,9 @@ export default function register(app) {
         const loadDir = path.join(savedGamesDir, gameName);
 
         try {
+            if (!(await isSaveDir(gameName))) {
+                return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
+            }
             const filesToCopy = getGameFilesToCopy();
 
             for (const file of filesToCopy) {
@@ -84,7 +91,7 @@ export default function register(app) {
     });
 
     app.post(ApiPaths.Api_SavedGames_Rename, async (req, res) => {
-        const { gameName, newName } = req.body;
+        const { gameName, newName } = req.body ?? {};
 
         if (!validGameName(gameName) || !validGameName(newName)) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
@@ -95,20 +102,23 @@ export default function register(app) {
                 return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
             }
             // shortcut: check-then-rename can race with a concurrent save of newName; fine for a single-user local app.
-            // A case-only rename on a case-insensitive filesystem is refused as "already exists".
-            if (await exists(path.join(SavedGamesDir, newName))) {
+            // A case-only rename on a case-insensitive filesystem finds the source itself: allow it if it is the same inode.
+            if (await exists(path.join(SavedGamesDir, newName)) && !(await isSameDir(gameName, newName))) {
                 return res.status(409).json({ ok: false, message: `A save named '${newName}' already exists.` });
             }
             await fs.promises.rename(path.join(SavedGamesDir, gameName), path.join(SavedGamesDir, newName));
             res.json({ ok: true, message: `Renamed '${gameName}' to '${newName}'.` });
         } catch (err) {
+            if (err.code === "ENOTEMPTY" || err.code === "EEXIST") {
+                return res.status(409).json({ ok: false, message: `A save named '${newName}' already exists.` });
+            }
             console.error(`Error renaming '${gameName}':`, err);
             res.status(500).json({ ok: false, message: "Failed to rename save." });
         }
     });
 
     app.post(ApiPaths.Api_SavedGames_Delete, async (req, res) => {
-        const { gameName } = req.body;
+        const { gameName } = req.body ?? {};
 
         if (!validGameName(gameName)) {
             return res.status(400).json({ ok: false, message: "Invalid save name." });
@@ -131,6 +141,13 @@ const exists = (p) => fs.promises.lstat(p).then(() => true, (err) => {
     if (err.code === "ENOENT") return false;
     throw err;
 });
+
+// A case-only rename (a -> A) only when both names point at the same directory.
+const isSameDir = async (a, b) => {
+    if (a === b || a.toLowerCase() !== b.toLowerCase()) return false;
+    const [sa, sb] = await Promise.all([a, b].map((n) => fs.promises.lstat(path.join(SavedGamesDir, n))));
+    return sa.ino === sb.ino && sa.dev === sb.dev;
+};
 
 // True only for a real directory (not a symlink) that sits directly inside SavedGamesDir.
 const isSaveDir = async (name) => {

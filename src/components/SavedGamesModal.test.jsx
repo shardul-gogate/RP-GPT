@@ -26,14 +26,15 @@ test("lists the saves in the order given", async () => {
   expect(names).toEqual(["alpha", "beta"]);
 });
 
-test("shows an empty state, and also when listing fails", async () => {
+test("shows an empty state, and a distinct message when listing fails", async () => {
   listGames.mockResolvedValue([]);
   const { unmount } = open();
   await screen.findByText("No saved games yet.");
   unmount();
   listGames.mockRejectedValue("boom");
   open();
-  await screen.findByText("No saved games yet.");
+  await screen.findByText("Could not load saves.");
+  expect(screen.queryByText("No saved games yet.")).toBeNull();
 });
 
 test("Load calls onConfirm with the save name", async () => {
@@ -117,4 +118,42 @@ test("Close calls onCancel", async () => {
   await screen.findByText("alpha");
   fireEvent.click(screen.getByText("Close"));
   expect(onCancel).toHaveBeenCalled();
+});
+
+test("save field has a label and Enter submits it", async () => {
+  open(SmallModalTypEnum.SAVE);
+  await screen.findByText("alpha");
+  const input = screen.getByLabelText("Game name");
+  fireEvent.change(input, { target: { value: "fresh" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(onConfirm).toHaveBeenCalledWith("fresh");
+});
+
+test("Enter in the rename field submits the rename", async () => {
+  open();
+  fireEvent.click(await screen.findByLabelText("Rename alpha"));
+  const input = screen.getByLabelText("New name for alpha");
+  fireEvent.change(input, { target: { value: "gamma" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(renameGame).toHaveBeenCalledWith("alpha", "gamma"));
+});
+
+test("Escape closes the confirm first, then the modal", async () => {
+  open();
+  fireEvent.click(await screen.findByLabelText("Delete alpha"));
+  await screen.findByRole("alertdialog");
+  fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(onCancel).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByText("Load Game"), { key: "Escape" });
+  expect(onCancel).toHaveBeenCalledTimes(1);
+});
+
+test("the confirm dialog is modal, labelled and takes focus", async () => {
+  open();
+  fireEvent.click(await screen.findByLabelText("Delete alpha"));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.getAttribute("aria-modal")).toBe("true");
+  expect(dialog.getAttribute("aria-label")).toBeTruthy();
+  expect(document.activeElement).toBe(dialog);
 });

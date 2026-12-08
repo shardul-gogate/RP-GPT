@@ -21,6 +21,7 @@ export const startApp = async () => {
   const app = express();
   app.use(express.json({ limit: "10mb" }));
   for (const name of routeModules) (await import(`../routes/${name}.js`)).default(app);
+  app.use((await import("../utils/errorHandler.js")).jsonErrorHandler);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = async (method, url, body) => {
@@ -31,7 +32,8 @@ export const startApp = async () => {
     });
     return { status: res.status, body: await res.json() };
   };
-  return { call, close: () => server.close() };
+  const raw = (method, url, body, headers = {}) => fetch(base + url, { method, headers, body }).then(async (r) => ({ status: r.status, type: r.headers.get("content-type"), text: await r.text() }));
+  return { call, raw, close: () => server.close() };
 };
 
 export const cleanup = () => fs.rmSync(tmpDataDir, { recursive: true, force: true });

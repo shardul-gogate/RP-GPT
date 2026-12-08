@@ -10,6 +10,7 @@ import registerFullSave from "./routes/fullSave.js";
 import registerOllama from "./routes/ollama.js";
 import registerSettings from "./routes/settings.js";
 import registerSummary from "./routes/summary.js";
+import { jsonErrorHandler } from "./utils/errorHandler.js";
 import { ensureDataFiles } from "./utils/fileHelpers.js";
 import { DataDir, SeedDir } from "./utils/constants.js";
 
@@ -28,6 +29,7 @@ registerProgress(app);
 registerFullSave(app);
 registerSettings(app);
 registerSummary(app);
+app.use(jsonErrorHandler);
 
 
 const PORT = process.env.PORT || 3001;

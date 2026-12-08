@@ -17,7 +17,7 @@ Detail lives in `docs/`. Read the file that matches your situation.
 ## Working rules
 
 1. One story in flight at a time, in the order set in `docs/TICKETS.md`.
-2. Gates before a story merges are listed in `docs/STORIES.md` §1. "No tests found" from the root `npm test` is expected until S1 adds the first test.
+2. Gates before a story merges are listed in `docs/STORIES.md` §1. Both test suites exist now (root and `node/`).
 3. Keep `docs/TICKETS.md` current and tell the user the current and next story at session start (rules in `docs/ai/ticketing.md`).
 
 ## What this is
@@ -63,7 +63,7 @@ All game data lives in `node/data/*.json` (plot points, quests, game state, mess
 
 **Seeds:** the live files are git-ignored. Sample content is tracked in `node/data/seed/`. On startup, [ensureDataFiles](node/utils/fileHelpers.js) copies any missing live file from the seed and never overwrites an existing one. To reset a file (including a corrupt one, which makes GET return 500), delete it and restart the server. The server can be started from any directory: all data paths come from [node/utils/constants.js](node/utils/constants.js). The server port can be set with `PORT` (default 3001), but the frontend streaming URLs in `src/utils/constants.js` hard-code port 3001, so generation only works on 3001.
 
-"Full save" / "load" ([node/routes/fullSave.js](node/routes/fullSave.js)) copies that entire set of JSON files into/out of `node/data/saved_games/<name>/`. Save/load names are validated by [validGameName](node/utils/validator.js) to block path traversal (`..`, `/`, `\\`) since the name becomes a directory name. The saved-game browser adds `GET /api/savedgames` (name + last-modified, newest first; only real directories), `POST /api/savedgames/rename` (refuses an existing name, 409) and `POST /api/savedgames/delete`; the last two act only on a real directory directly inside `saved_games` (symlinks and stray files give 404). The Save/Load dialog is [SavedGamesModal.jsx](src/components/SavedGamesModal.jsx), fed by `useFullSave`.
+"Full save" / "load" ([node/routes/fullSave.js](node/routes/fullSave.js)) copies that entire set of JSON files into/out of `node/data/saved_games/<name>/`. Save/load names are validated by [validGameName](node/utils/validator.js) to block path traversal (`..`, `/`, `\\`), control characters, blank names and more than 100 characters, since the name becomes a directory name. The saved-game browser adds `GET /api/savedgames` (name + last-modified, newest first; only real directories), `POST /api/savedgames/rename` (refuses an existing name, 409; a case-only rename of the same save is allowed) and `POST /api/savedgames/delete`; the last two act only on a real directory directly inside `saved_games` (symlinks and stray files give 404). Full save refuses a symlink or file at the target (409) and load gives 404 for a missing save or symlink. A missing or malformed JSON body gives a JSON 400. The Save/Load dialog is [SavedGamesModal.jsx](src/components/SavedGamesModal.jsx), fed by `useFullSave`.
 
 ### Frontend state: one hook per backend resource
 

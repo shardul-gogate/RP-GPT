@@ -13,3 +13,8 @@ test("validGameName rejects traversal and separators", () => {
 test("validGameName rejects empty and non-strings", () => {
   for (const n of ["", undefined, null, 5, {}, ["a"]]) assert.equal(validGameName(n), false, String(n));
 });
+
+test("validGameName rejects over-long names, control characters and blank names", () => {
+  assert.equal(validGameName("a".repeat(100)), true);
+  for (const n of ["a".repeat(101), "a\u0000b", "a\nb", "a\u007fb", " ", "   "]) assert.equal(validGameName(n), false, JSON.stringify(n));
+});

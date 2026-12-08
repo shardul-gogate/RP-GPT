@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SmallModalTypEnum } from '../utils/enums';
 
 // Lists saved games with Load, Rename and Delete. In Save mode it also has a name field and Save.
@@ -9,7 +9,24 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
   const [renaming, setRenaming] = useState(null); // { name, value }
   const [confirming, setConfirming] = useState(null); // { kind: 'delete' | 'overwrite', name }
 
-  const refresh = () => listGames().then(setSaves, () => setSaves([]));
+  const [listFailed, setListFailed] = useState(false);
+  const confirmRef = useRef(null);
+
+  const refresh = () => listGames().then(
+    (list) => { setListFailed(false); setSaves(list); },
+    () => { setListFailed(true); setSaves([]); },
+  );
+
+  // Move focus into the confirm dialog when it opens.
+  useEffect(() => { if (confirming) confirmRef.current?.focus(); }, [confirming]);
+
+  // Escape closes the confirm first, then the modal.
+  const handleKeyDown = (e) => {
+    if (e.key !== 'Escape') return;
+    if (confirming) setConfirming(null);
+    else onCancel();
+  };
+  const onEnter = (fn) => (e) => { if (e.key === 'Enter') fn(); };
 
   // Once on open. The parent passes a new listGames every render, so it must not be a dependency.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -38,7 +55,7 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
   };
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" onKeyDown={handleKeyDown}>
       <div className="small-modal">
         <h2>{isSave ? 'Save Game' : 'Load Game'}</h2>
 
@@ -49,6 +66,8 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Enter the game name"
+              aria-label="Game name"
+              onKeyDown={onEnter(handleSave)}
             />
             <button onClick={handleSave} disabled={!trimmed || saves === null}>Save</button>
           </div>
@@ -56,7 +75,8 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
 
         <div className="saved-games-list">
           {saves === null && <p>Loading saves...</p>}
-          {saves && saves.length === 0 && <p>No saved games yet.</p>}
+          {listFailed && <p>Could not load saves.</p>}
+          {saves && saves.length === 0 && !listFailed && <p>No saved games yet.</p>}
           {saves && saves.map((save) => (
             <div className="saved-game" key={save.name}>
               {renaming && renaming.name === save.name ? (
@@ -66,6 +86,7 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
                     aria-label={`New name for ${save.name}`}
                     value={renaming.value}
                     onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
+                    onKeyDown={onEnter(handleRename)}
                   />
                   <button onClick={handleRename}>OK</button>
                   <button onClick={() => setRenaming(null)}>Cancel</button>
@@ -86,7 +107,7 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
         </div>
 
         {confirming && (
-          <div className="saved-games-confirm" role="alertdialog">
+          <div className="saved-games-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm" tabIndex={-1} ref={confirmRef}>
             <p>
               {confirming.kind === 'delete'
                 ? `Delete '${confirming.name}'? This cannot be undone.`
