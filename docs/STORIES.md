@@ -140,7 +140,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S3: Typed plot points
 **Problem:** Plot points are free text with trigger words, so the AI and the owner cannot tell a character from a place or a past event.
 
-**Scope:** V2_PLAN §3.1: types Character, Location and Story Byte with their fields and limits, `rev`, `locked`, `archived`. Editor forms and filters in `PlotPointsModal`. Trigger lists are removed from the UI. Every old plot point becomes a Story Byte, and its old trigger words are kept on it as the optional `legacyKeywords` list (editable; data rewritten once by the worker). Aliases exist on Characters and Locations only; old triggers do not become aliases. Pinned is set by hand, at most 3 Characters (the UI refuses a 4th and the backend validator rejects it on every write path). The old matcher stays until V2-S5 and reads `legacyKeywords`. From V2-S5 on `legacyKeywords` are not matched; they stay visible so the owner can copy them into a Character or Location's aliases.
+**Scope:** V2_PLAN §3.1: types Character, Location and Story Byte with their fields and limits, `rev`, `locked`, `archived`. Editor forms and filters in `PlotPointsModal`. Trigger lists are removed from the UI. Every old plot point becomes a Story Byte, and its old trigger words are kept on it as the optional `legacyKeywords` list (editable; data rewritten once by the worker). Aliases exist on Characters and Locations only; old triggers do not become aliases. Pinned is set by hand, at most 3 Characters (the UI refuses a 4th; the shared validator rejects it). The old matcher stays until V2-S5 and reads `legacyKeywords`. From V2-S5 on `legacyKeywords` are not matched; they stay visible so the owner can copy them into a Character or Location's aliases.
 
 **Acceptance:**
 - [ ] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
@@ -171,13 +171,14 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S2a: Turn ids and roles
 **Problem:** Messages are plain strings found by array index, so summaries, undo and retry break when turns are erased or edited.
 
-**Scope:** V2_PLAN §2: a turn is `{ id, role, text, createdAt, updatedAt }` (`updatedAt` changes when the text is edited); `progress.json` becomes `{ schemaVersion: 2, turns }`. Edit, erase and retry work by id (`Canvas`, `UserInput`, `GameMaster`). Retry makes a new turn id. Summary chapters switch from `lastIndex` to `{ id, fromTurnId, toTurnId, text, updatedAt }` (old chapters converted once; V2-S9 adds `source` and `edited`). Editing the text of a turn marks a chapter that covers it "edited after summary": the mark is derived (a covered turn's `updatedAt` is newer than the chapter's) and is separate from the chapter's `edited` flag. Existing `progress.json` and saves are rewritten once by the worker. The prompt content and the model call do not change.
+**Scope:** V2_PLAN §2: a turn is `{ id, role, text, createdAt, updatedAt }` (`updatedAt` changes when the text is edited; old turns and converted chapters take `createdAt`); `progress.json` becomes `{ schemaVersion: 2, turns }`. Edit, erase and retry work by id (`Canvas`, `UserInput`, `GameMaster`). Retry makes a new turn id. Summary chapters switch from `lastIndex` to `{ id, fromTurnId, toTurnId, text, updatedAt }` (old chapters converted once; V2-S9 adds `source` and `edited`). Editing the text of a turn marks a chapter that covers it "edited after summary": the mark is derived (a covered turn's `updatedAt` is newer than the chapter's) and is separate from the chapter's `edited` flag. Existing `progress.json` and saves are rewritten once by the worker. The prompt content and the model call do not change.
 
 **Acceptance:**
 - [ ] Every turn has an id and a role; they survive save, load, retry and erase
 - [ ] Retry and erase act on the right turn after earlier turns were erased
 - [ ] Old saves open after the rewrite, and their summaries still cover the same turns
 - [ ] Editing a turn inside a chapter's range marks that chapter "edited after summary" and changes nothing else
+- [ ] Editing a turn changes its `updatedAt`; moving a chapter's `toTurnId` does not change the chapter's; converted old turns and chapters take `createdAt`
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S1.
@@ -226,12 +227,14 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S6: Change log and undo
 **Problem:** Edits to plot points, game state and quests cannot be undone, and there is no record of who changed what.
 
-**Scope:** V2_PLAN §5 (writes, guarantee, log, undo): `POST /api/changes`, generic over a whitelist of files (plot points, game state, quests; V2-S9 adds `summary`); changes may carry a `groupId`, and a group is all or nothing; `changelog.json`; a Changes panel (newest first, filter by source and file) with Undo; undo of a single entry or of a turn's changes; an entry whose turn was erased shows "turn removed"; the log is capped at 1000 entries or 2 MB. The per-resource POST routes for the three files are replaced; reads stay.
+**Scope:** V2_PLAN §5 (writes, guarantee, log, undo): `POST /api/changes`, generic over a whitelist of files (plot points, game state, quests; V2-S9 adds `summary`); changes may carry a `groupId`, and a group is all or nothing; `changelog.json`; a Changes panel (newest first, filter by source and file) with Undo; undo of a single entry or of a turn's changes (undo of one member of a group reverts the whole group; entries carry `groupId`); an entry whose turn was erased shows "turn removed"; the log is capped at 1000 entries or 2 MB. The per-resource POST routes for the three files are replaced; reads stay.
 
 **Acceptance:**
 - [ ] Every edit writes a log entry with `before`
 - [ ] Undo restores the exact values; if the target changed since, the UI asks first
 - [ ] Only the newest applied entry of a target can be undone alone
+- [ ] Undo of one member of a group reverts the whole group; log entries carry the `groupId`
+- [ ] The `/api/changes` validator rejects a 4th pinned Character
 - [ ] Undoing a create archives the item and clears links to it in the same write
 - [ ] A write that fails part way leaves all files unchanged (injected-failure test)
 - [ ] Two writes at once do not interleave (test)
@@ -251,6 +254,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 **Acceptance:**
 - [ ] One backend test per validation rule (unknown id, delete, locked item, limits, duplicate create becomes update, no backwards quest state, no-op, linked group, 8 ops and 3 creates per turn, list fields appended not replaced, dropped ops listed)
 - [ ] The three world settings are stored and validated
+- [ ] The extraction `update` validator rejects a 4th pinned Character
 - [ ] Extraction writes nothing
 - [ ] Invalid JSON is retried once, then reported as a failure
 - [ ] A Stop on the story stream does not abort extraction, and a new story message can cancel it
@@ -262,7 +266,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S8: Review screen
 **Problem:** The owner has no way to see, accept or decline what the AI proposes.
 
-**Scope:** V2_PLAN §1 (decisions 1 and 3) and §5: run extraction by the `worldUpdates` setting; a proposal list under the AI turn showing before and after, Accept and Decline per change, Accept all; linked groups act together; "Update world" button; the "skipped, Update world" chip; the failure chip with Retry; a "N pending changes" counter; declined changes are not proposed again for 5 turns; an "AI" badge on AI-created items; Load Game drops proposals of the old game and cancels runs. The Settings form for `replyLength`, `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`, `worldUpdates`, `worldModel` and `summaryModel`, with a warning when `worldModel` differs from the story model. A stale proposal (409 on Accept, status `stale`) is marked "out of date" and offered for Decline; it is not counted in "N pending changes" and not in Accept all, and is never proposed again. A linked group with one stale member goes out of date as a whole. Retry or erase of a turn discards its proposals and offers undo of its applied changes.
+**Scope:** V2_PLAN §1 (decisions 1 and 3) and §5: run extraction by the `worldUpdates` setting; a proposal list under the AI turn showing before and after, Accept and Decline per change, Accept all; linked groups act together; "Update world" button; the "skipped, Update world" chip; the failure chip with Retry; a "N pending changes" counter; declined changes are not proposed again for 5 turns; an "AI" badge on AI-created items; Load Game drops proposals of the old game and cancels runs. The Settings form for `replyLength`, `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`, `worldUpdates`, `worldModel` and `summaryModel`, with a warning when `worldModel` differs from the story model. A stale proposal (409 on Accept, status `stale`) is marked "out of date" and offered for Decline; it is not counted in "N pending changes" and not in Accept all, and Decline keeps it as declined for 5 turns like any decline. A linked group with one stale member goes out of date as a whole. Retry or erase of a turn discards its proposals and offers undo of its applied changes.
 
 **Acceptance:**
 - [ ] Nothing is written before a change is accepted
@@ -278,7 +282,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] A 409 on Accept marks the proposal "out of date" and offers Decline; a linked group with one stale member goes out of date as a whole and writes nothing
 - [ ] Load Game drops proposals and cancels runs; a late result from a cancelled run is dropped, and Accept checks that the turn id exists
 - [ ] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
-- [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline drops it and it is never proposed again
+- [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline keeps it as declined for 5 turns, like any decline
 - [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
 - [ ] A root test with a stub client covers the flow
 - [ ] Gates in §1 pass

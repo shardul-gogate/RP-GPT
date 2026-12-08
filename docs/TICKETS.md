@@ -153,6 +153,7 @@ Depends on: V2-S1 · Branch: `feature/v2-s02a-turn-ids` · Spec: STORIES.md V2-S
 - [ ] Retry and erase act on the right turn after earlier turns were erased
 - [ ] Old saves open after the rewrite, and their summaries still cover the same turns
 - [ ] Editing a turn inside a chapter's range marks that chapter "edited after summary" and changes nothing else
+- [ ] Editing a turn changes its `updatedAt`; moving a chapter's `toTurnId` does not change the chapter's; converted old turns and chapters take `createdAt`
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S2b: Chat API
@@ -189,6 +190,8 @@ Depends on: V2-S2a, V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec:
 - [ ] Every edit writes a log entry with `before`
 - [ ] Undo restores the exact values; if the target changed since, the UI asks first
 - [ ] Only the newest applied entry of a target can be undone alone
+- [ ] Undo of one member of a group reverts the whole group; log entries carry the `groupId`
+- [ ] The `/api/changes` validator rejects a 4th pinned Character
 - [ ] Undoing a create archives the item and clears links to it in the same write
 - [ ] A write that fails part way leaves all files unchanged (injected-failure test)
 - [ ] Two writes at once do not interleave (test)
@@ -202,6 +205,7 @@ Depends on: V2-S2a, V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec:
 Depends on: V2-S5, V2-S6 · Branch: `feature/v2-s07-proposal-engine` · Spec: STORIES.md V2-S7
 - [ ] One backend test per validation rule (unknown id, delete, locked item, limits, duplicate create becomes update, no backwards quest state, no-op, linked group, 8 ops and 3 creates per turn, list fields appended not replaced, dropped ops listed)
 - [ ] The three world settings are stored and validated
+- [ ] The extraction `update` validator rejects a 4th pinned Character
 - [ ] Extraction writes nothing
 - [ ] Invalid JSON is retried once, then reported as a failure
 - [ ] A Stop on the story stream does not abort extraction, and a new story message can cancel it
@@ -223,7 +227,7 @@ Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md 
 - [ ] A 409 on Accept marks the proposal "out of date" and offers Decline; a linked group with one stale member goes out of date as a whole and writes nothing
 - [ ] Load Game drops proposals and cancels runs; a late result from a cancelled run is dropped, and Accept checks that the turn id exists
 - [ ] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
-- [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline drops it and it is never proposed again
+- [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline keeps it as declined for 5 turns, like any decline
 - [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
 - [ ] A root test with a stub client covers the flow
 - [ ] Gates in STORIES §1 pass
