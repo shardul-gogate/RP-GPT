@@ -4,6 +4,8 @@ This file is the **single source of truth for status**. The specification of eac
 
 **Statuses:** `Todo` · `In progress` · `In review` (PR open) · `Blocked` · `Done` (merged) · `Dropped`. Only one story may be `In progress` or `In review` at a time.
 
+The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
+
 **Before changing anything here, read [ai/ticketing.md](ai/ticketing.md).**
 
 ## Status
@@ -19,6 +21,26 @@ This file is the **single source of truth for status**. The specification of eac
 | S2 | Saved-game browser | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `validGameName` now also rejects `.`. Symlinked files inside a save are refused with 409. Server wiring lives in `node/app.js` (tested) |
 | S6 | Ollama unreachable banner | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). Fixes B-003. Browser check of the banner with a real Ollama stop/start still pending |
 | S7 | Move live data into `node/data/live/` | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). No migration; existing users move legacy `node/data/*.json` by hand |
+
+## Version 2 status
+
+Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
+
+**V2 stories merged: 0 of 11.** Current story: none. Next: V2-S1. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10.
+
+| ID | Story | Size | Status | PR | Started | Merged | Notes |
+|---|---|---|---|---|---|---|---|
+| V2-S1 | Foundations | M | Todo | | | | Includes the file-copy part of B-002 |
+| V2-S3 | Typed plot points | L | Todo | | | | |
+| V2-S4 | Game state, location, quests | M | Todo | | | | |
+| V2-S2a | Turn ids and roles | M | Todo | | | | |
+| V2-S2b | Chat API | M | Todo | | | | |
+| V2-S5 | Context builder and prompt preview | L | Todo | | | | |
+| V2-S6 | Change log and undo | L | Todo | | | | |
+| V2-S7 | Proposal engine and scoring kit | L | Todo | | | | |
+| V2-S8 | Review screen | L | Todo | | | | |
+| V2-S9 | Auto summary | L | Todo | | | | |
+| V2-S10 | Optional semantic memory search | M | Todo | | | | Optional |
 
 ## Story tickets
 
@@ -90,6 +112,116 @@ Depends on: S3 · Branch: `feature/s07-live-data-dir` · Spec: STORIES.md S7
 
 Notes: no migration code. Existing users move their old files once by hand: `cd node/data && mkdir -p live && mv gamestate.json ollamasettings.json plotpoints.json progress.json quests.json summary.json live/`. To reset a file, delete `live/<name>.json` and restart.
 
+## Version 2 story tickets
+
+Branch names follow `feature/v2-sNN-short-name`. Specs: STORIES.md §3.
+
+### V2-S1: Foundations
+Depends on: none · Branch: `feature/v2-s01-foundations` · Spec: STORIES.md V2-S1
+- [ ] Plot point and quest hooks edit by id, not index
+- [ ] A failed write leaves the old file intact (injected-failure test)
+- [ ] Invalid bodies get a JSON 400 and the file is unchanged
+- [ ] With two streams running, Stop ends only its own
+- [ ] A load that fails part way leaves all live files unchanged
+- [ ] A save that lacks a file loads, and that live file comes from the seed
+- [ ] The transcript survives a refresh after a generation ends
+- [ ] The app starts on the rewritten existing data
+- [ ] Gates in STORIES §1 pass
+
+### V2-S3: Typed plot points
+Depends on: V2-S1 · Branch: `feature/v2-s03-typed-plot-points` · Spec: STORIES.md V2-S3
+- [ ] Add, edit and archive a Character, a Location and a Story Byte with the listed fields
+- [ ] Lists are editable; the backend rejects values over the limits
+- [ ] Old plot points show as Story Bytes, their triggers as aliases; old saves load
+- [ ] A pinned Character is marked in the list
+- [ ] Gates in STORIES §1 pass
+
+### V2-S4: Game state, location, quests
+Depends on: V2-S3 · Branch: `feature/v2-s04-game-state` · Spec: STORIES.md V2-S4
+- [ ] Time, day, year, location and present characters edit and persist, and Load Game refreshes them
+- [ ] A pointer to an archived or missing item is rejected
+- [ ] A write with an old `revision` gets 409 and the UI refetches
+- [ ] Quests support Inactive, Active, Completed and Failed; objectives pending, done and failed
+- [ ] Archiving the current location asks first and clears the pointer
+- [ ] The location and time chip shows the current values
+- [ ] Gates in STORIES §1 pass
+
+### V2-S2a: Turn ids and roles
+Depends on: V2-S1 · Branch: `feature/v2-s02a-turn-ids` · Spec: STORIES.md V2-S2a
+- [ ] Every turn has an id and a role; they survive save, load, retry and erase
+- [ ] Retry and erase act on the right turn after earlier turns were erased
+- [ ] Old saves open after the rewrite, and their summaries still cover the same turns
+- [ ] Gates in STORIES §1 pass
+
+### V2-S2b: Chat API
+Depends on: V2-S2a · Branch: `feature/v2-s02b-chat-api` · Spec: STORIES.md V2-S2b
+- [ ] Generation uses the chat route with roles; streaming and Stop work
+- [ ] A stream that ends without `done: true` counts as failed
+- [ ] Continue sends a hidden user line that is not stored as a turn
+- [ ] With `short`, the rule text is in the system message
+- [ ] Tests cover the stream reader, message order and Continue
+- [ ] Gates in STORIES §1 pass
+
+### V2-S5: Context builder and prompt preview
+Depends on: V2-S2b, V2-S3, V2-S4 · Branch: `feature/v2-s05-context-builder` · Spec: STORIES.md V2-S5
+- [ ] The prompt sections appear in the order of the table in V2_PLAN §4
+- [ ] Scene holds time, day, year, the location card, present characters and active quests
+- [ ] Only whole words match; a name under 3 letters is skipped; a capitalised name is case-sensitive
+- [ ] Over budget: cuts follow Memory, Summary, Mentions, then the oldest recent turns; Rules, Scene and the player's input are never cut; the last `minRecentTurns` stay whole
+- [ ] If the never-cut parts alone exceed the budget, sending is refused with a message
+- [ ] The preview shows what was included and why, what was cut, and estimated tokens against `num_ctx`
+- [ ] Unit tests cover each layer and the allocator
+- [ ] Gates in STORIES §1 pass
+
+### V2-S6: Change log and undo
+Depends on: V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec: STORIES.md V2-S6
+- [ ] Every edit writes a log entry with `before`
+- [ ] Undo restores the exact values; if the target changed since, the UI asks first
+- [ ] Only the newest applied entry of a target can be undone alone
+- [ ] Undoing a create archives the item and clears links to it in the same write
+- [ ] A write that fails part way leaves all files unchanged (injected-failure test)
+- [ ] Two writes at once do not interleave (test)
+- [ ] A stale `baseRev` gets 409 for that change only
+- [ ] The log survives save, load and restart, and is capped
+- [ ] Gates in STORIES §1 pass
+
+### V2-S7: Proposal engine and scoring kit
+Depends on: V2-S5, V2-S6 · Branch: `feature/v2-s07-proposal-engine` · Spec: STORIES.md V2-S7
+- [ ] One backend test per validation rule
+- [ ] Extraction writes nothing
+- [ ] Invalid JSON is retried once, then reported as a failure
+- [ ] A Stop on the story stream does not abort extraction, and a new story message can cancel it
+- [ ] The scoring kit runs against a stub client in tests, and by hand against any installed model
+- [ ] Gates in STORIES §1 pass
+
+### V2-S8: Review screen
+Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md V2-S8
+- [ ] Nothing is written before a change is accepted
+- [ ] Accepted changes appear in the editors, the next prompt and the change log without a reload
+- [ ] The AI can propose a location change and characters entering or leaving, one at a time
+- [ ] A linked group is accepted or declined as one
+- [ ] `off` makes no extra call; `manual` runs only on the button; `review` runs after each reply
+- [ ] Sending a message cancels a running update and shows the chip; a failure never blocks the next message
+- [ ] A root test with a stub client covers the flow
+- [ ] Gates in STORIES §1 pass
+
+### V2-S9: Auto summary
+Depends on: V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 · Branch: `feature/v2-s09-auto-summary` · Spec: STORIES.md V2-S9
+- [ ] A draft appears when the recent story passes `recentShare`, and covers only turns before the last `minRecentTurns`
+- [ ] Accept writes a chapter and a log entry; decline writes nothing and starts no new draft for 5 turns
+- [ ] The draft is editable before accept; an accepted chapter can be edited and the edit undone
+- [ ] A draft never covers more than about 1500 words; a bigger gap gives several drafts
+- [ ] A merge proposal appears when Summary passes `summaryShare` and undo restores the originals
+- [ ] Erase or retry into a chapter's range asks first and never deletes chapter text
+- [ ] The banner shows which turns are pending a summary
+- [ ] Gates in STORIES §1 pass
+
+### V2-S10: Optional semantic memory search
+Depends on: V2-S5 · Branch: `feature/v2-s10-semantic-memory` · Spec: STORIES.md V2-S10
+- [ ] With a model set, Memory order changes by relevance (fake embedder in tests)
+- [ ] With none set, behaviour equals V2-S5
+- [ ] Gates in STORIES §1 pass
+
 ## Other tickets
 
 Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
@@ -97,6 +229,6 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 | ID | Title | Status | Notes |
 |---|---|---|---|
 | B-001 | `npm run build` fails on a fresh install without a lockfile | Resolved | npm resolved typescript 7, which breaks eslint-plugin-jest. Fixed in S4: lockfiles committed and typescript pinned to ^5.9.3 (devDependency + `overrides`). The override can go when react-scripts is replaced. Install with `--registry https://registry.npmjs.org/` if your npm config points at a mirror. |
-| B-002 | Load Game can leave live data files mixed | Todo | `node/routes/fullSave.js` load copies files one by one; a save missing a file returns 500 after some live files were overwritten. Fix: check all sources exist before copying. Also, fire-and-forget POSTs sent just before a load could land after it, and the `useSettings` refetch can overwrite loaded `settings.json`. Found in S1 review. |
+| B-002 | Load Game can leave live data files mixed | Todo | `node/routes/fullSave.js` load copies files one by one; a save missing a file returns 500 after some live files were overwritten. Fix: check all sources exist before copying. Also, fire-and-forget POSTs sent just before a load could land after it, and the `useSettings` refetch can overwrite loaded `settings.json`. Found in S1 review. V2-S1 covers the file-copy part (all or nothing, reset to seed); the other parts stay open. |
 | B-003 | `api.postStream` swallows errors | Resolved | `postStream` calls `handleError`/`handleResponse` without returning them, so `useOllama`'s catch never runs and the rejection is unhandled. Found in S5 (two `test.todo` in `src/utils/api.test.js`). Fixed in S6: `postStream` rejects, the todos are real tests. |
 | B-004 | Deferred S6 review nits (optional) | Todo | Round-2 findings left as backlog because they are pre-existing or rare: (1) a malformed `OLLAMA_URL` crashes startup with a stack trace (`node/utils/ollamaClient.js`); (2) no timeout on the models and generate calls, and a models failure is silent when health is true; (3) `redact()` misses fully percent-encoded credentials in text. |
