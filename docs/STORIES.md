@@ -17,7 +17,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 2. `npm run build` at the repo root succeeds.
 3. `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
-5. V2 stories also: AGENTS.md, the architecture notes and both `constants.js` files are updated when paths, routes or file formats change. A story that changes a file format also rewrites the existing `live/` and `saved_games/` data once, done by the worker as part of the story, after copying the originals to `/tmp` as a backup (never into `node/data/`): no migration code in the server and no stray files in `node/data/`.
+5. V2 stories also: AGENTS.md, the Architecture sections of AGENTS.md and both `constants.js` files are updated when paths, routes or file formats change. A story that changes a file format also rewrites the existing `live/` and `saved_games/` data once, done by the worker as part of the story, after copying the originals to `/tmp` as a backup (never into `node/data/`): no migration code in the server and no stray files in `node/data/`.
 
 **Each story must** include its own tests (S1 adds the first root test; later stories add tests for what they change), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
@@ -140,14 +140,14 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S3: Typed plot points
 **Problem:** Plot points are free text with trigger words, so the AI and the owner cannot tell a character from a place or a past event.
 
-**Scope:** V2_PLAN §3.1: types Character, Location and Story Byte with their fields and limits, `rev`, `locked`, `archived`. Editor forms and filters in `PlotPointsModal`. Trigger lists are removed from the UI. Every old plot point becomes a Story Byte, and its old trigger words are kept on it as the optional `legacyKeywords` list (editable; data rewritten once by the worker). Aliases exist on Characters and Locations only; old triggers do not become aliases. Pinned is set by hand, at most 3 Characters (the UI refuses a 4th). The old matcher stays until V2-S5 and reads `legacyKeywords`. From V2-S5 on `legacyKeywords` are not matched; they stay visible so the owner can copy them into a Character or Location's aliases.
+**Scope:** V2_PLAN §3.1: types Character, Location and Story Byte with their fields and limits, `rev`, `locked`, `archived`. Editor forms and filters in `PlotPointsModal`. Trigger lists are removed from the UI. Every old plot point becomes a Story Byte, and its old trigger words are kept on it as the optional `legacyKeywords` list (editable; data rewritten once by the worker). Aliases exist on Characters and Locations only; old triggers do not become aliases. Pinned is set by hand, at most 3 Characters (the UI refuses a 4th and the backend validator rejects it on every write path). The old matcher stays until V2-S5 and reads `legacyKeywords`. From V2-S5 on `legacyKeywords` are not matched; they stay visible so the owner can copy them into a Character or Location's aliases.
 
 **Acceptance:**
 - [ ] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
 - [ ] Aliases and the other lists are editable; the backend rejects values over the limits
 - [ ] Old plot points show as Story Bytes with their old triggers in `legacyKeywords`, none lost and all editable; old saves load
 - [ ] Between this story and V2-S5 the old matcher still finds a Story Byte by its `legacyKeywords`
-- [ ] A pinned Character is marked in the list; pinning a 4th is refused
+- [ ] A pinned Character is marked in the list; pinning a 4th is refused by the UI and rejected by the backend
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S1.
@@ -171,7 +171,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S2a: Turn ids and roles
 **Problem:** Messages are plain strings found by array index, so summaries, undo and retry break when turns are erased or edited.
 
-**Scope:** V2_PLAN §2: a turn is `{ id, role, text, createdAt }`; `progress.json` becomes `{ schemaVersion: 2, turns }`. Edit, erase and retry work by id (`Canvas`, `UserInput`, `GameMaster`). Retry makes a new turn id. Summary chapters switch from `lastIndex` to `{ id, fromTurnId, toTurnId, text }` (old chapters converted once; V2-S9 adds `source` and `edited`). Editing the text of a turn marks a chapter that covers it "edited after summary". Existing `progress.json` and saves are rewritten once by the worker. The prompt content and the model call do not change.
+**Scope:** V2_PLAN §2: a turn is `{ id, role, text, createdAt, updatedAt }` (`updatedAt` changes when the text is edited); `progress.json` becomes `{ schemaVersion: 2, turns }`. Edit, erase and retry work by id (`Canvas`, `UserInput`, `GameMaster`). Retry makes a new turn id. Summary chapters switch from `lastIndex` to `{ id, fromTurnId, toTurnId, text, updatedAt }` (old chapters converted once; V2-S9 adds `source` and `edited`). Editing the text of a turn marks a chapter that covers it "edited after summary": the mark is derived (a covered turn's `updatedAt` is newer than the chapter's) and is separate from the chapter's `edited` flag. Existing `progress.json` and saves are rewritten once by the worker. The prompt content and the model call do not change.
 
 **Acceptance:**
 - [ ] Every turn has an id and a role; they survive save, load, retry and erase
@@ -185,7 +185,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S2b: Chat API
 **Problem:** Story generation sends one prompt string to `/api/generate`, so the model cannot tell rules from story.
 
-**Scope:** V2_PLAN §2: `POST /api/ollama/chat-stream` with roles, `think: false`, the `done: true` failure rule, the `replyLength` setting, the Continue rule, and the `replyLength` setting with its validation. The prompt content is the old builder's output, split into one `system` message and the turns. The summary modal keeps using the old `generate-stream` route (V2-S9 removes it). Measure whether Ollama reuses its cache when only the end changes, and note the result in the ticket.
+**Scope:** V2_PLAN §2: `POST /api/ollama/chat-stream` with roles, `think: false`, the `done: true` failure rule, the Continue rule, and the `replyLength` setting with its validation (until V2-S8 adds the Settings form, the owner sets it in the settings file). The prompt content is the old builder's output, split into one `system` message and the turns. The summary modal keeps using the old `generate-stream` route (V2-S9 removes it). Measure whether Ollama reuses its cache when only the end changes, and note the result in the ticket.
 
 **Acceptance:**
 - [ ] Generation uses the chat route with roles; streaming and Stop work
@@ -226,7 +226,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S6: Change log and undo
 **Problem:** Edits to plot points, game state and quests cannot be undone, and there is no record of who changed what.
 
-**Scope:** V2_PLAN §5 (writes, guarantee, log, undo): `POST /api/changes`, generic over a whitelist of files; `changelog.json`; a Changes panel (newest first, filter by source and file) with Undo; undo of a single entry or of a turn's changes; an entry whose turn was erased shows "turn removed"; the log is capped at 1000 entries or 2 MB. The per-resource POST routes for the three files are replaced; reads stay.
+**Scope:** V2_PLAN §5 (writes, guarantee, log, undo): `POST /api/changes`, generic over a whitelist of files (plot points, game state, quests; V2-S9 adds `summary`); changes may carry a `groupId`, and a group is all or nothing; `changelog.json`; a Changes panel (newest first, filter by source and file) with Undo; undo of a single entry or of a turn's changes; an entry whose turn was erased shows "turn removed"; the log is capped at 1000 entries or 2 MB. The per-resource POST routes for the three files are replaced; reads stay.
 
 **Acceptance:**
 - [ ] Every edit writes a log entry with `before`
@@ -235,7 +235,8 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] Undoing a create archives the item and clears links to it in the same write
 - [ ] A write that fails part way leaves all files unchanged (injected-failure test)
 - [ ] Two writes at once do not interleave (test)
-- [ ] A stale `baseRev` gets 409 for that change only
+- [ ] A stale `baseRev` on an ungrouped change gets 409 for that change only
+- [ ] A batch with a `groupId` is all or nothing: one stale member gives 409 for the whole group and nothing is written (test)
 - [ ] The log survives save, load and restart, and is capped at 1000 entries or 2 MB
 - [ ] An entry whose turn was erased shows "turn removed"
 - [ ] Gates in §1 pass
@@ -261,7 +262,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S8: Review screen
 **Problem:** The owner has no way to see, accept or decline what the AI proposes.
 
-**Scope:** V2_PLAN §1 (decisions 1 and 3) and §5: run extraction by the `worldUpdates` setting; a proposal list under the AI turn showing before and after, Accept and Decline per change, Accept all; linked groups act together; "Update world" button; the "skipped, Update world" chip; the failure chip with Retry; a "N pending changes" counter; declined changes are not proposed again for 5 turns; an "AI" badge on AI-created items; Load Game drops proposals of the old game and cancels runs. The Settings form for `worldUpdates`, `worldModel` and `summaryModel`, with a warning when `worldModel` differs from the story model. A stale proposal (409 on Accept) is marked "out of date" and offered for Decline; a linked group with one stale member goes out of date as a whole. Retry or erase of a turn discards its proposals and offers undo of its applied changes.
+**Scope:** V2_PLAN §1 (decisions 1 and 3) and §5: run extraction by the `worldUpdates` setting; a proposal list under the AI turn showing before and after, Accept and Decline per change, Accept all; linked groups act together; "Update world" button; the "skipped, Update world" chip; the failure chip with Retry; a "N pending changes" counter; declined changes are not proposed again for 5 turns; an "AI" badge on AI-created items; Load Game drops proposals of the old game and cancels runs. The Settings form for `replyLength`, `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`, `worldUpdates`, `worldModel` and `summaryModel`, with a warning when `worldModel` differs from the story model. A stale proposal (409 on Accept, status `stale`) is marked "out of date" and offered for Decline; it is not counted in "N pending changes" and not in Accept all, and is never proposed again. A linked group with one stale member goes out of date as a whole. Retry or erase of a turn discards its proposals and offers undo of its applied changes.
 
 **Acceptance:**
 - [ ] Nothing is written before a change is accepted
@@ -277,7 +278,8 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] A 409 on Accept marks the proposal "out of date" and offers Decline; a linked group with one stale member goes out of date as a whole and writes nothing
 - [ ] Load Game drops proposals and cancels runs; a late result from a cancelled run is dropped, and Accept checks that the turn id exists
 - [ ] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
-- [ ] Settings has the world settings form, and a warning when `worldModel` differs from the story model
+- [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline drops it and it is never proposed again
+- [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
 - [ ] A root test with a stub client covers the flow
 - [ ] Gates in §1 pass
 
@@ -286,7 +288,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S9: Auto summary
 **Problem:** When the recent story outgrows its share, old turns are dropped from the prompt and the story forgets them.
 
-**Scope:** V2_PLAN §6: chapters `{ id, fromTurnId, toTurnId, text, source, edited }`; an automatic draft by `recentShare`; a "Summarize now" button; the draft as an editable proposal; chapter edits through the change log (`summary` joins the whitelist); merge of older chapters as an editable proposal; the pending-summary banner; the settings `recentShare` and `summaryShare` with their validation; the numbers in the plan (trigger, stop point, decline pause 5 turns, draft cap 1500 words, merge rules). The old Summarize modal becomes the editor. Load Game drops a running draft. The old `generate-stream` route is removed if nothing uses it.
+**Scope:** V2_PLAN §6: chapters `{ id, fromTurnId, toTurnId, text, updatedAt, source, edited }`; an automatic draft by `recentShare`; a "Summarize now" button; the draft as an editable proposal; chapter edits through the change log (`summary` joins the whitelist); merge of older chapters as an editable proposal; the pending-summary banner; the settings `recentShare` and `summaryShare` with their validation and their fields in the Settings form; the numbers in the plan (trigger, stop point, decline pause 5 turns, draft cap 1500 words, merge rules). The old Summarize modal becomes the editor. Load Game drops a running draft. The old `generate-stream` route is removed if nothing uses it.
 
 **Acceptance:**
 - [ ] A draft appears when the recent story passes `recentShare`, and covers only turns before the last `minRecentTurns`
@@ -298,6 +300,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] A draft stops at about half of `recentShare`, so the next turn does not trigger another
 - [ ] The draft call runs on `summaryModel` and only when no world update is running
 - [ ] A merge reads at most about 2000 words of input
+- [ ] The Settings form has `recentShare` and `summaryShare`, validated
 - [ ] The banner shows which turns are pending a summary
 - [ ] `recentShare` and `summaryShare` are stored and validated
 - [ ] Gates in §1 pass

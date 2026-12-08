@@ -134,7 +134,7 @@ Depends on: V2-S1 · Branch: `feature/v2-s03-typed-plot-points` · Spec: STORIES
 - [ ] Aliases and the other lists are editable; the backend rejects values over the limits
 - [ ] Old plot points show as Story Bytes with their old triggers in `legacyKeywords`, none lost and all editable; old saves load
 - [ ] Between this story and V2-S5 the old matcher still finds a Story Byte by its `legacyKeywords`
-- [ ] A pinned Character is marked in the list; pinning a 4th is refused
+- [ ] A pinned Character is marked in the list; pinning a 4th is refused by the UI and rejected by the backend
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S4: Game state, location, quests
@@ -192,7 +192,8 @@ Depends on: V2-S2a, V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec:
 - [ ] Undoing a create archives the item and clears links to it in the same write
 - [ ] A write that fails part way leaves all files unchanged (injected-failure test)
 - [ ] Two writes at once do not interleave (test)
-- [ ] A stale `baseRev` gets 409 for that change only
+- [ ] A stale `baseRev` on an ungrouped change gets 409 for that change only
+- [ ] A batch with a `groupId` is all or nothing: one stale member gives 409 for the whole group and nothing is written (test)
 - [ ] The log survives save, load and restart, and is capped at 1000 entries or 2 MB
 - [ ] An entry whose turn was erased shows "turn removed"
 - [ ] Gates in STORIES §1 pass
@@ -222,7 +223,8 @@ Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md 
 - [ ] A 409 on Accept marks the proposal "out of date" and offers Decline; a linked group with one stale member goes out of date as a whole and writes nothing
 - [ ] Load Game drops proposals and cancels runs; a late result from a cancelled run is dropped, and Accept checks that the turn id exists
 - [ ] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
-- [ ] Settings has the world settings form, and a warning when `worldModel` differs from the story model
+- [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline drops it and it is never proposed again
+- [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
 - [ ] A root test with a stub client covers the flow
 - [ ] Gates in STORIES §1 pass
 
@@ -237,6 +239,7 @@ Depends on: V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 · Branch: `feature/v2-s09-auto-s
 - [ ] A draft stops at about half of `recentShare`, so the next turn does not trigger another
 - [ ] The draft call runs on `summaryModel` and only when no world update is running
 - [ ] A merge reads at most about 2000 words of input
+- [ ] The Settings form has `recentShare` and `summaryShare`, validated
 - [ ] The banner shows which turns are pending a summary
 - [ ] `recentShare` and `summaryShare` are stored and validated
 - [ ] Gates in STORIES §1 pass
