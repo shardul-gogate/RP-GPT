@@ -44,21 +44,74 @@ test("makeDirectory is recursive; copyFile copies and rejects on missing source"
   finally { restore(); }
 });
 
-test("ensureDataFiles creates every missing file from the seed", () => {
-  const d = path.join(tmpDataDir, "fresh");
-  ensureDataFiles(d, SeedDir);
+const mkRoot = (name) => { const d = path.join(tmpDataDir, name); fs.mkdirSync(d, { recursive: true }); return d; };
+const live = (root, f) => path.join(root, "live", f);
+const run = (root) => {
+  const w = console.warn, l = console.log; const out = [];
+  console.warn = (m) => out.push(["warn", m]); console.log = (m) => out.push(["log", m]);
+  try { ensureDataFiles(root, SeedDir); } finally { console.warn = w; console.log = l; }
+  return out;
+};
+
+test("fresh install: every file is created in live/ from the seed, nothing in the root", () => {
+  const d = mkRoot("fresh");
+  run(d);
   for (const f of getGameFilesToCopy()) {
-    assert.equal(fs.readFileSync(path.join(d, f), "utf8"), fs.readFileSync(path.join(SeedDir, f), "utf8"), f);
+    assert.equal(fs.readFileSync(live(d, f), "utf8"), fs.readFileSync(path.join(SeedDir, f), "utf8"), f);
+    assert.equal(fs.existsSync(path.join(d, f)), false, `${f} not created at legacy path`);
   }
 });
 
-test("ensureDataFiles never overwrites an existing file", () => {
-  const d = path.join(tmpDataDir, "existing");
-  fs.mkdirSync(d);
-  fs.writeFileSync(path.join(d, "quests.json"), '["mine"]');
-  ensureDataFiles(d, SeedDir);
-  assert.equal(fs.readFileSync(path.join(d, "quests.json"), "utf8"), '["mine"]');
-  assert.ok(fs.existsSync(path.join(d, "gamestate.json")), "other files still seeded");
+test("legacy node/data/*.json files are ignored: live/ comes from the seed, legacy untouched", () => {
+  const d = mkRoot("legacy");
+  for (const f of getGameFilesToCopy()) fs.writeFileSync(path.join(d, f), `{"mine":"${f}"}`);
+  run(d);
+  for (const f of getGameFilesToCopy()) {
+    assert.equal(fs.readFileSync(live(d, f), "utf8"), fs.readFileSync(path.join(SeedDir, f), "utf8"), f);
+    assert.equal(fs.readFileSync(path.join(d, f), "utf8"), `{"mine":"${f}"}`);
+  }
+});
+
+test("existing live files are untouched", () => {
+  const d = mkRoot("liveonly");
+  fs.mkdirSync(path.join(d, "live"));
+  fs.writeFileSync(live(d, "quests.json"), '["live"]');
+  run(d);
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), '["live"]');
+  assert.equal(fs.readFileSync(live(d, "summary.json"), "utf8"), fs.readFileSync(path.join(SeedDir, "summary.json"), "utf8"));
+});
+
+test("live/ that is a symlink stops startup and writes nothing through the link", () => {
+  const d = mkRoot("livelink");
+  const target = path.join(tmpDataDir, "livelink-target");
+  fs.mkdirSync(target);
+  fs.symlinkSync(target, path.join(d, "live"));
+  assert.throws(() => run(d), /symlink/);
+  assert.deepEqual(fs.readdirSync(target), []);
+});
+
+test("live that is a regular file gives a clear error", () => {
+  const d = mkRoot("livefile");
+  fs.writeFileSync(path.join(d, "live"), "x");
+  assert.throws(() => run(d), /not a folder/);
+});
+
+test("dangling symlink at live/<file> stops startup and is left alone", () => {
+  const d = mkRoot("dangling");
+  fs.mkdirSync(path.join(d, "live"));
+  fs.symlinkSync(path.join(d, "nowhere.json"), live(d, "quests.json"));
+  assert.throws(() => run(d), /dangling symlink.*reads and writes/);
+  assert.ok(fs.lstatSync(live(d, "quests.json")).isSymbolicLink());
+  assert.equal(fs.existsSync(path.join(d, "nowhere.json")), false);
+});
+
+test("running twice changes nothing", () => {
+  const d = mkRoot("twice");
+  run(d);
+  fs.writeFileSync(live(d, "quests.json"), '["edited"]');
+  const out = run(d);
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), '["edited"]');
+  assert.equal(out.length, 0);
 });
 
 test("ensureDataFiles names a missing seed file", () => {

@@ -4,6 +4,8 @@ node_modules
 node/node_modules
 node/data/saved_games/
 # Live game data; seeds live in node/data/seed/
+node/data/live/
+# Legacy (pre-S7) live files; no longer read by the server (move them into live/ by hand); kept ignored so they never show as untracked
 node/data/*.json
 # production build
 /build

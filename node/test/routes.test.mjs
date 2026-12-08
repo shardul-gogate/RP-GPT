@@ -1,4 +1,4 @@
-import { startApp, DataDir, SeedDir, cleanup } from "./helpers.mjs";
+import { startApp, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -29,12 +29,12 @@ for (const [url, file, payload] of resources) {
     const post = await app.call("POST", url, payload);
     assert.equal(post.status, 200);
     assert.equal(post.body.ok, true);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DataDir, file), "utf8")), payload);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(LiveDir, file), "utf8")), payload);
     assert.deepEqual((await app.call("GET", url)).body.data, payload);
   });
 
   test(`${url}: GET gives 500 when the file is corrupt`, async () => {
-    const f = path.join(DataDir, file);
+    const f = path.join(LiveDir, file);
     const keep = fs.readFileSync(f);
     fs.writeFileSync(f, "{bad");
     const o = console.error; console.error = () => {};
@@ -81,4 +81,21 @@ test("loadgame of an unknown save gives 404 and leaves live data unchanged", asy
     assert.equal(body.ok, false);
   } finally { console.error = o; }
   assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ name: "keep" }]);
+});
+
+test("loadgame loads a pre-S7 save (files directly in the save folder) into live/", async () => {
+  const dir = path.join(DataDir, "saved_games", "old-style");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of ["gamestate", "plotpoints", "progress", "quests", "ollamasettings", "summary"]) fs.writeFileSync(path.join(dir, `${f}.json`), f === "quests" ? '["pre-s7"]' : "[]");
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "old-style" })).body.ok, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(LiveDir, "quests.json"), "utf8")), ["pre-s7"]);
+  assert.equal(fs.existsSync(path.join(DataDir, "quests.json")), false, "nothing written to the legacy location");
+});
+
+test("fullsave reads from live/, not from a legacy file in the data root", async () => {
+  fs.writeFileSync(path.join(DataDir, "quests.json"), '["legacy-decoy"]');
+  await app.call("POST", "/api/quests", [{ name: "live-value" }]);
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "from-live" })).body.ok, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DataDir, "saved_games", "from-live", "quests.json"), "utf8")), [{ name: "live-value" }]);
+  fs.rmSync(path.join(DataDir, "quests.json"));
 });

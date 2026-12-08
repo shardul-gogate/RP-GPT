@@ -8,7 +8,7 @@ This file is the **single source of truth for status**. The specification of eac
 
 ## Status
 
-**Stories merged: 6 of 6.** Current story: none. Suggested order: S1, S4, S3, S5, S2, S6.
+**Stories merged: 7 of 7.** Current story: none. Suggested order: S1, S4, S3, S5, S2, S6, S7.
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
@@ -18,6 +18,7 @@ This file is the **single source of truth for status**. The specification of eac
 | S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes were deferred (blocked by B-003). S6 then added `useOllama`, `useOllamaStatus` and the health-route tests; the models, generate-stream and stop routes are still untested end to end (only the credential redaction of their error bodies is). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
 | S2 | Saved-game browser | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `validGameName` now also rejects `.`. Symlinked files inside a save are refused with 409. Server wiring lives in `node/app.js` (tested) |
 | S6 | Ollama unreachable banner | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). Fixes B-003. Browser check of the banner with a real Ollama stop/start still pending |
+| S7 | Move live data into `node/data/live/` | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). No migration; existing users move legacy `node/data/*.json` by hand |
 
 ## Story tickets
 
@@ -75,6 +76,19 @@ Depends on: none · Branch: `feature/s06-ollama-banner` · Spec: STORIES.md S6
 - [x] The banner disappears when Ollama is reachable again
 - [x] Generation errors no longer rely on a toast alone
 - [x] Gates in STORIES §1 pass
+
+### S7: Move live play data into a dedicated folder
+Depends on: S3 · Branch: `feature/s07-live-data-dir` · Spec: STORIES.md S7
+- [x] A fresh clone creates `node/data/live/` from the seeds
+- [x] Legacy `node/data/*.json` files are ignored by the server and never touched; an existing `live/` file is never overwritten
+- [x] A symlinked `live/` or a symlink at `live/<name>.json` stops startup with a clear error
+- [x] Full save, load and the saved-game browser work with the new layout, and a pre-S7 save loads
+- [x] `.gitignore` covers `node/data/live/` and the legacy `node/data/*.json`
+- [x] AGENTS.md describes the new layout and `RPGPT_DATA_DIR`
+- [x] Backend tests cover the seeding and guard cases, against temp directories only
+- [x] Gates in STORIES §1 pass
+
+Notes: no migration code. Existing users move their old files once by hand: `cd node/data && mkdir -p live && mv gamestate.json ollamasettings.json plotpoints.json progress.json quests.json summary.json live/`. To reset a file, delete `live/<name>.json` and restart.
 
 ## Other tickets
 

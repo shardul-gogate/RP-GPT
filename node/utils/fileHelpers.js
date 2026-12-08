@@ -12,19 +12,30 @@ export const getGameFilesToCopy = () => {
     ];
 };
 
-// Creates any missing live data file from node/data/seed. Never overwrites an existing file.
+// Makes sure dataDir/live has every game file: an existing live file is kept untouched, a missing one is created from the seed.
+// A symlinked live/, a symlink at live/<file> or a non-folder live stops startup, so play data never lands outside the data folder.
 export const ensureDataFiles = (dataDir, seedDir) => {
-    fs.mkdirSync(dataDir, { recursive: true });
+    const liveDir = path.join(dataDir, "live");
+    if (isLink(liveDir)) throw new Error(`${liveDir} is a symlink. Remove the link (or point RPGPT_DATA_DIR elsewhere) and restart.`);
+    try { fs.mkdirSync(liveDir, { recursive: true }); } catch (err) {
+        if (err.code === "EEXIST" || err.code === "ENOTDIR") throw new Error(`${liveDir} exists but is not a folder. Rename or delete it and restart.`);
+        throw err;
+    }
     for (const file of getGameFilesToCopy()) {
+        const live = path.join(liveDir, file);
+        if (isLink(live) && !fs.existsSync(live)) throw new Error(`${live} is a dangling symlink; reads and writes of this file would go through the link. Remove the link and restart.`);
+        if (fs.existsSync(live)) continue;
         try {
-            fs.copyFileSync(path.join(seedDir, file), path.join(dataDir, file), fs.constants.COPYFILE_EXCL);
-            console.log(`Created ${file} from seed.`);
+            fs.copyFileSync(path.join(seedDir, file), live, fs.constants.COPYFILE_EXCL);
+            console.log(`Created live/${file} from seed.`);
         } catch (err) {
             if (err.code === "ENOENT") throw new Error(`Missing seed file ${path.join(seedDir, file)}; restore it from git.`);
             if (err.code !== "EEXIST") throw err;
         }
     }
 };
+
+const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
 export const readFile = async (filePath) => {
     try {
