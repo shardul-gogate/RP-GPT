@@ -15,8 +15,8 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
   useEffect(() => {
     async function fetchModels() {
       try {
-        // Quiet while the banner is showing: it already says Ollama is down.
-        const data = await api.get(ApiPaths.Api_Ollama_Models, { silent: reachableRef.current === false });
+        // Always quiet: the banner and the empty model list already show the failure.
+        const data = await api.get(ApiPaths.Api_Ollama_Models, { silent: true });
         setModels(data);
       } catch {}
     }
@@ -41,6 +41,7 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
     };
 
     let buffer = '';
+    let sawDone = false;
     const onChunk = (chunk) => {
       buffer += chunk;
       let boundary = buffer.lastIndexOf('\n');
@@ -50,6 +51,7 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
         for (const json of jsons) {
           try {
             const parsed = JSON.parse(json);
+            if (parsed.done) sawDone = true;
             if (parsed.response) {
               onStream(parsed.response);
             }
@@ -63,6 +65,9 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
 
     try {
       await api.postStream(ApiPaths.Api_Ollama_Generate_Stream, payload, onChunk, controller.signal);
+      onChunk('\n'); // flush a last line that had no newline
+      // A stream that ends without done:true was cut off. A user stop (abort) is not an error.
+      if (!sawDone && !controller.signal.aborted) throw new Error('Generation ended early');
     } catch (e) {
       const message = e?.message ?? String(e);
       onStream("Error: " + message);

@@ -15,7 +15,7 @@ This file is the **single source of truth for status**. The specification of eac
 | S1 | Load Game refreshes the UI | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash) |
 | S4 | Commit lockfiles | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). typescript pinned to 5.x via devDependency + override |
 | S3 | Untrack live game data | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). Seeds in `node/data/seed/` |
-| S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes are deferred (blocked by B-003). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
+| S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes were deferred (blocked by B-003). S6 then added `useOllama`, `useOllamaStatus` and the health-route tests; the models, generate-stream and stop routes are still untested end to end (only the credential redaction of their error bodies is). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
 | S2 | Saved-game browser | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `validGameName` now also rejects `.`. Symlinked files inside a save are refused with 409. Server wiring lives in `node/app.js` (tested) |
 | S6 | Ollama unreachable banner | In review | | 2026-12-08 | | Branch `feature/s06-ollama-banner` cut from main (4cf1f7d), not merged. Fixes B-003. Browser check of the banner with a real Ollama stop/start still pending |
 

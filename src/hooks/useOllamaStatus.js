@@ -16,7 +16,8 @@ export function useOllamaStatus() {
   const inFlightRef = useRef(false);
   const aliveRef = useRef(false);
 
-  const recheck = useCallback(async () => {
+  // manual: Retry, focus, tab shown, failed generation. Only timer-driven failures count toward the backoff.
+  const check = useCallback(async (manual) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     clearTimeout(timerRef.current);
@@ -31,15 +32,17 @@ export function useOllamaStatus() {
     }
     inFlightRef.current = false;
     if (!aliveRef.current) return;
-    failuresRef.current = next.reachable ? 0 : failuresRef.current + 1;
+    if (next.reachable) failuresRef.current = 0;
+    else if (!manual) failuresRef.current += 1;
     setStatus({ ...next, checking: false });
     if (!document.hidden) {
       const delay = next.reachable
         ? HEALTHY_INTERVAL_MS
-        : Math.min(RETRY_MIN_MS * 2 ** (failuresRef.current - 1), RETRY_MAX_MS);
-      timerRef.current = setTimeout(recheck, delay);
+        : Math.min(RETRY_MIN_MS * 2 ** Math.max(failuresRef.current - 1, 0), RETRY_MAX_MS);
+      timerRef.current = setTimeout(() => check(false), delay);
     }
   }, []);
+  const recheck = useCallback(() => check(true), [check]);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -50,14 +53,14 @@ export function useOllamaStatus() {
     const onFocus = () => { if (!document.hidden) recheck(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onFocus);
-    recheck();
+    check(false);
     return () => {
       aliveRef.current = false;
       clearTimeout(timerRef.current);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onFocus);
     };
-  }, [recheck]);
+  }, [check, recheck]);
 
   return { ...status, recheck };
 }

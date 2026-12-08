@@ -1,3 +1,4 @@
+import React from "react";
 import { renderHook, act } from "@testing-library/react";
 import { useOllamaStatus, HEALTHY_INTERVAL_MS } from "./useOllamaStatus";
 import { ApiPaths } from "../utils/constants";
@@ -136,4 +137,38 @@ test("unmount stops timers, listeners and late results", async () => {
   await advance(120000);
   await act(async () => { window.dispatchEvent(new Event("focus")); });
   expect(healthCalls()).toBe(1);
+});
+
+test("manual rechecks (Retry) do not speed up the backoff", async () => {
+  api.get.mockResolvedValue(down);
+  const { result } = renderHook(() => useOllamaStatus());
+  await flush();
+  for (let i = 0; i < 4; i++) await act(async () => { await result.current.recheck(); });
+  const before = healthCalls();
+  await advance(4999);
+  expect(healthCalls()).toBe(before);
+  await advance(1); // still the first step (5s), not 30s
+  expect(healthCalls()).toBe(before + 1);
+});
+
+test("unmount while a check is pending does not re-arm the timer when the answer arrives", async () => {
+  let release;
+  api.get.mockReturnValue(new Promise((r) => { release = r; }));
+  const { unmount } = renderHook(() => useOllamaStatus());
+  unmount();
+  await act(async () => { release(down); });
+  await advance(120000); // a timer re-armed after unmount would fire another check
+  expect(healthCalls()).toBe(1);
+});
+
+test("works under StrictMode: one request, one timer chain, state set", async () => {
+  api.get.mockResolvedValue(down);
+  const { result } = renderHook(() => useOllamaStatus(), { wrapper: React.StrictMode });
+  await flush();
+  expect(result.current.reachable).toBe(false);
+  expect(healthCalls()).toBe(1);
+  await advance(5000);
+  expect(healthCalls()).toBe(2);
+  await advance(10000); // one timer chain: the next step is 10s, with no second chain
+  expect(healthCalls()).toBe(3);
 });

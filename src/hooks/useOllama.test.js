@@ -40,7 +40,7 @@ test("no toast while the banner is showing, but the error still lands in the sto
 });
 
 test("a successful stream shows no error", async () => {
-  api.postStream.mockImplementation(async (_u, _d, onChunk) => { onChunk('{"response":"Hi"}\n'); });
+  api.postStream.mockImplementation(async (_u, _d, onChunk) => { onChunk('{"response":"Hi"}\n{"done":true}\n'); });
   const onGenerateError = jest.fn();
   const { result } = renderHook(() => useOllama({ onGenerateError }));
   const onStream = await generate(result);
@@ -56,7 +56,7 @@ test("models are fetched again when Ollama comes back, and not again when it was
   rerender({ r: true });
   await waitFor(() => expect(result.current.models).toEqual([{ model: "m" }]));
   expect(api.get).toHaveBeenCalledTimes(2);
-  expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Models, { silent: false });
+  expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Models, { silent: true });
   rerender({ r: true });
   expect(api.get).toHaveBeenCalledTimes(2);
 });
@@ -66,4 +66,44 @@ test("the first model fetch is not repeated when the status answers up", async (
   await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
   rerender({ r: true });
   expect(api.get).toHaveBeenCalledTimes(1);
+});
+
+test("on mount (status unknown) a failing models call is silent and does not throw", async () => {
+  api.get.mockReset().mockRejectedValue("Failed to retrieve Ollama models");
+  const { result } = renderHook(() => useOllama({ reachable: null }));
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+  expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Models, { silent: true });
+  expect(result.current.models).toEqual([]);
+  expect(toast.error).not.toHaveBeenCalled();
+});
+
+test("a stream that ends without done:true is an error", async () => {
+  api.postStream.mockImplementation(async (_u, _d, onChunk) => { onChunk('{"response":"Hi"}\n'); });
+  const onGenerateError = jest.fn();
+  const { result } = renderHook(() => useOllama({ reachable: true, onGenerateError }));
+  const onStream = await generate(result);
+  expect(onStream).toHaveBeenCalledWith("Hi");
+  expect(onStream).toHaveBeenCalledWith("Error: Generation ended early");
+  expect(toast.error).toHaveBeenCalledWith("Generation ended early");
+  expect(onGenerateError).toHaveBeenCalledTimes(1);
+});
+
+test("done:true on a last line with no newline still counts", async () => {
+  api.postStream.mockImplementation(async (_u, _d, onChunk) => { onChunk('{"response":"Hi"}\n{"done":true}'); });
+  const { result } = renderHook(() => useOllama({ reachable: true }));
+  const onStream = await generate(result);
+  expect(onStream).not.toHaveBeenCalledWith(expect.stringContaining("Error"));
+});
+
+test("a stopped generation (abort) is quiet even without done:true", async () => {
+  api.postStream.mockImplementation((_u, _d, _onChunk, signal) => new Promise((resolve) => signal.addEventListener("abort", () => resolve())));
+  const onGenerateError = jest.fn();
+  const { result } = renderHook(() => useOllama({ reachable: true, onGenerateError }));
+  const onStream = jest.fn();
+  let p;
+  act(() => { p = result.current.generateStream("p", settings, onStream); });
+  await act(async () => { result.current.stopGeneration(); await p; });
+  expect(onStream).not.toHaveBeenCalled();
+  expect(toast.error).not.toHaveBeenCalled();
+  expect(onGenerateError).not.toHaveBeenCalled();
 });
