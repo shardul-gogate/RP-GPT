@@ -133,7 +133,7 @@ Depends on: none · Branch: `feature/v2-s01-foundations` · Spec: STORIES.md V2-
 Depends on: V2-S1 (order only) · Branch: `feature/v2-s11-ui-design` · Spec: STORIES.md V2-S11
 - [ ] `npm run storybook` starts and `npm run build-storybook` succeeds
 - [ ] Every state named in Scope has a story, at desktop and phone width
-- [ ] `npm run test:visual` passes against the committed baselines, twice in a row
+- [ ] `npm run test:visual` passes against the committed baselines, twice in a row, with the network off (external requests blocked)
 - [ ] One deliberate change to a story makes `npm run test:visual` fail, and reverting it makes it pass (shown in the ticket)
 - [ ] All existing root tests still pass (114 when planned); Jest runs no story or Playwright file; `npm test` in `node/` passes
 - [ ] `npm run build` still works

@@ -71,7 +71,7 @@ No horizontal scrolling at 375 px. Text never smaller than 14 px.
 - Opening a modal is the same call as today (`openSmallModal`, `openLargeModal`). Only one modal is open at a time. The Review inbox can be opened from the pending chip or the top bar.
 - A large modal has a title, a body, and a close button (`IconButtonEnum.CLOSE`). The body scrolls; the title does not.
 - Editing happens in place inside the modal. Nothing is saved until the owner confirms the form (existing behaviour), and in V2 every confirmed edit is a change in the log (V2-S6).
-- A confirm for a risky action (archive the current location, erase a turn that has a summary, load over unsaved changes) uses the small confirm dialog from `SavedGamesModal` (`role="alertdialog"`).
+- A confirm for a risky action (archive the current location, erase a turn that has a summary, load over unsaved changes) uses the shared `ConfirmDialog` built in V2-S11 (`role="alertdialog"`), not the confirm inside `SavedGamesModal`.
 
 ## 5. Pending changes and the review inbox
 
@@ -82,6 +82,7 @@ No horizontal scrolling at 375 px. Text never smaller than 14 px.
 | Pending | Normal card | Accept, Decline |
 | Linked group | Cards joined by one frame and one label "These go together" | One Accept and one Decline for the group |
 | Out of date (409) | Muted card, label "out of date" | Decline only |
+| Linked group, one member out of date | The whole group is muted, label "out of date" | Decline only (for the group) |
 | Declined | Collapsed to one line, label "declined" | none |
 | Accepted | Removed from the inbox; appears in the Changes panel | none |
 | Accepting | Buttons disabled, spinner | none |
@@ -94,7 +95,7 @@ No horizontal scrolling at 375 px. Text never smaller than 14 px.
 
 ## 6. Change log and undo (V2-S6)
 
-One row per entry: time, source badge (`user` or `AI`), file and target name, a one-line summary of the change, status. Newest first. Filters: source, file. The Undo button is enabled only on the newest applied entry of a target; on an older entry it shows "Undo newer first" and offers to undo the newer ones too (V2_PLAN §5). Undone rows are struck through. An entry whose turn was erased shows "turn removed". Empty: "No changes yet." Error: message with Retry.
+One row per entry: time, source badge (`user` or `AI`), file and target name, a one-line summary of the change, status. Newest first. Filters: source, file. The Undo button is enabled only on the newest applied entry of a target; on an older entry it shows "Undo newer first" and offers to undo the newer ones too (V2_PLAN §5). Undone rows are struck through. Entries that were made together (a group) show as one row with a "group" label and one Undo that reverts the whole group. An entry whose turn was erased shows "turn removed". Empty: "No changes yet." Error: message with Retry.
 
 ## 7. Prompt preview (V2-S5)
 
@@ -111,7 +112,7 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 ## 9. Keyboard and screen readers
 
 - Every control is a real `button`, `input`, `select` or `textarea` with a visible label or an `aria-label` that names its target ("Accept change: Mira, add alias", like `Load ${save.name}` today).
-- A modal gets `role="dialog"`, `aria-modal="true"` and a label. On open, focus moves into it; on close, it returns to the control that opened it. Tab stays inside while it is open.
+- Every new large modal is built on the shared large-modal shell from V2-S11, which gives it `role="dialog"`, `aria-modal="true"` and a label. On open, focus moves into it; on close, it returns to the control that opened it. Tab stays inside while it is open.
 - **Escape** closes the top-most layer first (a confirm, then the modal), as in `SavedGamesModal`. **Enter** confirms a single-line field (name, rename), as there.
 - Status that changes without a user action is announced: the Ollama banner uses `role="alert"`; the pending chip, the state chips and the summary banner use `role="status"` (polite).
 - Colour is never the only signal: out-of-date, declined, failed and AI each have a text label.
@@ -134,6 +135,6 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 ## 11. Storybook and screenshots (V2-S11)
 
 - **Stories** live next to their component as `src/components/<Name>.stories.jsx` (and `src/screens/` only if a screen has no component file). Static data lives in `src/stories/fixtures.js`. A story name is the state: `Empty`, `Loading`, `Error`, `Filled`, `Pending`, `OutOfDate`, and so on.
-- **Screenshots:** Playwright opens every story from Storybook's `index.json` at two viewports, desktop 1280 x 800 and phone 375 x 667, and calls `toHaveScreenshot()`. Chromium only. Animations off, fonts from the repo, no network.
+- **Screenshots:** Playwright opens every story from Storybook's `index.json` at two viewports, desktop 1280 x 800 and phone 375 x 667, and calls `toHaveScreenshot()`. Chromium only. Animations off. External requests are blocked and the Storybook preview sets a fixed fallback font stack, so baselines do not depend on the network or on Google Fonts; they are proven stable twice in a row with the network off. `test:visual` runs against the static Storybook build.
 - **Baselines** are PNG files in `e2e/__screenshots__/`, committed while the folder stays under 3 MB (V2-S11 records the real size). If it grows past 3 MB, V2-S11's rule applies: the folder moves to `.gitignore`, baselines are generated by `npm run test:visual:update`, and the story that moves it says so in its ticket. The baselines are the demo material: open them to see every state.
 - A story that adds or changes a screen adds its stories and updates the baselines in the same PR, and says in the ticket which screenshots changed.
