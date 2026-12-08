@@ -1,3 +1,4 @@
+import fs from "fs";
 import path from "path";
 import { ApiPaths, DataDir, SavedGamesDir } from "../utils/constants.js";
 import { makeDirectory, copyFile, getGameFilesToCopy } from "../utils/fileHelpers.js";
@@ -59,4 +60,99 @@ export default function register(app) {
             res.status(500).json({ ok: false, message: "Failed to load game." });
         }
     });
+
+    // Newest first. Only real directories (symlinks and stray files are skipped) with a valid name.
+    app.get(ApiPaths.Api_SavedGames, async (req, res) => {
+        try {
+            await fs.promises.mkdir(SavedGamesDir, { recursive: true });
+            const entries = await fs.promises.readdir(SavedGamesDir, { withFileTypes: true });
+            const saves = [];
+            for (const entry of entries) {
+                if (!entry.isDirectory() || !validGameName(entry.name)) continue;
+                try {
+                    saves.push({ name: entry.name, modified: await lastModified(path.join(SavedGamesDir, entry.name)) });
+                } catch (err) {
+                    console.error(`Skipping unreadable save '${entry.name}':`, err);
+                }
+            }
+            saves.sort((a, b) => b.modified.localeCompare(a.modified) || a.name.localeCompare(b.name));
+            res.json({ ok: true, data: saves });
+        } catch (err) {
+            console.error("Error listing saved games:", err);
+            res.status(500).json({ ok: false, message: "Failed to list saved games." });
+        }
+    });
+
+    app.post(ApiPaths.Api_SavedGames_Rename, async (req, res) => {
+        const { gameName, newName } = req.body;
+
+        if (!validGameName(gameName) || !validGameName(newName)) {
+            return res.status(400).json({ ok: false, message: "Invalid save name." });
+        }
+
+        try {
+            if (!(await isSaveDir(gameName))) {
+                return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
+            }
+            // shortcut: check-then-rename can race with a concurrent save of newName; fine for a single-user local app.
+            // A case-only rename on a case-insensitive filesystem is refused as "already exists".
+            if (await exists(path.join(SavedGamesDir, newName))) {
+                return res.status(409).json({ ok: false, message: `A save named '${newName}' already exists.` });
+            }
+            await fs.promises.rename(path.join(SavedGamesDir, gameName), path.join(SavedGamesDir, newName));
+            res.json({ ok: true, message: `Renamed '${gameName}' to '${newName}'.` });
+        } catch (err) {
+            console.error(`Error renaming '${gameName}':`, err);
+            res.status(500).json({ ok: false, message: "Failed to rename save." });
+        }
+    });
+
+    app.post(ApiPaths.Api_SavedGames_Delete, async (req, res) => {
+        const { gameName } = req.body;
+
+        if (!validGameName(gameName)) {
+            return res.status(400).json({ ok: false, message: "Invalid save name." });
+        }
+
+        try {
+            if (!(await isSaveDir(gameName))) {
+                return res.status(404).json({ ok: false, message: `Save '${gameName}' not found.` });
+            }
+            await fs.promises.rm(path.join(SavedGamesDir, gameName), { recursive: true });
+            res.json({ ok: true, message: `Deleted '${gameName}'.` });
+        } catch (err) {
+            console.error(`Error deleting '${gameName}':`, err);
+            res.status(500).json({ ok: false, message: "Failed to delete save." });
+        }
+    });
 }
+
+const exists = (p) => fs.promises.lstat(p).then(() => true, (err) => {
+    if (err.code === "ENOENT") return false;
+    throw err;
+});
+
+// True only for a real directory (not a symlink) that sits directly inside SavedGamesDir.
+const isSaveDir = async (name) => {
+    const target = path.resolve(SavedGamesDir, name);
+    if (path.dirname(target) !== path.resolve(SavedGamesDir)) return false;
+    try {
+        return (await fs.promises.lstat(target)).isDirectory();
+    } catch (err) {
+        if (err.code === "ENOENT") return false;
+        throw err;
+    }
+};
+
+// Newest mtime of the game files (an overwrite save does not change the directory's own mtime).
+const lastModified = async (dir) => {
+    let newest = (await fs.promises.stat(dir)).mtimeMs;
+    for (const file of getGameFilesToCopy()) {
+        try {
+            newest = Math.max(newest, (await fs.promises.stat(path.join(dir, file))).mtimeMs);
+        } catch (err) {
+            if (err.code !== "ENOENT") throw err;
+        }
+    }
+    return new Date(newest).toISOString();
+};

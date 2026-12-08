@@ -7,7 +7,7 @@ test("validGameName accepts plain names", () => {
 });
 
 test("validGameName rejects traversal and separators", () => {
-  for (const n of ["..", "../x", "a/b", "a\\b", "a..b", "/abs", "x/.."]) assert.equal(validGameName(n), false, n);
+  for (const n of ["..", "../x", "a/b", "a\\b", "a..b", "/abs", "x/..", "."]) assert.equal(validGameName(n), false, n);
 });
 
 test("validGameName rejects empty and non-strings", () => {

@@ -1,0 +1,142 @@
+import { startApp, DataDir, cleanup } from "./helpers.mjs";
+import test, { before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const Saves = path.join(DataDir, "saved_games");
+let app;
+before(async () => { app = await startApp(); });
+after(() => { app.close(); cleanup(); });
+beforeEach(() => {
+  fs.rmSync(Saves, { recursive: true, force: true });
+  fs.mkdirSync(Saves, { recursive: true });
+});
+
+const mkSave = (name, mtime) => {
+  const dir = path.join(Saves, name);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, "quests.json"), JSON.stringify([{ name }]));
+  if (mtime) for (const p of [path.join(dir, "quests.json"), dir]) fs.utimesSync(p, mtime, mtime);
+};
+// A directory outside saved_games, for symlink tests.
+const mkOutside = () => fs.mkdtempSync(path.join(path.dirname(DataDir), "rpgpt-target-"));
+
+test("list: empty when there are no saves, even if saved_games is missing", async () => {
+  fs.rmSync(Saves, { recursive: true });
+  const { status, body } = await app.call("GET", "/api/savedgames");
+  assert.equal(status, 200);
+  assert.deepEqual(body.data, []);
+});
+
+test("list: newest first, with name and ISO modified time", async () => {
+  mkSave("old", new Date("2020-01-01T00:00:00Z"));
+  mkSave("new", new Date("2024-01-01T00:00:00Z"));
+  mkSave("mid", new Date("2022-01-01T00:00:00Z"));
+  const { body } = await app.call("GET", "/api/savedgames");
+  assert.deepEqual(body.data.map((s) => s.name), ["new", "mid", "old"]);
+  assert.equal(body.data[0].modified, "2024-01-01T00:00:00.000Z");
+});
+
+test("list: an overwrite save moves the save to the top", async () => {
+  mkSave("a", new Date("2020-01-01T00:00:00Z"));
+  mkSave("b", new Date("2021-01-01T00:00:00Z"));
+  await app.call("POST", "/api/fullsave", { gameName: "a" });
+  const { body } = await app.call("GET", "/api/savedgames");
+  assert.equal(body.data[0].name, "a");
+});
+
+test("list: skips stray files, symlinks and names that fail validation", async () => {
+  mkSave("real");
+  fs.writeFileSync(path.join(Saves, "notes.txt"), "x");
+  fs.writeFileSync(path.join(Saves, ".DS_Store"), "x");
+  fs.mkdirSync(path.join(Saves, "bad..name"));
+  const target = mkOutside();
+  fs.symlinkSync(target, path.join(Saves, "link"));
+  const { body } = await app.call("GET", "/api/savedgames");
+  assert.deepEqual(body.data.map((s) => s.name), ["real"]);
+  fs.rmSync(target, { recursive: true });
+});
+
+test("rename: moves the save and keeps its files", async () => {
+  mkSave("a");
+  const { status, body } = await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "b" });
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(fs.existsSync(path.join(Saves, "a")), false);
+  assert.ok(fs.existsSync(path.join(Saves, "b", "quests.json")));
+});
+
+test("rename onto an existing save is refused and both saves stay intact", async () => {
+  mkSave("a");
+  mkSave("b");
+  const { status, body } = await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "b" });
+  assert.equal(status, 409);
+  assert.equal(body.ok, false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(Saves, "a", "quests.json"))), [{ name: "a" }]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(Saves, "b", "quests.json"))), [{ name: "b" }]);
+});
+
+test("rename onto itself is refused", async () => {
+  mkSave("a");
+  assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "a" })).status, 409);
+  assert.ok(fs.existsSync(path.join(Saves, "a")));
+});
+
+test("rename of a missing save gives 404", async () => {
+  assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: "nope", newName: "x" })).status, 404);
+});
+
+test("rename and delete reject bad names with 400 and touch nothing", async () => {
+  mkSave("a");
+  const outside = path.join(path.dirname(DataDir), "x");
+  fs.mkdirSync(outside, { recursive: true });
+  for (const name of ["..", ".", "../x", "a/b", "a\\b", "", undefined, 7]) {
+    assert.equal((await app.call("POST", "/api/savedgames/delete", { gameName: name })).status, 400, `delete ${String(name)}`);
+    assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: name, newName: "ok" })).status, 400, `rename from ${String(name)}`);
+    assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: name })).status, 400, `rename to ${String(name)}`);
+  }
+  assert.ok(fs.existsSync(path.join(Saves, "a")));
+  assert.ok(fs.existsSync(outside));
+  fs.rmSync(outside, { recursive: true });
+});
+
+test("delete: removes the save directory only", async () => {
+  mkSave("a");
+  mkSave("b");
+  const { status, body } = await app.call("POST", "/api/savedgames/delete", { gameName: "a" });
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(fs.existsSync(path.join(Saves, "a")), false);
+  assert.ok(fs.existsSync(path.join(Saves, "b")));
+});
+
+test("delete of a missing save gives 404", async () => {
+  assert.equal((await app.call("POST", "/api/savedgames/delete", { gameName: "nope" })).status, 404);
+});
+
+test("delete of a stray file gives 404 and keeps the file", async () => {
+  fs.writeFileSync(path.join(Saves, "notes.txt"), "x");
+  assert.equal((await app.call("POST", "/api/savedgames/delete", { gameName: "notes.txt" })).status, 404);
+  assert.ok(fs.existsSync(path.join(Saves, "notes.txt")));
+});
+
+test("delete and rename of a symlink do not follow or remove it", async () => {
+  const target = mkOutside();
+  fs.writeFileSync(path.join(target, "keep.txt"), "x");
+  fs.symlinkSync(target, path.join(Saves, "link"));
+  assert.equal((await app.call("POST", "/api/savedgames/delete", { gameName: "link" })).status, 404);
+  assert.equal((await app.call("POST", "/api/savedgames/rename", { gameName: "link", newName: "x" })).status, 404);
+  assert.ok(fs.existsSync(path.join(target, "keep.txt")));
+  assert.ok(fs.lstatSync(path.join(Saves, "link")).isSymbolicLink());
+  fs.rmSync(target, { recursive: true });
+});
+
+test("a renamed save can still be loaded", async () => {
+  await app.call("POST", "/api/quests", [{ name: "kept" }]);
+  await app.call("POST", "/api/fullsave", { gameName: "a" });
+  await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "b" });
+  await app.call("POST", "/api/quests", [{ name: "changed" }]);
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "b" })).body.ok, true);
+  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ name: "kept" }]);
+});
