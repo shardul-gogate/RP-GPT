@@ -12,11 +12,12 @@ Detail lives in `docs/`. Read the file that matches your situation.
 | Implementing a story | The story's section in [docs/STORIES.md](docs/STORIES.md) and §1 (merge gates, branching) |
 | Changing a ticket's status or checklist, or adding an "Other tickets" row | [docs/ai/ticketing.md](docs/ai/ticketing.md) |
 | Adding, splitting, re-ordering or re-sizing a story | [docs/ai/storying.md](docs/ai/storying.md) |
+| Working on a `V2-Sn` story, or needing a V2 decision, data model or prompt layout | [docs/V2_PLAN.md](docs/V2_PLAN.md), then the story in [docs/STORIES.md](docs/STORIES.md) §3 |
 | Understanding the code | The Architecture sections below |
 
 ## Working rules
 
-1. One story in flight at a time, in the order set in `docs/TICKETS.md`.
+1. One story in flight at a time, in the order set in `docs/TICKETS.md`. Version 2 stories (`V2-Sn`) branch from `rpgpt-v2` as `feature/v2-sNN-short-name` and merge back into it; `main` is untouched until release.
 2. Gates before a story merges are listed in `docs/STORIES.md` §1. Both test suites exist now (root and `node/`).
 3. Keep `docs/TICKETS.md` current and tell the user the current and next story at session start (rules in `docs/ai/ticketing.md`).
 
@@ -50,6 +51,13 @@ cd node && npm start   # node/: Express server on :3001
 - Ollama must be running separately (`ollama pull mistral-nemo` or similar) for anything that calls the AI to work. `OLLAMA_URL` env var overrides the default `http://localhost:11434` used by the backend (see [node/utils/constants.js](node/utils/constants.js)).
 
 ## Architecture
+
+The sections below describe the code on `main` today. Version 2 changes several of them; each `V2-Sn` story updates the affected section in its own PR. Until then, read [docs/V2_PLAN.md](docs/V2_PLAN.md) for what is coming:
+
+- **Persistence:** new live files (`proposals.json`, `changelog.json`), typed plot points, a richer game state, and an all-or-nothing Load Game that resets a file missing from a save to its seed.
+- **Frontend state:** turns get ids and roles, and the frontend writes through one change route instead of per-resource POSTs.
+- **Prompt construction:** `src/utils/prompt.js` and trigger matching are replaced by the layered context builder (`src/utils/context.js`) and Ollama `/api/chat`.
+- **Streaming:** a `chat-stream` route replaces `generate-stream`; world updates and summaries are separate calls whose results are proposals the owner accepts or declines.
 
 ### Two servers, one proxy
 
