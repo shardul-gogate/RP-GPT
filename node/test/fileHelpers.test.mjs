@@ -3,6 +3,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { readFile, writeFile, makeDirectory, copyFile, ensureDataFiles, getGameFilesToCopy } from "../utils/fileHelpers.js";
 import { SeedDir } from "../utils/constants.js";
 
@@ -44,21 +45,101 @@ test("makeDirectory is recursive; copyFile copies and rejects on missing source"
   finally { restore(); }
 });
 
-test("ensureDataFiles creates every missing file from the seed", () => {
-  const d = path.join(tmpDataDir, "fresh");
-  ensureDataFiles(d, SeedDir);
+const mkRoot = (name) => { const d = path.join(tmpDataDir, name); fs.mkdirSync(d, { recursive: true }); return d; };
+const live = (root, f) => path.join(root, "live", f);
+const run = (root) => {
+  const w = console.warn, l = console.log; const out = [];
+  console.warn = (m) => out.push(["warn", m]); console.log = (m) => out.push(["log", m]);
+  try { ensureDataFiles(root, SeedDir); } finally { console.warn = w; console.log = l; }
+  return out;
+};
+
+test("fresh install: every file is created in live/ from the seed, nothing in the root", () => {
+  const d = mkRoot("fresh");
+  run(d);
   for (const f of getGameFilesToCopy()) {
-    assert.equal(fs.readFileSync(path.join(d, f), "utf8"), fs.readFileSync(path.join(SeedDir, f), "utf8"), f);
+    assert.equal(fs.readFileSync(live(d, f), "utf8"), fs.readFileSync(path.join(SeedDir, f), "utf8"), f);
+    assert.equal(fs.existsSync(path.join(d, f)), false, `${f} not created at legacy path`);
   }
 });
 
-test("ensureDataFiles never overwrites an existing file", () => {
-  const d = path.join(tmpDataDir, "existing");
-  fs.mkdirSync(d);
-  fs.writeFileSync(path.join(d, "quests.json"), '["mine"]');
-  ensureDataFiles(d, SeedDir);
-  assert.equal(fs.readFileSync(path.join(d, "quests.json"), "utf8"), '["mine"]');
-  assert.ok(fs.existsSync(path.join(d, "gamestate.json")), "other files still seeded");
+test("legacy-only: files are copied into live/, legacy stays byte-identical, one log line", () => {
+  const d = mkRoot("legacy");
+  for (const f of getGameFilesToCopy()) fs.writeFileSync(path.join(d, f), `{"mine":"${f}"}`);
+  const out = run(d);
+  for (const f of getGameFilesToCopy()) {
+    assert.equal(fs.readFileSync(live(d, f), "utf8"), `{"mine":"${f}"}`);
+    assert.equal(fs.readFileSync(path.join(d, f), "utf8"), `{"mine":"${f}"}`);
+  }
+  const copied = out.filter(([, m]) => /^Copied /.test(m));
+  assert.equal(copied.length, 1);
+  assert.match(copied[0][1], /deleted by hand/);
+});
+
+test("live-only: live files are untouched and no migration is logged", () => {
+  const d = mkRoot("liveonly");
+  fs.mkdirSync(path.join(d, "live"));
+  fs.writeFileSync(live(d, "quests.json"), '["live"]');
+  const out = run(d);
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), '["live"]');
+  assert.equal(out.some(([, m]) => /^Copied /.test(m)), false);
+});
+
+test("both present: live wins and the legacy file is unchanged", () => {
+  const d = mkRoot("both");
+  fs.mkdirSync(path.join(d, "live"));
+  fs.writeFileSync(path.join(d, "quests.json"), '["legacy"]');
+  fs.writeFileSync(live(d, "quests.json"), '["live"]');
+  run(d);
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), '["live"]');
+  assert.equal(fs.readFileSync(path.join(d, "quests.json"), "utf8"), '["legacy"]');
+});
+
+test("partial: legacy copied where live is missing, seed used where neither exists", () => {
+  const d = mkRoot("partial");
+  fs.writeFileSync(path.join(d, "quests.json"), '["legacy"]');
+  run(d);
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), '["legacy"]');
+  assert.equal(fs.readFileSync(live(d, "summary.json"), "utf8"), fs.readFileSync(path.join(SeedDir, "summary.json"), "utf8"));
+});
+
+test("corrupt legacy file: no crash, warning names it, not copied, seed used, legacy untouched", () => {
+  const d = mkRoot("corrupt");
+  fs.writeFileSync(path.join(d, "quests.json"), "{broken");
+  const out = run(d);
+  assert.ok(out.some(([k, m]) => k === "warn" && m.includes(path.join(d, "quests.json"))));
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), fs.readFileSync(path.join(SeedDir, "quests.json"), "utf8"));
+  assert.equal(fs.readFileSync(path.join(d, "quests.json"), "utf8"), "{broken");
+});
+
+test("symlinked legacy file is not followed: seed is used, target untouched", () => {
+  const d = mkRoot("symlink");
+  const outside = path.join(tmpDataDir, "outside-secret.json");
+  fs.writeFileSync(outside, '["secret"]');
+  fs.symlinkSync(outside, path.join(d, "quests.json"));
+  const out = run(d);
+  assert.notEqual(fs.readFileSync(live(d, "quests.json"), "utf8"), '["secret"]');
+  assert.ok(out.some(([k]) => k === "warn"));
+  assert.equal(fs.readFileSync(outside, "utf8"), '["secret"]');
+});
+
+test("migration does not depend on the current directory", () => {
+  const d = mkRoot("cwd");
+  fs.writeFileSync(path.join(d, "quests.json"), '["legacy"]');
+  const prev = process.cwd();
+  process.chdir(os.tmpdir());
+  try { run(d); } finally { process.chdir(prev); }
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), '["legacy"]');
+});
+
+test("running twice changes nothing", () => {
+  const d = mkRoot("twice");
+  fs.writeFileSync(path.join(d, "quests.json"), '["legacy"]');
+  run(d);
+  fs.writeFileSync(live(d, "quests.json"), '["edited"]');
+  const out = run(d);
+  assert.equal(fs.readFileSync(live(d, "quests.json"), "utf8"), '["edited"]');
+  assert.equal(out.length, 0);
 });
 
 test("ensureDataFiles names a missing seed file", () => {

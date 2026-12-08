@@ -9,10 +9,10 @@ process.env.RPGPT_DATA_DIR = tmpDataDir;
 
 const { createApp } = await import("../app.js");
 const { ensureDataFiles } = await import("../utils/fileHelpers.js");
-const { DataDir, SeedDir } = await import("../utils/constants.js");
+const { DataDir, LiveDir, SeedDir } = await import("../utils/constants.js");
 if (DataDir !== tmpDataDir) throw new Error("RPGPT_DATA_DIR not honoured; refusing to run against real data");
 
-export { DataDir, SeedDir };
+export { DataDir, LiveDir, SeedDir };
 
 export const startApp = async (deps) => {
   ensureDataFiles(DataDir, SeedDir);
