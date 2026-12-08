@@ -26,11 +26,12 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 0 of 11.** Current story: none. Next: V2-S1. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10.
+**V2 stories merged: 0 of 12.** Current story: none. Next: V2-S1. Order: V2-S1, V2-S11, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
 | V2-S1 | Foundations | M | Todo | | | | Includes the file-copy part of B-002 |
+| V2-S11 | UI/UX design and screenshot tooling | L | Todo | | | | Added after the owner's request; placed before V2-S3 so later screens build from it |
 | V2-S3 | Typed plot points | L | Todo | | | | |
 | V2-S4 | Game state, location, quests | M | Todo | | | | |
 | V2-S2a | Turn ids and roles | M | Todo | | | | |
@@ -128,13 +129,28 @@ Depends on: none · Branch: `feature/v2-s01-foundations` · Spec: STORIES.md V2-
 - [ ] The app starts on the rewritten existing data
 - [ ] Gates in STORIES §1 pass
 
+### V2-S11: UI/UX design and screenshot tooling
+Depends on: V2-S1 (order only) · Branch: `feature/v2-s11-ui-design` · Spec: STORIES.md V2-S11
+- [ ] `npm run storybook` starts and `npm run build-storybook` succeeds
+- [ ] Every state named in Scope has a story, at desktop and phone width
+- [ ] `npm run test:visual` passes against the committed baselines, twice in a row
+- [ ] One deliberate change to a story makes `npm run test:visual` fail, and reverting it makes it pass (shown in the ticket)
+- [ ] All existing root tests still pass (114 when planned); Jest runs no story or Playwright file; `npm test` in `node/` passes
+- [ ] `npm run build` still works
+- [ ] `package.json` gains only `devDependencies` (exact versions as above) and scripts; `dependencies` is unchanged; no new data files
+- [ ] [V2_UI.md](V2_UI.md) covers every listed surface (world panel, review inbox, pending chip, change log and undo, prompt preview, Settings form, summary editor, the three editors), the modal fit, narrow screens, keyboard and screen readers, and empty, loading and error states
+- [ ] The baseline folder size and the commit-or-ignore decision are recorded in the ticket
+- [ ] AGENTS.md Commands lists the Storybook and visual-test commands
+- [ ] Gates in STORIES §1 pass
+
 ### V2-S3: Typed plot points
-Depends on: V2-S1 · Branch: `feature/v2-s03-typed-plot-points` · Spec: STORIES.md V2-S3
+Depends on: V2-S1, V2-S11 · Branch: `feature/v2-s03-typed-plot-points` · Spec: STORIES.md V2-S3
 - [ ] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
 - [ ] Aliases and the other lists are editable; the backend rejects values over the limits
 - [ ] Old plot points show as Story Bytes with their old triggers in `legacyKeywords`, none lost and all editable; old saves load
 - [ ] Between this story and V2-S5 the old matcher still finds a Story Byte by its `legacyKeywords`
 - [ ] A pinned Character is marked in the list; pinning a 4th is refused by the UI and rejected by the backend
+- [ ] The editors and the pinned and alias fields follow [V2_UI.md](V2_UI.md), built from the V2-S11 components; each new state has a story and a screenshot baseline, and `npm run test:visual` passes
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S4: Game state, location, quests
@@ -145,6 +161,7 @@ Depends on: V2-S3 · Branch: `feature/v2-s04-game-state` · Spec: STORIES.md V2-
 - [ ] Quests support Inactive, Active, Completed and Failed; objectives pending, done and failed
 - [ ] Archiving the current location asks first and clears the pointer
 - [ ] The location and time chip shows the current values
+- [ ] The game state editor, the location and time chip and the world panel follow [V2_UI.md](V2_UI.md); each new state has a story and a screenshot baseline, and `npm run test:visual` passes
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S2a: Turn ids and roles
@@ -185,6 +202,7 @@ Depends on: V2-S2b, V2-S3, V2-S4 · Branch: `feature/v2-s05-context-builder` · 
 - [ ] The preview shows what was included and why, what was cut, and estimated tokens against `num_ctx`
 - [ ] Unit tests cover each layer and the allocator
 - [ ] The cache-reuse measurement is noted in the ticket
+- [ ] The prompt preview follows [V2_UI.md](V2_UI.md); each new state (including the refused-send notice) has a story and a screenshot baseline, and `npm run test:visual` passes
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S6: Change log and undo
@@ -201,6 +219,7 @@ Depends on: V2-S2a, V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec:
 - [ ] A batch with a `groupId` is all or nothing: one stale member gives 409 for the whole group and nothing is written (test)
 - [ ] The log survives save, load and restart, and is capped at 1000 entries or 2 MB
 - [ ] An entry whose turn was erased shows "turn removed"
+- [ ] The Changes panel follows [V2_UI.md](V2_UI.md), using the V2-S11 `ChangeLogRow`; each new state has a story and a screenshot baseline, and `npm run test:visual` passes
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S7: Proposal engine and scoring kit
@@ -232,6 +251,7 @@ Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md 
 - [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline keeps it as declined for 5 turns, like any decline
 - [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
 - [ ] A root test with a stub client covers the flow
+- [ ] The review inbox, proposal cards, state chips, pending chip and Settings form follow [V2_UI.md](V2_UI.md), using the V2-S11 components; each new state has a story and a screenshot baseline, and `npm run test:visual` passes
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S9: Auto summary
@@ -248,6 +268,7 @@ Depends on: V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 · Branch: `feature/v2-s09-auto-s
 - [ ] The Settings form has `recentShare` and `summaryShare`, validated
 - [ ] The banner shows which turns are pending a summary
 - [ ] `recentShare` and `summaryShare` are stored and validated
+- [ ] The summary editor and the pending-summary banner follow [V2_UI.md](V2_UI.md); each new state has a story and a screenshot baseline, and `npm run test:visual` passes
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S10: Optional semantic memory search

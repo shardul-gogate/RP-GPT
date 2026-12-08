@@ -13,6 +13,7 @@ Detail lives in `docs/`. Read the file that matches your situation.
 | Changing a ticket's status or checklist, or adding an "Other tickets" row | [docs/ai/ticketing.md](docs/ai/ticketing.md) |
 | Adding, splitting, re-ordering or re-sizing a story | [docs/ai/storying.md](docs/ai/storying.md) |
 | Working on a `V2-Sn` story, or needing a V2 decision, data model or prompt layout | [docs/V2_PLAN.md](docs/V2_PLAN.md), then the story in [docs/STORIES.md](docs/STORIES.md) §3 |
+| Designing or changing a screen, or adding Storybook stories and screenshots | [docs/V2_UI.md](docs/V2_UI.md), then the story in [docs/STORIES.md](docs/STORIES.md) §3 |
 | Understanding the code | The Architecture sections below |
 
 ## Working rules
