@@ -1,0 +1,41 @@
+import { renderHook, act, waitFor } from "@testing-library/react";
+import { useSettings } from "./useSettings";
+import { ApiPaths } from "../utils/constants";
+import api from "../utils/api";
+
+jest.mock("../utils/api", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
+
+const models = [{ model: "m1" }, { model: "m2" }];
+beforeEach(() => {
+  api.get.mockReset();
+  api.post.mockReset().mockResolvedValue(undefined);
+});
+
+describe("useSettings", () => {
+  test("fetches on mount", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "x", summaryModel: "x" });
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => expect(result.current.settings).toEqual({ ollamaModel: "x", summaryModel: "x" }));
+    expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Settings);
+  });
+  test("saveSettings sets and saves", async () => {
+    api.get.mockResolvedValue({ a: 1 });
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => expect(result.current.settings).toEqual({ a: 1 }));
+    act(() => result.current.saveSettings({ a: 2 }));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { a: 2 });
+    expect(result.current.settings).toEqual({ a: 2 });
+  });
+  test("a model that is not installed is replaced by the first one and saved", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "gone", summaryModel: "m2" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings?.ollamaModel).toBe("m1"));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { ollamaModel: "m1", summaryModel: "m1" });
+  });
+  test("a failed fetch leaves settings null", async () => {
+    api.get.mockRejectedValue("x");
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(result.current.settings).toBeNull();
+  });
+});

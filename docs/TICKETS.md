@@ -15,7 +15,7 @@ This file is the **single source of truth for status**. The specification of eac
 | S1 | Load Game refreshes the UI | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash) |
 | S4 | Commit lockfiles | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). typescript pinned to 5.x via devDependency + override |
 | S3 | Untrack live game data | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). Seeds in `node/data/seed/` |
-| S5 | Tests | In review | | 2026-12-08 | | Branch cut from `main` (fa89a21); not merged. Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
+| S5 | Tests | In review | | 2026-12-08 | | Branch cut from `main` (fa89a21, still the merge base); review round 1 fixes applied; not merged. `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes are deferred (blocked by B-003). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
 | S2 | Saved-game browser | Todo | | | | |
 | S6 | Ollama unreachable banner | Todo | | | | |
 

@@ -42,12 +42,19 @@ describe("useQuests", () => {
     act(() => result.current.deleteQuest(0));
     expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [{ name: "b" }]);
   });
-  test("a failed save does not throw", async () => {
+  test("a failed save keeps the local change and leaves no unhandled rejection", async () => {
     api.get.mockResolvedValue([{ name: "a" }]);
     api.post.mockRejectedValue("nope");
     const { result } = renderHook(() => useQuests());
     await waitFor(() => expect(result.current.quests).toHaveLength(1));
-    expect(() => act(() => result.current.updateQuest(0, { name: "z" }))).not.toThrow();
+    const unhandled = jest.fn();
+    process.on("unhandledRejection", unhandled);
+    await act(async () => { result.current.updateQuest(0, { name: "z" }); });
+    await new Promise((r) => setTimeout(r, 0));
+    process.off("unhandledRejection", unhandled);
+    expect(api.post).toHaveBeenCalled();
+    expect(result.current.quests[0].name).toBe("z");
+    expect(unhandled).not.toHaveBeenCalled();
   });
   test("addNewQuest inserts an active blank quest locally without saving", async () => {
     api.get.mockResolvedValue([{ name: "a" }]);

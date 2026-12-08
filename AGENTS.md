@@ -43,10 +43,11 @@ cd node && npm start   # node/: Express server on :3001
 ```
 
 - Frontend tests: `CI=true npm test -- --watchAll=false` (Create React App / Jest + React Testing Library). Tests sit next to the code as `*.test.js(x)`.
-- Backend tests: `cd node && npm test` runs `node --test test/` (built-in runner, no extra dependencies). Tests start the route modules on an ephemeral port and call them with `fetch`. [test/helpers.mjs](node/test/helpers.mjs) sets `RPGPT_DATA_DIR` to a temp directory before `constants.js` loads, so tests never touch `node/data`. Import it first in every backend test file.
+- Backend tests: `cd node && npm test` runs `node --test test/*.test.mjs` (built-in runner, no extra dependencies). Tests start the route modules on an ephemeral port and call them with `fetch`. [test/helpers.mjs](node/test/helpers.mjs) sets `RPGPT_DATA_DIR` to a temp directory before `constants.js` loads, so tests never touch `node/data`. Import it first in every backend test file.
 - Frontend build: `npm run build`.
 - No lint command is wired up beyond the CRA-embedded `eslintConfig` (`react-app`, `react-app/jest`) in the root [package.json](package.json).
-- Ollama must be running separately (`ollama pull mistral-nemo` or similar) for anything that calls the AI to work. `RPGPT_DATA_DIR` overrides the data directory (default `node/data`; seeds always come from `node/data/seed`). `OLLAMA_URL` env var overrides the default `http://localhost:11434` used by the backend (see [node/utils/constants.js](node/utils/constants.js)).
+- `RPGPT_DATA_DIR` overrides the backend data directory (default `node/data`; seeds always come from `node/data/seed`). A relative path resolves against the current working directory.
+- Ollama must be running separately (`ollama pull mistral-nemo` or similar) for anything that calls the AI to work. `OLLAMA_URL` env var overrides the default `http://localhost:11434` used by the backend (see [node/utils/constants.js](node/utils/constants.js)).
 
 ## Architecture
 

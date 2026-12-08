@@ -105,11 +105,23 @@ describe("buildGamePrompt", () => {
     expect(p).toContain("Story:\nm2 m3 m4 m5 m6 m7");
     expect(p).not.toContain("m1");
   });
-  test("without a summary the context is capped by words (2500)", () => {
-    const messages = [words(2000, "old"), words(600, "mid"), words(10, "new"), "latest"];
-    const p = buildGamePrompt([], messages, [], [], gameState);
-    // newest first: new(10)+mid(600)=610 <2500 so old is also taken (crosses budget), whole
+  test("with a summary the context is capped by words (1500)", () => {
+    const messages = [words(1000, "old"), words(1000, "mid"), words(600, "new"), "latest"];
+    const p = buildGamePrompt([{ text: "s", lastIndex: 4 }], messages, [], [], gameState);
+    // newest first: new(600)+mid(1000)=1600 >= 1500, so old is dropped
+    expect(p).toContain("mid");
+    expect(p).not.toContain("old");
+  });
+  test("with a summary, messages under 1500 words are all kept", () => {
+    const messages = [words(500, "old"), words(500, "mid"), "latest"];
+    const p = buildGamePrompt([{ text: "s", lastIndex: 4 }], messages, [], [], gameState);
     expect(p).toContain("old");
+    expect(p).toContain("mid");
+  });
+  test("without a summary the context is capped by words (2500)", () => {
+    // 600+1000=1600 is over the summary budget (1500) but under 2500, so old is kept
+    const kept = buildGamePrompt([], [words(1000, "old"), words(1000, "mid"), words(600, "new"), "latest"], [], [], gameState);
+    expect(kept).toContain("old");
     const big = [words(3000, "old"), words(2600, "mid"), "latest"];
     const p2 = buildGamePrompt([], big, [], [], gameState);
     expect(p2).toContain("mid");
