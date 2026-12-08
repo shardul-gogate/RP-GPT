@@ -63,7 +63,7 @@ All game data lives in `node/data/*.json` (plot points, quests, game state, mess
 
 **Seeds:** the live files are git-ignored. Sample content is tracked in `node/data/seed/`. On startup, [ensureDataFiles](node/utils/fileHelpers.js) copies any missing live file from the seed and never overwrites an existing one. To reset a file (including a corrupt one, which makes GET return 500), delete it and restart the server. The server can be started from any directory: all data paths come from [node/utils/constants.js](node/utils/constants.js). The server port can be set with `PORT` (default 3001), but the frontend streaming URLs in `src/utils/constants.js` hard-code port 3001, so generation only works on 3001.
 
-"Full save" / "load" ([node/routes/fullSave.js](node/routes/fullSave.js)) copies that entire set of JSON files into/out of `node/data/saved_games/<name>/`. Save/load names are validated by [validGameName](node/utils/validator.js) to block path traversal (`..`, `/`, `\\`) since the name becomes a directory name.
+"Full save" / "load" ([node/routes/fullSave.js](node/routes/fullSave.js)) copies that entire set of JSON files into/out of `node/data/saved_games/<name>/`. Save/load names are validated by [validGameName](node/utils/validator.js) to block path traversal (`..`, `/`, `\\`) since the name becomes a directory name. The saved-game browser adds `GET /api/savedgames` (name + last-modified, newest first; only real directories), `POST /api/savedgames/rename` (refuses an existing name, 409) and `POST /api/savedgames/delete`; the last two act only on a real directory directly inside `saved_games` (symlinks and stray files give 404). The Save/Load dialog is [SavedGamesModal.jsx](src/components/SavedGamesModal.jsx), fed by `useFullSave`.
 
 ### Frontend state: one hook per backend resource
 
@@ -84,4 +84,4 @@ This is the core "game master" logic, entirely on the frontend:
 
 ### Modals
 
-Two categories, driven by enums in [src/utils/enums.js](src/utils/enums.js): `useSmallModal` (confirm-style, e.g. save/load name prompt) and `useLargeModal` (full-screen editors — Plot Points, Quests, Settings, Summarize), switched on `LargeModalTypeEnum`/`SmallModalTypEnum`. Adding a new large modal means adding an enum value, a hook branch in `useLargeModal` usage in `GameMaster.jsx`, and a component under `src/components/`.
+Two categories, driven by enums in [src/utils/enums.js](src/utils/enums.js): `useSmallModal` (the Save/Load saved-game browser) and `useLargeModal` (full-screen editors — Plot Points, Quests, Settings, Summarize), switched on `LargeModalTypeEnum`/`SmallModalTypEnum`. Adding a new large modal means adding an enum value, a hook branch in `useLargeModal` usage in `GameMaster.jsx`, and a component under `src/components/`.
