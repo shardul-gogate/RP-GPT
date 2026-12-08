@@ -1,21 +1,32 @@
 import { useState, useEffect, useRef } from 'react';
+import toast from 'react-hot-toast';
 import api from '../utils/api';
 import { ApiPaths } from '../utils/constants';
 
-export function useOllama() {
+// reachable: from useOllamaStatus (null unknown, false = banner showing). onGenerateError: called when a generation fails.
+export function useOllama({ reachable = null, onGenerateError } = {}) {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
   const abortControllerRef = useRef(null);
+  const reachableRef = useRef(reachable);
+  const wasDownRef = useRef(false);
+  reachableRef.current = reachable;
 
   useEffect(() => {
     async function fetchModels() {
       try {
-        const data = await api.get(ApiPaths.Api_Ollama_Models);
+        // Quiet while the banner is showing: it already says Ollama is down.
+        const data = await api.get(ApiPaths.Api_Ollama_Models, { silent: reachableRef.current === false });
         setModels(data);
       } catch {}
     }
-    fetchModels();
-  }, []);
+    // On mount, and again when Ollama comes back (the first fetch failed, so the list is empty).
+    if (reachable === false) wasDownRef.current = true;
+    if (reachable === null || (reachable === true && wasDownRef.current)) {
+      wasDownRef.current = false;
+      fetchModels();
+    }
+  }, [reachable]);
 
   async function generateStream(prompt, settings, onStream) {
     const { ollamaModel, systemInstructions, options } = settings;
@@ -53,7 +64,11 @@ export function useOllama() {
     try {
       await api.postStream(ApiPaths.Api_Ollama_Generate_Stream, payload, onChunk, controller.signal);
     } catch (e) {
-      onStream("Error: " + e.message);
+      const message = e?.message ?? String(e);
+      onStream("Error: " + message);
+      // Under the banner the toast would only repeat it.
+      if (reachableRef.current !== false) toast.error(message);
+      onGenerateError?.();
     } finally {
       setLoading(false);
       abortControllerRef.current = null;
