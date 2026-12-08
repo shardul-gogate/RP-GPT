@@ -3,3 +3,6 @@
 node_modules
 node/node_modules
 node/data/saved_games/
+# production build
+/build
+build

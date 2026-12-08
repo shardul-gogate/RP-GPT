@@ -13,7 +13,7 @@ This file is the **single source of truth for status**. The specification of eac
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
 | S1 | Load Game refreshes the UI | In progress | | 2026-12-08 | | Gates pass (Node 22; build needs typescript@5 locally, see B-001); browser check of refresh items pending |
-| S4 | Commit lockfiles | In review | | 2026-12-08 | | Gates pass from clean `npm ci` (Node 22); typescript pinned to 5.x via devDependency + override; branch cut from S1 head, not merged |
+| S4 | Commit lockfiles | In review | | 2026-12-08 | | Gates pass from clean `npm ci` against registry.npmjs.org (Node 22); typescript pinned to 5.x via devDependency + override; branch cut from S1 head, not merged |
 | S3 | Untrack live game data | Todo | | | | |
 | S5 | Tests | Todo | | | | |
 | S2 | Saved-game browser | Todo | | | | |
@@ -81,4 +81,4 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 
 | ID | Title | Status | Notes |
 |---|---|---|---|
-| B-001 | `npm run build` fails on a fresh install without a lockfile | Done | npm resolves typescript 7, which breaks eslint-plugin-jest (`jest/globals` unknown). Workaround: `npm install --no-save typescript@5`. Fixed in S4: lockfiles committed and typescript pinned to ^5.9.3 (devDependency + `overrides`). |
+| B-001 | `npm run build` fails on a fresh install without a lockfile | In review | npm resolves typescript 7, which breaks eslint-plugin-jest (`jest/globals` unknown). Workaround: `npm install --no-save typescript@5`. Fix in S4 (unmerged): lockfiles committed and typescript pinned to ^5.9.3 (devDependency + `overrides`). The override can go when react-scripts is replaced (its peer range is typescript ^3.2.1 || ^4). Install with `--registry https://registry.npmjs.org/` if your npm config points at a mirror. |
