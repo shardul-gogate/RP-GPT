@@ -1,9 +1,41 @@
-import ollama from 'ollama';
+import defaultClient from '../utils/ollamaClient.js';
 import { ApiPaths, Ollama_Host_URL } from '../utils/constants.js';
 
 let activeStream = null;
 
-export default function register(app) {
+// The URL shown to the user: credentials, if any were put in OLLAMA_URL, are removed.
+export const publicUrl = (raw) => {
+  try {
+    const u = new URL(raw);
+    u.username = '';
+    u.password = '';
+    return u.toString().replace(/\/$/, '');
+  } catch {
+    return 'invalid OLLAMA_URL';
+  }
+};
+
+// client and healthTimeoutMs are injectable so tests need no network.
+export default function register(app, { client = defaultClient, healthTimeoutMs = 2000 } = {}) {
+  const ollama = client;
+
+  app.get(ApiPaths.Api_Ollama_Health, async (_req, res) => {
+    let timer;
+    let reachable = false;
+    try {
+      await Promise.race([
+        ollama.list(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), healthTimeoutMs); }),
+      ]);
+      reachable = true;
+    } catch {
+      // Unreachable is an answer, not a failure of this endpoint.
+    } finally {
+      clearTimeout(timer);
+    }
+    res.json({ ok: true, data: { reachable, url: publicUrl(Ollama_Host_URL) } });
+  });
+
   app.get(ApiPaths.Api_Ollama_Models, async (_req, res) => {
     try {
       const response = await ollama.list();

@@ -1,6 +1,6 @@
 import { readFile, writeFile } from '../utils/fileHelpers.js';
 import { FilePaths, ApiPaths } from '../utils/constants.js';
-import ollama from 'ollama';
+import ollama from '../utils/ollamaClient.js';
 
 export default function register(app) {
   app.get(ApiPaths.Api_Summary, async (req, res) => {

@@ -11,12 +11,13 @@ import registerSummary from "./routes/summary.js";
 import { jsonErrorHandler } from "./utils/errorHandler.js";
 
 // The one place the middleware and routes are wired. server.js and the tests both use it.
-export const createApp = () => {
+// deps.ollama ({ client, healthTimeoutMs }, optional) is passed to the Ollama routes; tests use it to avoid the network.
+export const createApp = (deps = {}) => {
     const app = express();
     app.use(cors());
     app.use(express.json({ limit: "10mb" }));
 
-    registerOllama(app);
+    registerOllama(app, deps.ollama);
     registerPlotPoints(app);
     registerQuests(app);
     registerGameState(app);
