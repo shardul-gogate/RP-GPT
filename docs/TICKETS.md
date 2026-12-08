@@ -13,7 +13,7 @@ This file is the **single source of truth for status**. The specification of eac
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
 | S1 | Load Game refreshes the UI | In progress | | 2026-12-08 | | Gates pass (Node 22; build needs typescript@5 locally, see B-001); browser check of refresh items pending |
-| S4 | Commit lockfiles | Todo | | | | |
+| S4 | Commit lockfiles | In review | | 2026-12-08 | | Gates pass from clean `npm ci` (Node 22); typescript pinned to 5.x via devDependency + override; branch cut from S1 head, not merged |
 | S3 | Untrack live game data | Todo | | | | |
 | S5 | Tests | Todo | | | | |
 | S2 | Saved-game browser | Todo | | | | |
@@ -33,10 +33,10 @@ Depends on: none · Branch: `feature/s01-load-refresh` · Spec: STORIES.md S1
 
 ### S4: Commit lockfiles
 Depends on: none · Branch: `feature/s04-lockfiles` · Spec: STORIES.md S4
-- [ ] `package-lock.json` no longer appears in `.gitignore` (root and `node/`)
-- [ ] `package-lock.json` is committed at the root and in `node/`
-- [ ] `npm ci` works in both locations
-- [ ] `npm test` and `npm run build` pass
+- [x] `package-lock.json` no longer appears in `.gitignore` (root and `node/`)
+- [x] `package-lock.json` is committed at the root and in `node/`
+- [x] `npm ci` works in both locations
+- [x] `npm test` and `npm run build` pass
 
 ### S3: Untrack live game data
 Depends on: none · Branch: `feature/s03-untrack-data` · Spec: STORIES.md S3
@@ -81,4 +81,4 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 
 | ID | Title | Status | Notes |
 |---|---|---|---|
-| B-001 | `npm run build` fails on a fresh install without a lockfile | Todo | npm resolves typescript 7, which breaks eslint-plugin-jest (`jest/globals` unknown). Workaround: `npm install --no-save typescript@5`. Fixed by committing lockfiles (S4). |
+| B-001 | `npm run build` fails on a fresh install without a lockfile | Done | npm resolves typescript 7, which breaks eslint-plugin-jest (`jest/globals` unknown). Workaround: `npm install --no-save typescript@5`. Fixed in S4: lockfiles committed and typescript pinned to ^5.9.3 (devDependency + `overrides`). |
