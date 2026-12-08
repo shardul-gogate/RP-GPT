@@ -21,11 +21,22 @@ const isJson = (file) => {
 // changed or deleted. A legacy symlink, non-file or invalid-JSON file is not copied (a warning names it) and the seed is used.
 export const ensureDataFiles = (dataDir, seedDir) => {
     const liveDir = path.join(dataDir, "live");
-    fs.mkdirSync(liveDir, { recursive: true });
+    if (isLink(liveDir)) {
+        console.warn(`${liveDir} is a symlink; nothing was created or copied. Remove the link (or point RPGPT_DATA_DIR elsewhere) and restart.`);
+        return;
+    }
+    try { fs.mkdirSync(liveDir, { recursive: true }); } catch (err) {
+        if (err.code === "EEXIST" || err.code === "ENOTDIR") throw new Error(`${liveDir} exists but is not a folder. Rename or delete it and restart.`);
+        throw err;
+    }
     const migrated = [];
     for (const file of getGameFilesToCopy()) {
         const live = path.join(liveDir, file);
-        if (fs.existsSync(live) || isLink(live)) continue;
+        if (isLink(live)) {
+            if (!fs.existsSync(live)) console.warn(`${live} is a dangling symlink; skipped. Reads of this file will fail until you remove the link.`);
+            continue;
+        }
+        if (fs.existsSync(live)) continue;
         const legacy = path.join(dataDir, file);
         if (copyLegacy(legacy, live)) { migrated.push(file); continue; }
         try {

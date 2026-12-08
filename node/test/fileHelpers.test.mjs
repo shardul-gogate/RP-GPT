@@ -123,6 +123,33 @@ test("symlinked legacy file is not followed: seed is used, target untouched", ()
   assert.equal(fs.readFileSync(outside, "utf8"), '["secret"]');
 });
 
+test("live/ that is a symlink: warning, nothing written through the link", () => {
+  const d = mkRoot("livelink");
+  const target = path.join(tmpDataDir, "livelink-target");
+  fs.mkdirSync(target);
+  fs.writeFileSync(path.join(d, "quests.json"), '["legacy"]');
+  fs.symlinkSync(target, path.join(d, "live"));
+  const out = run(d);
+  assert.deepEqual(fs.readdirSync(target), []);
+  assert.ok(out.some(([k, m]) => k === "warn" && m.includes("symlink")));
+});
+
+test("live that is a regular file gives a clear error", () => {
+  const d = mkRoot("livefile");
+  fs.writeFileSync(path.join(d, "live"), "x");
+  assert.throws(() => run(d), /not a folder/);
+});
+
+test("dangling symlink at live/<file> is warned about and left alone", () => {
+  const d = mkRoot("dangling");
+  fs.mkdirSync(path.join(d, "live"));
+  fs.symlinkSync(path.join(d, "nowhere.json"), live(d, "quests.json"));
+  const out = run(d);
+  assert.ok(out.some(([k, m]) => k === "warn" && m.includes("dangling")));
+  assert.ok(fs.lstatSync(live(d, "quests.json")).isSymbolicLink());
+  assert.equal(fs.existsSync(path.join(d, "nowhere.json")), false);
+});
+
 test("migration does not depend on the current directory", () => {
   const d = mkRoot("cwd");
   fs.writeFileSync(path.join(d, "quests.json"), '["legacy"]');

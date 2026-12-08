@@ -99,20 +99,3 @@ test("fullsave reads from live/, not from a legacy file in the data root", async
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DataDir, "saved_games", "from-live", "quests.json"), "utf8")), [{ name: "live-value" }]);
   fs.rmSync(path.join(DataDir, "quests.json"));
 });
-
-test("loadgame loads a pre-S7 save (files directly in the save folder) into live/", async () => {
-  const dir = path.join(DataDir, "saved_games", "old-style");
-  fs.mkdirSync(dir, { recursive: true });
-  for (const f of ["gamestate", "plotpoints", "progress", "quests", "ollamasettings", "summary"]) fs.writeFileSync(path.join(dir, `${f}.json`), f === "quests" ? '["pre-s7"]' : "[]");
-  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "old-style" })).body.ok, true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(LiveDir, "quests.json"), "utf8")), ["pre-s7"]);
-  assert.equal(fs.existsSync(path.join(DataDir, "quests.json")), false, "nothing written to the legacy location");
-});
-
-test("fullsave reads from live/, not from a legacy file in the data root", async () => {
-  fs.writeFileSync(path.join(DataDir, "quests.json"), '["legacy-decoy"]');
-  await app.call("POST", "/api/quests", [{ name: "live-value" }]);
-  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "from-live" })).body.ok, true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DataDir, "saved_games", "from-live", "quests.json"), "utf8")), [{ name: "live-value" }]);
-  fs.rmSync(path.join(DataDir, "quests.json"));
-});

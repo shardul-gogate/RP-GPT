@@ -88,6 +88,8 @@ Depends on: S3 · Branch: `feature/s07-live-data-dir` · Spec: STORIES.md S7
 - [x] Backend tests cover the migration cases, against temp directories only
 - [x] Gates in STORIES §1 pass
 
+Notes: to reset a file, delete `live/<name>.json` and any legacy `node/data/<name>.json`, otherwise the legacy file is copied back. A `live/` that is a symlink is refused with a warning; a `live` regular file stops startup with a clear error.
+
 ## Other tickets
 
 Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
