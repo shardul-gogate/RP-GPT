@@ -10,6 +10,10 @@ import registerFullSave from "./routes/fullSave.js";
 import registerOllama from "./routes/ollama.js";
 import registerSettings from "./routes/settings.js";
 import registerSummary from "./routes/summary.js";
+import { ensureDataFiles } from "./utils/fileHelpers.js";
+import { DataDir, SeedDir } from "./utils/constants.js";
+
+ensureDataFiles(DataDir, SeedDir);
 
 const app = express();
 app.use(cors());
@@ -26,4 +30,5 @@ registerSettings(app);
 registerSummary(app);
 
 
-app.listen(3001, () => console.log("Node server listening on port http://localhost:3001"));
+const PORT = process.env.PORT || 3001;
+app.listen(PORT, () => console.log(`Node server listening on port http://localhost:${PORT}`));

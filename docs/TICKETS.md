@@ -14,7 +14,7 @@ This file is the **single source of truth for status**. The specification of eac
 |---|---|---|---|---|---|---|
 | S1 | Load Game refreshes the UI | In progress | | 2026-12-08 | | Gates pass (Node 22; build needs typescript@5 locally, see B-001); browser check of refresh items pending |
 | S4 | Commit lockfiles | In review | | 2026-12-08 | | Gates pass from clean `npm ci` (Node 22); typescript pinned to 5.x via devDependency + override; branch cut from S1 head, not merged |
-| S3 | Untrack live game data | Todo | | | | |
+| S3 | Untrack live game data | In progress | | 2026-12-08 | | Branch cut from S4 head (e10e9ee), not merged; seeds in `node/data/seed/` |
 | S5 | Tests | Todo | | | | |
 | S2 | Saved-game browser | Todo | | | | |
 | S6 | Ollama unreachable banner | Todo | | | | |
@@ -40,12 +40,12 @@ Depends on: none · Branch: `feature/s04-lockfiles` · Spec: STORIES.md S4
 
 ### S3: Untrack live game data
 Depends on: none · Branch: `feature/s03-untrack-data` · Spec: STORIES.md S3
-- [ ] `git ls-files node/data` lists only the seed files
-- [ ] `.gitignore` covers the live data files
-- [ ] A fresh clone starts with working data files created from the seeds
-- [ ] Existing files are never overwritten by the seeds
-- [ ] README or AGENTS.md mentions the seed location
-- [ ] `npm test` and `npm run build` pass
+- [x] `git ls-files node/data` lists only the seed files
+- [x] `.gitignore` covers the live data files
+- [x] A fresh clone starts with working data files created from the seeds
+- [x] Existing files are never overwritten by the seeds
+- [x] README or AGENTS.md mentions the seed location
+- [x] `npm test` and `npm run build` pass
 
 ### S5: Tests
 Depends on: none · Branch: `feature/s05-tests` · Spec: STORIES.md S5
