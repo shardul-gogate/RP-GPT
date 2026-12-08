@@ -5,7 +5,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // RPGPT_DATA_DIR sets the data root, which holds live/ (the playing files) and saved_games/. Default: node/data.
-// seed/ always comes from node/data/seed. Before S7 the live files sat directly in the data root (the "legacy" files).
+// seed/ always comes from node/data/seed. Before S7 the live files sat directly in the data root; the server ignores them.
 export const DataDir = process.env.RPGPT_DATA_DIR ? path.resolve(process.env.RPGPT_DATA_DIR) : path.join(__dirname, "../data");
 export const SeedDir = path.join(__dirname, "../data/seed");
 export const LiveDir = path.join(DataDir, "live");

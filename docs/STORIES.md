@@ -104,14 +104,14 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6 → S7**. S1 is the mos
 ### S7: Move live play data into a dedicated folder
 **Problem:** The live JSON files sit directly in `node/data/`, next to `seed/` and `saved_games/`. Ignore rules and "what is live data" are spread over a mixed folder.
 
-**Scope:** Live files move to `node/data/live/` (git-ignored). `seed/` stays tracked and `saved_games/` stays in `node/data/`. `RPGPT_DATA_DIR` keeps meaning the data root (default `node/data`), which holds `live/` and `saved_games/`. On startup, a legacy file at `node/data/<name>.json` is copied (never moved, never overwriting) into `live/` when `live/<name>.json` is missing. Legacy files stay git-ignored. Saved games keep their layout, so saves made before S7 still load.
+**Scope:** Live files move to `node/data/live/` (git-ignored). `seed/` stays tracked and `saved_games/` stays in `node/data/`. `RPGPT_DATA_DIR` keeps meaning the data root (default `node/data`), which holds `live/` and `saved_games/`. On startup, a missing `live/<name>.json` is created from the seed. There is no migration code: the server reads and writes only `live/`, and an existing user moves their old files once by hand (`cd node/data && mkdir -p live && mv gamestate.json ollamasettings.json plotpoints.json progress.json quests.json summary.json live/`). Old `node/data/*.json` stay git-ignored. Saved games keep their layout, so saves made before S7 still load.
 
 **Acceptance:**
 - [x] A fresh clone creates `node/data/live/` from the seeds
-- [x] A legacy file is copied into `live/` once; the legacy file is never changed or deleted, and an existing `live/` file is never overwritten
-- [x] A corrupt or symlinked legacy file does not crash startup and is not followed outside the data folder
+- [x] Legacy `node/data/*.json` files are ignored by the server and never touched; an existing `live/` file is never overwritten
+- [x] A symlinked `live/` or a symlink at `live/<name>.json` stops startup with a clear error
 - [x] Full save, load and the saved-game browser work with the new layout, and a pre-S7 save loads
 - [x] `.gitignore` covers `node/data/live/` and the legacy `node/data/*.json`
 - [x] AGENTS.md describes the new layout and `RPGPT_DATA_DIR`
-- [x] Backend tests cover the migration cases, against temp directories only
+- [x] Backend tests cover the seeding and guard cases, against temp directories only
 - [x] Gates in §1 pass

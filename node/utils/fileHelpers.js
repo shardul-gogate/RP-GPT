@@ -12,33 +12,19 @@ export const getGameFilesToCopy = () => {
     ];
 };
 
-const isJson = (file) => {
-    try { JSON.parse(fs.readFileSync(file, "utf8")); return true; } catch { return false; }
-};
-
-// Makes sure dataDir/live has every game file. Per file: an existing live file is kept untouched; else a
-// legacy dataDir/<file> (the pre-S7 location) is COPIED in; else it is created from the seed. The legacy file is never
-// changed or deleted. A legacy symlink, non-file or invalid-JSON file is not copied (a warning names it) and the seed is used.
+// Makes sure dataDir/live has every game file: an existing live file is kept untouched, a missing one is created from the seed.
+// A symlinked live/, a symlink at live/<file> or a non-folder live stops startup, so play data never lands outside the data folder.
 export const ensureDataFiles = (dataDir, seedDir) => {
     const liveDir = path.join(dataDir, "live");
-    if (isLink(liveDir)) {
-        console.warn(`${liveDir} is a symlink; nothing was created or copied. Remove the link (or point RPGPT_DATA_DIR elsewhere) and restart.`);
-        return;
-    }
+    if (isLink(liveDir)) throw new Error(`${liveDir} is a symlink. Remove the link (or point RPGPT_DATA_DIR elsewhere) and restart.`);
     try { fs.mkdirSync(liveDir, { recursive: true }); } catch (err) {
         if (err.code === "EEXIST" || err.code === "ENOTDIR") throw new Error(`${liveDir} exists but is not a folder. Rename or delete it and restart.`);
         throw err;
     }
-    const migrated = [];
     for (const file of getGameFilesToCopy()) {
         const live = path.join(liveDir, file);
-        if (isLink(live)) {
-            if (!fs.existsSync(live)) console.warn(`${live} is a dangling symlink; skipped. Reads of this file will fail until you remove the link.`);
-            continue;
-        }
+        if (isLink(live) && !fs.existsSync(live)) throw new Error(`${live} is a dangling symlink; reads and writes of this file would go through the link. Remove the link and restart.`);
         if (fs.existsSync(live)) continue;
-        const legacy = path.join(dataDir, file);
-        if (copyLegacy(legacy, live)) { migrated.push(file); continue; }
         try {
             fs.copyFileSync(path.join(seedDir, file), live, fs.constants.COPYFILE_EXCL);
             console.log(`Created live/${file} from seed.`);
@@ -47,29 +33,9 @@ export const ensureDataFiles = (dataDir, seedDir) => {
             if (err.code !== "EEXIST") throw err;
         }
     }
-    if (migrated.length) console.log(`Copied ${migrated.join(", ")} from ${dataDir} into ${liveDir}. The old files were left in place and can be deleted by hand.`);
 };
 
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
-
-// True when the legacy file was copied. False (never throws) when there is nothing usable to copy.
-const copyLegacy = (legacy, live) => {
-    let st;
-    try { st = fs.lstatSync(legacy); } catch (err) {
-        if (err.code === "ENOENT") return false;
-        console.warn(`Cannot read legacy file ${legacy} (${err.code}); not migrated.`);
-        return false;
-    }
-    if (!st.isFile()) { console.warn(`Legacy file ${legacy} is not a regular file; not migrated.`); return false; }
-    if (!isJson(legacy)) { console.warn(`Legacy file ${legacy} is not valid JSON; not migrated, left in place. Fix or delete it by hand.`); return false; }
-    try {
-        fs.copyFileSync(legacy, live, fs.constants.COPYFILE_EXCL);
-        return true;
-    } catch (err) {
-        if (err.code !== "EEXIST") console.warn(`Could not copy ${legacy} (${err.code}); not migrated.`);
-        return false;
-    }
-};
 
 export const readFile = async (filePath) => {
     try {
