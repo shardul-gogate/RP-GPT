@@ -4,11 +4,13 @@ Each story is one working change delivered as a vertical slice: code and the tes
 
 ## 1. Pipeline, branching and gates
 
-Suggested order: **S1 → S4 → S3 → S5 → S2 → S6 → S7**. S1 is the most visible bug. S4 and S3 clean up the repo before tests. S5 gives a safety net before the larger S2 and S6 changes.
+Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 → S3 → S5 → S2 → S6 → S7**. S1 is the most visible bug. S4 and S3 clean up the repo before tests. S5 gives a safety net before the larger S2 and S6 changes.
 
 **One story in flight at a time.**
 
-**Branching.** Each story works on `feature/sNN-short-name`. Until `docs/agents-and-tracking` merges to `main`, branch from `docs/agents-and-tracking`; after that, branch from `main`. Merge by pull request (squash).
+**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10**. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
+
+**Branching (S1 to S7).** Each story works on `feature/sNN-short-name`. Until `docs/agents-and-tracking` merges to `main`, branch from `docs/agents-and-tracking`; after that, branch from `main`. Merge by pull request (squash).
 
 (Temporary: delete this paragraph and the branching sentence about `docs/agents-and-tracking` in the commit that merges the docs branch.)
 
@@ -17,6 +19,7 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6 → S7**. S1 is the mos
 2. `npm run build` at the repo root succeeds.
 3. Once S5 lands: `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
+5. V2 stories also: AGENTS.md, the architecture notes and both `constants.js` files are updated when paths, routes or file formats change. A story that changes a file format also rewrites the existing `live/` and `saved_games/` data once, done by the worker as part of the story: no migration code in the server and no stray files in `node/data/`.
 
 **Each story must** include its own tests (S1 adds the first root test; later stories add tests for what they change), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
@@ -115,3 +118,177 @@ Suggested order: **S1 → S4 → S3 → S5 → S2 → S6 → S7**. S1 is the mos
 - [x] AGENTS.md describes the new layout and `RPGPT_DATA_DIR`
 - [x] Backend tests cover the seeding and guard cases, against temp directories only
 - [x] Gates in §1 pass
+
+## 3. Version 2 stories
+
+Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point there). Gates are those in §1, plus item 5. Sizes: M about a day, L several days. Unless a story says otherwise, new backend files get a seed in `node/data/seed/` and an entry in the full-save file list.
+
+### V2-S1: Foundations
+**Problem:** Hooks edit plot points and quests by array index. A failed write can leave a half-written file. Resource routes accept any body. `activeStream` in `node/routes/ollama.js` is one global, so Stop can end the wrong stream. Load Game copies files one by one, fails on a save that lacks a file, and can leave the live files mixed (B-002). The transcript is saved only on demand. The prompt is written to the console.
+
+**Scope:** Ids on plot points and quests; hooks edit by id. `writeFile` writes a temp file and renames. Resource routes validate the body (array or object, size) and answer a JSON 400. Stop uses a per-request id. Load Game copies into a temp folder, checks, then renames (all or nothing); a file missing from a save resets the live file to its seed (V2_PLAN §7). The transcript autosaves after each finished generation. Remove the prompt `console.log`. The existing data is given ids once by the worker.
+
+**Acceptance:**
+- [ ] Plot point and quest hooks edit by id, not index
+- [ ] A failed write leaves the old file intact (injected-failure test)
+- [ ] Invalid bodies get a JSON 400 and the file is unchanged
+- [ ] With two streams running, Stop ends only its own
+- [ ] A load that fails part way leaves all live files unchanged (closes B-002 for the file copy)
+- [ ] A save that lacks a file loads, and that live file comes from the seed
+- [ ] The transcript survives a refresh after a generation ends
+- [ ] The app starts on the rewritten existing data
+- [ ] Gates in §1 pass
+
+### V2-S3: Typed plot points
+**Problem:** Plot points are free text with trigger words, so the AI and the owner cannot tell a character from a place or a past event.
+
+**Scope:** V2_PLAN §3.1: types Character, Location and Story Byte with their fields and limits, `rev`, `locked`, `archived`. Editor forms and filters in `PlotPointsModal`. Trigger lists are removed from the data and the UI; old triggers become aliases and old plot points become Story Bytes (data rewritten once by the worker). Pinned is set by hand. The old matcher stays until V2-S5 and reads aliases instead.
+
+**Acceptance:**
+- [ ] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
+- [ ] Aliases and the other lists are editable; the backend rejects values over the limits
+- [ ] Old plot points show as Story Bytes, their triggers as aliases; old saves load
+- [ ] A pinned Character is marked in the list
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S1.
+
+### V2-S4: Game state, location, quests
+**Problem:** Game state has only time and a date line. The scene has no location or characters, and quests have no real states.
+
+**Scope:** V2_PLAN §3.2 and §3.3: game state with Time of Day, Day, Year, `currentLocationId`, `presentCharacterIds` and `revision`; editor pickers; a chip beside the input showing the location and time. Quests get states and objective states. The renames (`dayAndDate` to `day`, quest `status` to `state`, objectives to `{ id, text, state }`) and the data rewrite are done here. Archiving the current location or a present character clears the pointer in the same write.
+
+**Acceptance:**
+- [ ] Time, day, year, location and present characters edit and persist, and Load Game refreshes them
+- [ ] A pointer to an archived or missing item is rejected
+- [ ] A write with an old `revision` gets 409 and the UI refetches
+- [ ] Quests support Inactive, Active, Completed and Failed; objectives pending, done and failed
+- [ ] Archiving the current location asks first and clears the pointer
+- [ ] The location and time chip shows the current values
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S3.
+
+### V2-S2a: Turn ids and roles
+**Problem:** Messages are plain strings found by array index, so summaries, undo and retry break when turns are erased or edited.
+
+**Scope:** V2_PLAN §2: a turn is `{ id, role, text, createdAt }`; `progress.json` becomes `{ schemaVersion: 2, turns }`. Edit, erase and retry work by id (`Canvas`, `UserInput`, `GameMaster`). Retry makes a new turn id. Summary chapters switch from `lastIndex` to `lastTurnId` (old chapters converted once). Existing `progress.json` and saves are rewritten once by the worker. The prompt content and the model call do not change.
+
+**Acceptance:**
+- [ ] Every turn has an id and a role; they survive save, load, retry and erase
+- [ ] Retry and erase act on the right turn after earlier turns were erased
+- [ ] Old saves open after the rewrite, and their summaries still cover the same turns
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S1.
+
+### V2-S2b: Chat API
+**Problem:** Story generation sends one prompt string to `/api/generate`, so the model cannot tell rules from story.
+
+**Scope:** V2_PLAN §2: `POST /api/ollama/chat-stream` with roles, `think: false`, the `done: true` failure rule, the `replyLength` setting, the Continue rule. The prompt content is the old builder's output, split into one `system` message and the turns. Measure and note in the ticket whether Ollama reuses its cache when only the end changes.
+
+**Acceptance:**
+- [ ] Generation uses the chat route with roles; streaming and Stop work
+- [ ] A stream that ends without `done: true` counts as failed
+- [ ] Continue sends a hidden user line that is not stored as a turn
+- [ ] With `short`, the rule text is in the system message
+- [ ] Tests cover the stream reader, message order and Continue
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S2a.
+
+### V2-S5: Context builder and prompt preview
+**Problem:** The trigger matcher puts plot points in the prompt by substring, with no notion of scene or budget.
+
+**Scope:** V2_PLAN §4: the layers, the allocator, the settings (`contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`), the section table copied into this repo's docs as approved, and a prompt preview panel. `getTriggeredPlotPoints` is removed. The preview data is a plain structure that tests read.
+
+**Acceptance:**
+- [ ] The prompt sections appear in the order of the table in V2_PLAN §4
+- [ ] Scene holds time, day, year, the location card, present characters and active quests
+- [ ] Only whole words match; `Mira` does not match `Miranda`; a name under 3 letters is skipped; a capitalised name is case-sensitive
+- [ ] Over budget: cuts follow Memory, Summary, Mentions, then the oldest recent turns; Rules, Scene and the player's input are never cut; the last `minRecentTurns` stay whole
+- [ ] If the never-cut parts alone exceed the budget, sending is refused with a message
+- [ ] The preview shows what was included and why, what was cut, and estimated tokens against `num_ctx`
+- [ ] Unit tests cover each layer and the allocator
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S2b, V2-S3, V2-S4.
+
+### V2-S6: Change log and undo
+**Problem:** Edits to plot points, game state and quests cannot be undone, and there is no record of who changed what.
+
+**Scope:** V2_PLAN §5 (writes, guarantee, log, undo): `POST /api/changes`, generic over a whitelist of files; `changelog.json`; a Changes panel (newest first, filter by source and file) with Undo; undo of a single entry or of a turn's changes. The per-resource POST routes for the three files are replaced; reads stay.
+
+**Acceptance:**
+- [ ] Every edit writes a log entry with `before`
+- [ ] Undo restores the exact values; if the target changed since, the UI asks first
+- [ ] Only the newest applied entry of a target can be undone alone
+- [ ] Undoing a create archives the item and clears links to it in the same write
+- [ ] A write that fails part way leaves all files unchanged (injected-failure test)
+- [ ] Two writes at once do not interleave (test)
+- [ ] A stale `baseRev` gets 409 for that change only
+- [ ] The log survives save, load and restart, and is capped
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S3, V2-S4.
+
+### V2-S7: Proposal engine and scoring kit
+**Problem:** The AI cannot yet propose changes to the world.
+
+**Scope:** V2_PLAN §5 backend: `POST /api/world/extract` (structured output, no UI), the validator, batch-local ids, `proposals.json`, the settings `worldModel`, `summaryModel` and `worldUpdates`, and the extraction prompt builder (compact: only Scene and mentioned cards; same `num_ctx` as the story call). The scoring kit: about 10 synthetic sample turns, each with a world snapshot, the turn text and the expected changes, and `node/scripts/score-model.mjs <model>`, which prints valid-JSON rate, precision and recall on structured fields, drop rate and latency to stdout. No model list in code; nothing is written to `node/data`. The call fails with a clear message when Ollama is too old for `format`.
+
+**Acceptance:**
+- [ ] One backend test per validation rule (unknown id, delete, locked item, limits, duplicate create becomes update, no backwards quest state, no-op, linked group)
+- [ ] Extraction writes nothing
+- [ ] Invalid JSON is retried once, then reported as a failure
+- [ ] A Stop on the story stream does not abort extraction, and a new story message can cancel it
+- [ ] The scoring kit runs against a stub client in tests, and by hand against any installed model
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S5, V2-S6.
+
+### V2-S8: Review screen
+**Problem:** The owner has no way to see, accept or decline what the AI proposes.
+
+**Scope:** V2_PLAN §1 (decisions 1 and 3) and §5: run extraction by the `worldUpdates` setting; a proposal list under the AI turn showing before and after, Accept and Decline per change, Accept all; linked groups act together; "Update world" button; the "skipped, Update world" chip; the failure chip with Retry; a "N pending changes" counter; declined changes are not proposed again for 5 turns; an "AI" badge on AI-created items; Load Game drops proposals of the old game and cancels runs.
+
+**Acceptance:**
+- [ ] Nothing is written before a change is accepted
+- [ ] Accepted changes appear in the editors, the next prompt and the change log without a reload
+- [ ] The AI can propose a location change and characters entering or leaving, one at a time
+- [ ] A linked group (create a location and move there) is accepted or declined as one
+- [ ] `off` makes no extra call; `manual` runs only on the button; `review` runs after each reply
+- [ ] Sending a message cancels a running update and shows the chip; a failure never blocks the next message
+- [ ] A root test with a stub client covers the flow
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S7.
+
+### V2-S9: Auto summary
+**Problem:** When the recent story outgrows its share, old turns are dropped from the prompt and the story forgets them.
+
+**Scope:** V2_PLAN §6: chapters `{ id, fromTurnId, toTurnId, text, source, edited }`; an automatic draft by `recentShare`; a "Summarize now" button; the draft as an editable proposal; chapter edits through the change log (`summary` joins the whitelist); merge of older chapters as an editable proposal; the pending-summary banner; the numbers in the plan (trigger, stop point, decline pause 5 turns, draft cap 1500 words, merge rules). The old Summarize modal becomes the editor. Load Game drops a running draft. The old `generate-stream` route is removed if nothing uses it.
+
+**Acceptance:**
+- [ ] A draft appears when the recent story passes `recentShare`, and covers only turns before the last `minRecentTurns`
+- [ ] Accept writes a chapter and a log entry; decline writes nothing and starts no new draft for 5 turns
+- [ ] The draft is editable before accept; an accepted chapter can be edited and the edit undone
+- [ ] A draft never covers more than about 1500 words; a bigger gap gives several drafts
+- [ ] A merge proposal appears when Summary passes `summaryShare`, covers the oldest run and keeps the newest 2 chapters apart; undo restores the originals
+- [ ] Erase or retry into a chapter's range asks first and never deletes chapter text
+- [ ] The banner shows which turns are pending a summary
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8.
+
+### V2-S10: Optional semantic memory search
+**Problem:** Memory picks Story Bytes by location, characters and recency, so a relevant old event can be missed.
+
+**Scope:** Optional. An `embeddingModel` setting; embed Story Bytes on save; rank Memory by similarity to the player's input and the last turn; fall back to V2-S5 behaviour when no model is set. The embedder is injected so tests use a fake.
+
+**Acceptance:**
+- [ ] With a model set, Memory order changes by relevance (fake embedder in tests)
+- [ ] With none set, behaviour equals V2-S5
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S5.
