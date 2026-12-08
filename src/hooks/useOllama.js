@@ -1,21 +1,32 @@
 import { useState, useEffect, useRef } from 'react';
+import toast from 'react-hot-toast';
 import api from '../utils/api';
 import { ApiPaths } from '../utils/constants';
 
-export function useOllama() {
+// reachable: from useOllamaStatus (null unknown, false = banner showing). onGenerateError: called when a generation fails.
+export function useOllama({ reachable = null, onGenerateError } = {}) {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
   const abortControllerRef = useRef(null);
+  const reachableRef = useRef(reachable);
+  const wasDownRef = useRef(false);
+  reachableRef.current = reachable;
 
   useEffect(() => {
     async function fetchModels() {
       try {
-        const data = await api.get(ApiPaths.Api_Ollama_Models);
+        // Always quiet: the banner and the empty model list already show the failure.
+        const data = await api.get(ApiPaths.Api_Ollama_Models, { silent: true });
         setModels(data);
       } catch {}
     }
-    fetchModels();
-  }, []);
+    // On mount, and again when Ollama comes back (the first fetch failed, so the list is empty).
+    if (reachable === false) wasDownRef.current = true;
+    if (reachable === null || (reachable === true && wasDownRef.current)) {
+      wasDownRef.current = false;
+      fetchModels();
+    }
+  }, [reachable]);
 
   async function generateStream(prompt, settings, onStream) {
     const { ollamaModel, systemInstructions, options } = settings;
@@ -30,6 +41,7 @@ export function useOllama() {
     };
 
     let buffer = '';
+    let sawDone = false;
     const onChunk = (chunk) => {
       buffer += chunk;
       let boundary = buffer.lastIndexOf('\n');
@@ -39,6 +51,7 @@ export function useOllama() {
         for (const json of jsons) {
           try {
             const parsed = JSON.parse(json);
+            if (parsed.done) sawDone = true;
             if (parsed.response) {
               onStream(parsed.response);
             }
@@ -52,8 +65,15 @@ export function useOllama() {
 
     try {
       await api.postStream(ApiPaths.Api_Ollama_Generate_Stream, payload, onChunk, controller.signal);
+      onChunk('\n'); // flush a last line that had no newline
+      // A stream that ends without done:true was cut off. A user stop (abort) is not an error.
+      if (!sawDone && !controller.signal.aborted) throw new Error('Generation ended early');
     } catch (e) {
-      onStream("Error: " + e.message);
+      const message = e?.message ?? String(e);
+      onStream("Error: " + message);
+      // Under the banner the toast would only repeat it.
+      if (reachableRef.current !== false) toast.error(message);
+      onGenerateError?.();
     } finally {
       setLoading(false);
       abortControllerRef.current = null;

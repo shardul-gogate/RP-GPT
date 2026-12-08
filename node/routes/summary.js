@@ -1,6 +1,6 @@
 import { readFile, writeFile } from '../utils/fileHelpers.js';
 import { FilePaths, ApiPaths } from '../utils/constants.js';
-import ollama from 'ollama';
+import ollama, { redact } from '../utils/ollamaClient.js';
 
 export default function register(app) {
   app.get(ApiPaths.Api_Summary, async (req, res) => {
@@ -47,7 +47,7 @@ export default function register(app) {
       const response = await ollama.generate(payload);
       res.json({ ok: true, message: 'Summary generated successfully', data: response.response });
     } catch (err) {
-      res.status(500).json({ ok: false, message: 'Failed to generate summary', error: err.message });
+      res.status(500).json({ ok: false, message: 'Failed to generate summary', error: redact(err.message) });
     }
   });
 }

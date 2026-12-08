@@ -20,6 +20,7 @@ const resetServer = () => {
     [ApiPaths.Api_Summary]: [],
     [ApiPaths.Api_Settings]: settings,
     [ApiPaths.Api_Ollama_Models]: [],
+    [ApiPaths.Api_Ollama_Health]: { reachable: true, url: "http://localhost:11434" },
     [ApiPaths.Api_SavedGames]: [{ name: "save1", modified: "2024-01-01T00:00:00.000Z" }],
   };
 };
@@ -124,4 +125,28 @@ test("a summary that finishes after a Load is dropped", async () => {
 
   fireEvent.click(screen.getByTitle("Summarize"));
   expect(screen.getByPlaceholderText("Current Chapter Summary").value).toBe("");
+});
+
+describe("Ollama banner", () => {
+  test("shows when the health check says unreachable, and clears on Retry once it is back", async () => {
+    server[ApiPaths.Api_Ollama_Health] = { reachable: false, url: "http://localhost:11434" };
+    render(<GameMaster />);
+    expect((await screen.findByRole("alert")).textContent).toContain("http://localhost:11434");
+    server[ApiPaths.Api_Ollama_Health] = { reachable: true, url: "http://localhost:11434" };
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry now" })); });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  test("a generation that fails with a connection error re-checks health and shows the banner", async () => {
+    render(<GameMaster />);
+    await screen.findByText(/old story/);
+    expect(screen.queryByRole("alert")).toBeNull();
+    server[ApiPaths.Api_Ollama_Health] = { reachable: false, url: "http://localhost:11434" };
+    api.postStream.mockRejectedValue(new Error("fetch failed"));
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "go" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    await screen.findByRole("alert");
+    expect(screen.getByText(/Error: fetch failed/)).toBeTruthy();
+  });
 });

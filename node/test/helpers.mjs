@@ -14,9 +14,9 @@ if (DataDir !== tmpDataDir) throw new Error("RPGPT_DATA_DIR not honoured; refusi
 
 export { DataDir, SeedDir };
 
-export const startApp = async () => {
+export const startApp = async (deps) => {
   ensureDataFiles(DataDir, SeedDir);
-  const app = createApp();
+  const app = createApp(deps);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = async (method, url, body) => {

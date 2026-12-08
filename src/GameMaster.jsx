@@ -16,6 +16,8 @@ import { LargeModalTypeEnum } from "./utils/enums";
 import QuestsModal from "./components/QuestsModal";
 import SettingsModal from "./components/SettingsModal";
 import { useOllama } from "./hooks/useOllama";
+import { useOllamaStatus } from "./hooks/useOllamaStatus";
+import OllamaBanner from "./components/OllamaBanner";
 import { useSettings } from "./hooks/useSettings";
 import { buildGamePrompt, buildSummary, buildSummaryPrompt } from "./utils/prompt";
 import { ApiPaths } from "./utils/constants";
@@ -42,7 +44,12 @@ export default function GameMaster() {
   const { plotPoints, addPlotPoint, updatePlotPoint, deletePlotPoint, refetch: refetchPlotPoints } = usePlotPoints();
   const { quests, addNewQuest, updateQuest, deleteQuest, refetch: refetchQuests } = useQuests();
   const { saveHistory } = useGameProgress();
-  const { models, generateStream, loading, stopGeneration } = useOllama();
+  const ollamaStatus = useOllamaStatus();
+  // A failed generation re-checks Ollama, so the banner appears if it is the cause.
+  const { models, generateStream, loading, stopGeneration } = useOllama({
+    reachable: ollamaStatus.reachable,
+    onGenerateError: ollamaStatus.recheck,
+  });
   const { settings, saveSettings, refetch: refetchSettings } = useSettings(models);
   const { summary, saveSummary, generateSummary, refetch: refetchSummary } = useSummary();
   // shortcut: the six refetches run in parallel and each swallows its own failure (api toasts it),
@@ -138,6 +145,7 @@ export default function GameMaster() {
   return (
     <>
       <div className="game-master">
+        <OllamaBanner {...ollamaStatus} onRetry={ollamaStatus.recheck} />
         <TopAppBar
           saveHistory={() => saveHistory(messages)}
           openSmallModal={openSmallModal}

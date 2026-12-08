@@ -8,16 +8,16 @@ This file is the **single source of truth for status**. The specification of eac
 
 ## Status
 
-**Stories merged: 5 of 6.** Suggested order: S1, S4, S3, S5, S2, S6.
+**Stories merged: 6 of 6.** Current story: none. Suggested order: S1, S4, S3, S5, S2, S6.
 
 | ID | Story | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|
 | S1 | Load Game refreshes the UI | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash) |
 | S4 | Commit lockfiles | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). typescript pinned to 5.x via devDependency + override |
 | S3 | Untrack live game data | Done | | 2026-12-08 | 2026-12-08 | Merged locally (squash). Seeds in `node/data/seed/` |
-| S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes are deferred (blocked by B-003). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
+| S5 | Tests | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `useSettings` is covered; `useOllama`, the modal hooks and the ollama routes were deferred (blocked by B-003). S6 then added `useOllama`, `useOllamaStatus` and the health-route tests; the models, generate-stream and stop routes are still untested end to end (only the credential redaction of their error bodies is). Backend data dir injectable via `RPGPT_DATA_DIR`. 2 todo tests mark a postStream error-handling bug |
 | S2 | Saved-game browser | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). `validGameName` now also rejects `.`. Symlinked files inside a save are refused with 409. Server wiring lives in `node/app.js` (tested) |
-| S6 | Ollama unreachable banner | Todo | | | | |
+| S6 | Ollama unreachable banner | Done | | 2026-12-08 | 2026-12-08 | Merged locally into main (squash). Fixes B-003. Browser check of the banner with a real Ollama stop/start still pending |
 
 ## Story tickets
 
@@ -69,12 +69,12 @@ Depends on: S1, S5 · Branch: `feature/s02-saved-game-browser` · Spec: STORIES.
 
 ### S6: Ollama unreachable banner
 Depends on: none · Branch: `feature/s06-ollama-banner` · Spec: STORIES.md S6
-- [ ] The banner shows when Ollama cannot be reached and stays until it can
-- [ ] A retry button re-checks immediately
-- [ ] The app re-checks on its own at an interval
-- [ ] The banner disappears when Ollama is reachable again
-- [ ] Generation errors no longer rely on a toast alone
-- [ ] Gates in STORIES §1 pass
+- [x] The banner shows when Ollama cannot be reached and stays until it can
+- [x] A retry button re-checks immediately
+- [x] The app re-checks on its own at an interval
+- [x] The banner disappears when Ollama is reachable again
+- [x] Generation errors no longer rely on a toast alone
+- [x] Gates in STORIES §1 pass
 
 ## Other tickets
 
@@ -84,4 +84,5 @@ Bugs (`B-nnn`) and backlog ideas (`X-nnn`) that are not planned stories.
 |---|---|---|---|
 | B-001 | `npm run build` fails on a fresh install without a lockfile | Resolved | npm resolved typescript 7, which breaks eslint-plugin-jest. Fixed in S4: lockfiles committed and typescript pinned to ^5.9.3 (devDependency + `overrides`). The override can go when react-scripts is replaced. Install with `--registry https://registry.npmjs.org/` if your npm config points at a mirror. |
 | B-002 | Load Game can leave live data files mixed | Todo | `node/routes/fullSave.js` load copies files one by one; a save missing a file returns 500 after some live files were overwritten. Fix: check all sources exist before copying. Also, fire-and-forget POSTs sent just before a load could land after it, and the `useSettings` refetch can overwrite loaded `settings.json`. Found in S1 review. |
-| B-003 | `api.postStream` swallows errors | Todo | `postStream` calls `handleError`/`handleResponse` without returning them, so `useOllama`'s catch never runs and the rejection is unhandled. Found in S5 (two `test.todo` in `src/utils/api.test.js`). |
+| B-003 | `api.postStream` swallows errors | Resolved | `postStream` calls `handleError`/`handleResponse` without returning them, so `useOllama`'s catch never runs and the rejection is unhandled. Found in S5 (two `test.todo` in `src/utils/api.test.js`). Fixed in S6: `postStream` rejects, the todos are real tests. |
+| B-004 | Deferred S6 review nits (optional) | Todo | Round-2 findings left as backlog because they are pre-existing or rare: (1) a malformed `OLLAMA_URL` crashes startup with a stack trace (`node/utils/ollamaClient.js`); (2) no timeout on the models and generate calls, and a models failure is silent when health is true; (3) `redact()` misses fully percent-encoded credentials in text. |

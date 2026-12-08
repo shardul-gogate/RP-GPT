@@ -1,9 +1,31 @@
-import ollama from 'ollama';
+import defaultClient, { publicUrl, redact } from '../utils/ollamaClient.js';
+
+export { publicUrl };
 import { ApiPaths, Ollama_Host_URL } from '../utils/constants.js';
 
 let activeStream = null;
 
-export default function register(app) {
+// client and healthTimeoutMs are injectable so tests need no network.
+export default function register(app, { client = defaultClient, healthTimeoutMs = 2000 } = {}) {
+  const ollama = client;
+
+  app.get(ApiPaths.Api_Ollama_Health, async (_req, res) => {
+    let timer;
+    let reachable = false;
+    try {
+      await Promise.race([
+        ollama.list(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), healthTimeoutMs); }),
+      ]);
+      reachable = true;
+    } catch {
+      // Unreachable is an answer, not a failure of this endpoint.
+    } finally {
+      clearTimeout(timer);
+    }
+    res.json({ ok: true, data: { reachable, url: publicUrl(Ollama_Host_URL) } });
+  });
+
   app.get(ApiPaths.Api_Ollama_Models, async (_req, res) => {
     try {
       const response = await ollama.list();
@@ -16,7 +38,7 @@ export default function register(app) {
       res.status(500).json({
         ok: false,
         message: 'Failed to retrieve Ollama models. Is Ollama running?',
-        error: err.message,
+        error: redact(err.message),
       });
     }
   });
@@ -55,7 +77,7 @@ export default function register(app) {
           .json({
             ok: false,
             message: "An unexpected error occurred",
-            error: err.message,
+            error: redact(err.message),
           });
       } else {
         console.error("An error occurred after headers were sent:", err);

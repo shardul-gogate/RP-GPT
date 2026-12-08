@@ -645,3 +645,31 @@ body {
   opacity: 0.5;
   cursor: default;
 }
+
+.ollama-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-shrink: 0; /* the canvas gives up the space, so the page never scrolls */
+    margin-bottom: 12px;
+    padding: 8px 14px;
+    border: 2px solid var(--primary-accent-color);
+    border-radius: 12px;
+    font-size: 20px;
+}
+
+.ollama-banner-retry {
+    padding: 4px 14px;
+    border: 2px solid var(--primary-accent-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.ollama-banner-retry:hover:not(:disabled) {
+    background-color: var(--hover-background-color);
+}
