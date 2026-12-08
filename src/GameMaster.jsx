@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import UserInput from "./components/UserInput";
 import Canvas from "./components/Canvas";
 import { useGameProgress } from "./hooks/useGameProgress";
@@ -28,6 +28,10 @@ export default function GameMaster() {
   const [messages, setMessages] = useState([]);
   const [latestSummary, setLatestSummary] = useState("");
 
+  // Bumped when a load starts; results of older generations/summaries are dropped.
+  const generationRef = useRef(0);
+  const summaryRunRef = useRef(0);
+
   const refetchMessages = useCallback(
     () => api.get(ApiPaths.Api_Progress).then((data) => setMessages(data)).catch(() => {}),
     []
@@ -41,6 +45,8 @@ export default function GameMaster() {
   const { models, generateStream, loading, stopGeneration } = useOllama();
   const { settings, saveSettings, refetch: refetchSettings } = useSettings(models);
   const { summary, saveSummary, generateSummary, refetch: refetchSummary } = useSummary();
+  // shortcut: the six refetches run in parallel and each swallows its own failure (api toasts it),
+  // so one failing GET leaves that resource stale. Upgrade if partial refresh needs a visible state.
   const { saveFullGame, loadGame } = useFullSave(() => {
     setLatestSummary("");
     refetchGameState();
@@ -51,13 +57,21 @@ export default function GameMaster() {
     refetchMessages();
   });
 
+  // Stop any running generation or summary before the load, so late output cannot land in the loaded game.
+  const loadGameSafely = (gameName) => {
+    generationRef.current++;
+    summaryRunRef.current++;
+    if (loading) stopGeneration();
+    return loadGame(gameName);
+  };
+
   const {
     isSmallModalOpen,
     smallModalTypeEnum,
     handleSave: handleSaveSmallModal,
     handleCancel: handleCancelSmallModal,
     openModal: openSmallModal
-  } = useSmallModal(saveFullGame, loadGame);
+  } = useSmallModal(saveFullGame, loadGameSafely);
 
   const {
     isLargeModalOpen,
@@ -70,11 +84,19 @@ export default function GameMaster() {
 
   const handleStream = (data) => {
     setMessages((prev) => {
+      if (prev.length === 0) return prev;
       const newMessages = [...prev];
       newMessages[newMessages.length - 1] += data;
       return newMessages;
     });
   }
+
+  const startGeneration = (builtPrompt) => {
+    const id = ++generationRef.current;
+    generateStream(builtPrompt, settings, (data) => {
+      if (id === generationRef.current) handleStream(data);
+    });
+  };
   
   const handleSend = () => {
     if (!prompt) return;
@@ -82,21 +104,21 @@ export default function GameMaster() {
     setMessages(newMessages);
     setPrompt("");
     const builtPrompt = buildGamePrompt(summary, [...messages, prompt], quests, plotPoints, gameState);
-    generateStream(builtPrompt, settings, handleStream);
+    startGeneration(builtPrompt);
   }
 
   const handleRetry = () => {
     const newMessages = messages.slice(0, -1);
     setMessages([...newMessages, ""]);
     const builtPrompt = buildGamePrompt(summary, newMessages, quests, plotPoints, gameState);
-    generateStream(builtPrompt, settings, handleStream);
+    startGeneration(builtPrompt);
   };
 
   const handleContinue = () => {
     const newMessages = [...messages, ""];
     setMessages(newMessages);
     const builtPrompt = buildGamePrompt(summary, messages, quests, plotPoints, gameState)
-    generateStream(builtPrompt, settings, handleStream);
+    startGeneration(builtPrompt);
   };
 
   const handleSaveSummary = () => {
@@ -106,7 +128,10 @@ export default function GameMaster() {
   }
 
   const handleGenerateSummary = () => {
-    generateSummary(buildSummaryPrompt(summary, messages), settings, (data) => {setLatestSummary(data)})
+    const id = ++summaryRunRef.current;
+    generateSummary(buildSummaryPrompt(summary, messages), settings, (data) => {
+      if (id === summaryRunRef.current) setLatestSummary(data);
+    })
   }
 
   return (
