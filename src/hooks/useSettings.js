@@ -5,6 +5,8 @@ import { ApiPaths } from '../utils/constants';
 export function useSettings(availableModels = []) {
   const [settings, setSettings] = useState(null);
 
+  // refetch changes when availableModels changes, so the effect below refetches once more when models
+  // arrive. That keeps the model check correct; an onLoaded closure holding an older refetch is harmless.
   const refetch = useCallback(() => api.get(ApiPaths.Api_Settings)
       .then((data) => {
         if (availableModels.length > 0) {
