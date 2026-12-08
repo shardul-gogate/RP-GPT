@@ -54,10 +54,10 @@ cd node && npm start   # node/: Express server on :3001
 
 The sections below describe the code on `main` today. Version 2 changes several of them; each `V2-Sn` story updates the affected section in its own PR. Until then, read [docs/V2_PLAN.md](docs/V2_PLAN.md) for what is coming:
 
-- **Persistence:** new live files (`proposals.json`, `changelog.json`), typed plot points, a richer game state, and an all-or-nothing Load Game that resets a file missing from a save to its seed.
+- **Persistence:** new live files (`proposals.json`, `changelog.json`), typed plot points, a richer game state, and an all-or-nothing Load Game that resets a file missing from a save to its seed. Every new live file needs a seed in `node/data/seed/` and an entry in the full-save file list. Old plot points become Story Bytes with their triggers kept as `legacyKeywords` (aliases exist on Characters and Locations only).
 - **Frontend state:** turns get ids and roles, and the frontend writes through one change route instead of per-resource POSTs.
 - **Prompt construction:** `src/utils/prompt.js` and trigger matching are replaced by the layered context builder (`src/utils/context.js`) and Ollama `/api/chat`.
-- **Streaming:** a `chat-stream` route replaces `generate-stream`; world updates and summaries are separate calls whose results are proposals the owner accepts or declines.
+- **Streaming:** a `chat-stream` route later replaces `generate-stream` (V2-S9 removes the old route); world updates and summaries are separate calls whose results are proposals the owner accepts or declines.
 
 ### Two servers, one proxy
 

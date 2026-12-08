@@ -20,7 +20,7 @@ How stories in [STORIES.md](../STORIES.md) are shaped and changed. Read this bef
 
 ## Sizing
 
-Keep a story small enough to finish and merge in one branch. If it grows, split it along a working boundary (something usable after the first half), not along layers.
+Keep a story small enough to finish and merge in one branch. Sizes in the V2 tables: **S** under half a day, **M** about a day, **L** several days (still one branch; split an L story if it cannot be demoed part way). If it grows, split it along a working boundary (something usable after the first half), not along layers.
 
 ## Changing stories
 
