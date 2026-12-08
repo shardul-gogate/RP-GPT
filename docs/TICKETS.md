@@ -122,7 +122,7 @@ Depends on: none · Branch: `feature/v2-s01-foundations` · Spec: STORIES.md V2-
 - [ ] A failed write leaves the old file intact (injected-failure test)
 - [ ] Invalid bodies get a JSON 400 and the file is unchanged
 - [ ] With two streams running, Stop ends only its own
-- [ ] A load that fails part way leaves all live files unchanged
+- [ ] A load that fails part way leaves all live files unchanged (closes B-002 for the file copy)
 - [ ] A save that lacks a file loads, and that live file comes from the seed
 - [ ] The transcript survives a refresh after a generation ends
 - [ ] The app starts on the rewritten existing data
@@ -130,10 +130,11 @@ Depends on: none · Branch: `feature/v2-s01-foundations` · Spec: STORIES.md V2-
 
 ### V2-S3: Typed plot points
 Depends on: V2-S1 · Branch: `feature/v2-s03-typed-plot-points` · Spec: STORIES.md V2-S3
-- [ ] Add, edit and archive a Character, a Location and a Story Byte with the listed fields
-- [ ] Lists are editable; the backend rejects values over the limits
-- [ ] Old plot points show as Story Bytes, their triggers as aliases; old saves load
-- [ ] A pinned Character is marked in the list
+- [ ] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
+- [ ] Aliases and the other lists are editable; the backend rejects values over the limits
+- [ ] Old plot points show as Story Bytes with their old triggers in `legacyKeywords`, none lost and all editable; old saves load
+- [ ] Between this story and V2-S5 the old matcher still finds a Story Byte by its `legacyKeywords`
+- [ ] A pinned Character is marked in the list; pinning a 4th is refused
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S4: Game state, location, quests
@@ -151,6 +152,7 @@ Depends on: V2-S1 · Branch: `feature/v2-s02a-turn-ids` · Spec: STORIES.md V2-S
 - [ ] Every turn has an id and a role; they survive save, load, retry and erase
 - [ ] Retry and erase act on the right turn after earlier turns were erased
 - [ ] Old saves open after the rewrite, and their summaries still cover the same turns
+- [ ] Editing a turn inside a chapter's range marks that chapter "edited after summary" and changes nothing else
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S2b: Chat API
@@ -160,21 +162,30 @@ Depends on: V2-S2a · Branch: `feature/v2-s02b-chat-api` · Spec: STORIES.md V2-
 - [ ] Continue sends a hidden user line that is not stored as a turn
 - [ ] With `short`, the rule text is in the system message
 - [ ] Tests cover the stream reader, message order and Continue
+- [ ] The cache-reuse measurement is noted in the ticket
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S5: Context builder and prompt preview
 Depends on: V2-S2b, V2-S3, V2-S4 · Branch: `feature/v2-s05-context-builder` · Spec: STORIES.md V2-S5
 - [ ] The prompt sections appear in the order of the table in V2_PLAN §4
 - [ ] Scene holds time, day, year, the location card, present characters and active quests
-- [ ] Only whole words match; a name under 3 letters is skipped; a capitalised name is case-sensitive
+- [ ] Only whole words match; `Mira` does not match `Miranda`; `Mira's` matches `Mira`; a name under 3 letters is skipped; a capitalised name is case-sensitive and a lowercase-start name is not
+- [ ] Mentions scan the last `mentionTurns` turns plus the player's input, match Names and Aliases of non-archived Characters and Locations, skip anything already in Scene, and show at most about 5 cards, most recent first, each labelled "background, not in the scene"
+- [ ] A pinned Character (at most 3) is always shown first, does not count toward the ~5 cap, is not repeated when already in Scene, and is cut together with the Mentions layer
+- [ ] Memory picks Story Bytes linked to the current location or to characters present or mentioned, then the newest; hand-made bytes are always eligible; bytes inside a summarised range are skipped
+- [ ] Under pressure a Character card loses fields in the plan's order (Appearance, Skills, Age, Personality Traits, Goal; Description last)
+- [ ] Scene caps hold: at most 6 present characters and 5 active quests shown
+- [ ] `contextBudgetWords` defaults to about 55% of `num_ctx` at roughly 0.7 words per token
+- [ ] `legacyKeywords` are no longer matched but still shown on the Story Byte
 - [ ] Over budget: cuts follow Memory, Summary, Mentions, then the oldest recent turns; Rules, Scene and the player's input are never cut; the last `minRecentTurns` stay whole
 - [ ] If the never-cut parts alone exceed the budget, sending is refused with a message
 - [ ] The preview shows what was included and why, what was cut, and estimated tokens against `num_ctx`
 - [ ] Unit tests cover each layer and the allocator
+- [ ] The cache-reuse measurement is noted in the ticket
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S6: Change log and undo
-Depends on: V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec: STORIES.md V2-S6
+Depends on: V2-S2a, V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec: STORIES.md V2-S6
 - [ ] Every edit writes a log entry with `before`
 - [ ] Undo restores the exact values; if the target changed since, the UI asks first
 - [ ] Only the newest applied entry of a target can be undone alone
@@ -182,16 +193,18 @@ Depends on: V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec: STORIES
 - [ ] A write that fails part way leaves all files unchanged (injected-failure test)
 - [ ] Two writes at once do not interleave (test)
 - [ ] A stale `baseRev` gets 409 for that change only
-- [ ] The log survives save, load and restart, and is capped
+- [ ] The log survives save, load and restart, and is capped at 1000 entries or 2 MB
+- [ ] An entry whose turn was erased shows "turn removed"
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S7: Proposal engine and scoring kit
 Depends on: V2-S5, V2-S6 · Branch: `feature/v2-s07-proposal-engine` · Spec: STORIES.md V2-S7
-- [ ] One backend test per validation rule
+- [ ] One backend test per validation rule (unknown id, delete, locked item, limits, duplicate create becomes update, no backwards quest state, no-op, linked group, 8 ops and 3 creates per turn, list fields appended not replaced, dropped ops listed)
+- [ ] The three world settings are stored and validated
 - [ ] Extraction writes nothing
 - [ ] Invalid JSON is retried once, then reported as a failure
 - [ ] A Stop on the story stream does not abort extraction, and a new story message can cancel it
-- [ ] The scoring kit runs against a stub client in tests, and by hand against any installed model
+- [ ] The scoring kit runs against a stub client in tests, and by hand on the story model plus one other, with the results noted in the ticket
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S8: Review screen
@@ -199,9 +212,17 @@ Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md 
 - [ ] Nothing is written before a change is accepted
 - [ ] Accepted changes appear in the editors, the next prompt and the change log without a reload
 - [ ] The AI can propose a location change and characters entering or leaving, one at a time
-- [ ] A linked group is accepted or declined as one
+- [ ] A linked group (create a location and move there) is accepted or declined as one
 - [ ] `off` makes no extra call; `manual` runs only on the button; `review` runs after each reply
 - [ ] Sending a message cancels a running update and shows the chip; a failure never blocks the next message
+- [ ] Accept all applies every pending change that is not out of date
+- [ ] AI-created items show an "AI" badge
+- [ ] A declined change is not proposed again for 5 turns (stub test)
+- [ ] A failed run shows a chip with Retry
+- [ ] A 409 on Accept marks the proposal "out of date" and offers Decline; a linked group with one stale member goes out of date as a whole and writes nothing
+- [ ] Load Game drops proposals and cancels runs; a late result from a cancelled run is dropped, and Accept checks that the turn id exists
+- [ ] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
+- [ ] Settings has the world settings form, and a warning when `worldModel` differs from the story model
 - [ ] A root test with a stub client covers the flow
 - [ ] Gates in STORIES §1 pass
 
@@ -211,9 +232,13 @@ Depends on: V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 · Branch: `feature/v2-s09-auto-s
 - [ ] Accept writes a chapter and a log entry; decline writes nothing and starts no new draft for 5 turns
 - [ ] The draft is editable before accept; an accepted chapter can be edited and the edit undone
 - [ ] A draft never covers more than about 1500 words; a bigger gap gives several drafts
-- [ ] A merge proposal appears when Summary passes `summaryShare` and undo restores the originals
+- [ ] A merge proposal appears when Summary passes `summaryShare`, covers the oldest run and keeps the newest 2 chapters apart; undo restores the originals
 - [ ] Erase or retry into a chapter's range asks first and never deletes chapter text
+- [ ] A draft stops at about half of `recentShare`, so the next turn does not trigger another
+- [ ] The draft call runs on `summaryModel` and only when no world update is running
+- [ ] A merge reads at most about 2000 words of input
 - [ ] The banner shows which turns are pending a summary
+- [ ] `recentShare` and `summaryShare` are stored and validated
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S10: Optional semantic memory search
