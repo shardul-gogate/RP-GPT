@@ -4,6 +4,7 @@ import { ApiPaths, LiveDir, SavedGamesDir, SeedDir, DataDir } from "../utils/con
 import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks, withWriteLock } from "../utils/fileHelpers.js";
 import crypto from "crypto";
 import { validGameName, validateResourceBody, resourceForFile } from "../utils/validator.js";
+import { checkGameStatePointers } from "../utils/worldValidator.js";
 
 export default function register(app) {
     app.post(ApiPaths.Api_FullSave, async (req, res) => {
@@ -188,15 +189,19 @@ const swapInSave = async (loadDir) => {
     const oldDir = path.join(DataDir, `live.old-${suffix}`);
     try {
         await fs.promises.mkdir(stageDir);
+        const parsed = {};
         for (const file of getGameFilesToCopy()) {
             const inSave = path.join(loadDir, file);
             const source = (await exists(inSave)) ? inSave : path.join(SeedDir, file);
             const text = await fs.promises.readFile(source, "utf8");
             let invalid;
-            try { invalid = validateResourceBody(resourceForFile[file], JSON.parse(text)); } catch { invalid = "not valid JSON."; }
+            try { parsed[file] = JSON.parse(text); invalid = validateResourceBody(resourceForFile[file], parsed[file]); } catch { invalid = "not valid JSON."; }
             if (invalid) throw Object.assign(new Error(`Save has an invalid ${file}: ${invalid}`), { code: "EBADSAVE" });
             await fs.promises.writeFile(path.join(stageDir, file), text, "utf8");
         }
+        // The pointers of the saved game state must lead to items in the saved plot points.
+        const badPointer = checkGameStatePointers(parsed["gamestate.json"], parsed["plotpoints.json"]);
+        if (badPointer) throw Object.assign(new Error(`Save has an invalid gamestate.json: ${badPointer}`), { code: "EBADSAVE" });
         await fs.promises.rename(LiveDir, oldDir);
         try {
             await fs.promises.rename(stageDir, LiveDir);

@@ -1,4 +1,5 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
+import { validateGameState, validateQuests } from "./worldValidator.js";
 
 const MaxGameNameLength = 100;
 
@@ -13,16 +14,16 @@ export const validGameName = (gameName) => {
 
 
 // Body checks for the resource files. Returns an error message, or null when the body is fine.
-// shortcut: plot points are checked field by field (plotPointValidator.js); the other resources only for top-level shape, ids and size. Tighten per resource as V2-S4 and later change them.
+// shortcut: plot points are checked field by field (plotPointValidator.js); game state and quests in worldValidator.js; the other resources only for top-level shape, ids and size. Tighten per resource as the later stories change them.
 export const MaxResourceBytes = 5 * 1024 * 1024;
 const MaxIdLength = 100;
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const resourceShapes = {
     plotpoints: { array: true, ids: true, deep: validatePlotPoints },
-    quests: { array: true, ids: true },
+    quests: { array: true, ids: true, deep: validateQuests },
     progress: { array: true, strings: true },
     summary: { array: true, objects: true },
-    gamestate: { array: false, nonEmpty: true },
+    gamestate: { array: false, nonEmpty: true, deep: validateGameState },
     settings: { array: false, nonEmpty: true, required: ["ollamaModel"] },
 };
 

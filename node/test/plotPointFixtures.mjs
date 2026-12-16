@@ -8,3 +8,10 @@ export const storyByte = (id = "pp_byte0001", extra = {}) => ({
   id, type: "story_byte", ...meta, plot: "Something happened.", timestamp: { year: "", day: "", timeOfDay: "" },
   locationId: "", characterIds: [], turnId: "", legacyKeywords: [], ...extra,
 });
+
+// Game state and quest builders (V2-S4).
+export const gameState = (extra = {}) => ({ schemaVersion: 2, timeOfDay: "Evening", day: "Third day", year: "412", currentLocationId: "", presentCharacterIds: [], revision: 1, ...extra });
+export const quest = (id = "q_quest001", extra = {}) => ({
+  id, rev: 1, name: "Find the key", description: "", state: "Active", objectives: [], locked: false, source: "user", ...extra,
+});
+export const objective = (id = "o_obje0001", extra = {}) => ({ id, text: "Look in the mill", state: "pending", ...extra });
