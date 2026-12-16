@@ -24,6 +24,9 @@ export const PlotPointLimits = { "nameMax": 80, "textMax": 600, "listMax": 8, "l
 export const GameStateLimits = { "fieldMax": 80, "presentMax": 6 };
 export const QuestLimits = { "nameMax": 80, "textMax": 600, "objectivesMax": 10, "objectiveTextMax": 200 };
 
+// Roles of a story turn (V2_PLAN §2). Keep in sync by hand with TurnRoles in node/utils/constants.js (a backend test compares them).
+export const TurnRoles = ["user", "assistant"];
+
 export const ApiPaths = {
     Api_PlotPoints,
     Api_PlotPoints_Archive,

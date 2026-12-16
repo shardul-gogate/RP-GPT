@@ -11,12 +11,16 @@ jest.mock("./utils/api", () => ({
 
 const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "", summaryInstructions: "", options: {} };
 
+const T0 = "2026-12-16T10:00:00.000Z";
+const mkTurn = (n, text, role = "user", extra = {}) => ({ id: `t_old0000${n}`, role, text, createdAt: T0, updatedAt: T0, ...extra });
+const prog = (...turns) => ({ schemaVersion: 2, turns });
+
 const gs = (extra = {}) => ({ schemaVersion: 2, timeOfDay: "", day: "", year: "", currentLocationId: "", presentCharacterIds: [], revision: 1, ...extra });
 
 let server;
 const resetServer = () => {
   server = {
-    [ApiPaths.Api_Progress]: ["old story"],
+    [ApiPaths.Api_Progress]: prog(mkTurn(1, "old story")),
     [ApiPaths.Api_GameState]: gs({ day: "Old day", timeOfDay: "Old time" }),
     [ApiPaths.Api_PlotPoints]: [],
     [ApiPaths.Api_Quests]: [],
@@ -58,7 +62,7 @@ test("Load refetches every resource and replaces the transcript", async () => {
   ];
   const before = paths.map(getCalls);
 
-  server[ApiPaths.Api_Progress] = ["loaded story"];
+  server[ApiPaths.Api_Progress] = prog(mkTurn(9, "loaded story"));
   server[ApiPaths.Api_GameState] = gs({ day: "New day", timeOfDay: "New time", revision: 2 });
   await loadGame();
 
@@ -98,7 +102,7 @@ test("Load during a running generation stops it and ignores late chunks", async 
   act(() => emit("partial"));
   await screen.findByText(/partial/);
 
-  server[ApiPaths.Api_Progress] = ["loaded story"];
+  server[ApiPaths.Api_Progress] = prog(mkTurn(9, "loaded story"));
   await loadGame();
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, { streamId: expect.any(String) }));
   await waitFor(() => expect(screen.queryByText(/partial/)).toBeNull());
@@ -177,7 +181,12 @@ describe("transcript autosave", () => {
     expect(progressPosts()).toHaveLength(0);
     await act(async () => { emit({ done: true }); finish(); });
     await waitFor(() => expect(progressPosts()).toHaveLength(1));
-    expect(progressPosts()[0][1]).toEqual(["old story", "go", "The reply"]);
+    const saved = progressPosts()[0][1];
+    expect(saved.schemaVersion).toBe(2);
+    expect(saved.turns.map((t) => [t.role, t.text])).toEqual([["user", "old story"], ["user", "go"], ["assistant", "The reply"]]);
+    expect(saved.turns[0].id).toBe("t_old00001");
+    expect(saved.turns.every((t) => /^t_[a-z0-9]{8}$/.test(t.id))).toBe(true);
+    expect(new Set(saved.turns.map((t) => t.id)).size).toBe(3);
   });
 
   test("a failed generation is not saved", async () => {
@@ -198,7 +207,7 @@ describe("transcript autosave", () => {
     await screen.findByText("Day: Old day");
     await send();
     await waitFor(() => expect(api.postStream).toHaveBeenCalled());
-    server[ApiPaths.Api_Progress] = ["loaded story"];
+    server[ApiPaths.Api_Progress] = prog(mkTurn(9, "loaded story"));
     await loadGame();
     await act(async () => { finish(); });
     await act(async () => {});
@@ -311,5 +320,152 @@ describe("world (V2-S4)", () => {
       expect(confirm).not.toHaveBeenCalled();
       expect(api.post.mock.calls.at(-1)[0]).toBe(ApiPaths.Api_PlotPoints);
     });
+  });
+});
+
+describe("turns (V2-S2a)", () => {
+  const four = () => prog(mkTurn(1, "u1"), mkTurn(2, "a1", "assistant"), mkTurn(3, "u2"), mkTurn(4, "a2", "assistant"));
+  const chap = (id, from, to, extra = {}) => ({ id, fromTurnId: `t_old0000${from}`, toTurnId: `t_old0000${to}`, text: `chapter ${id}`, updatedAt: T0, ...extra });
+  const progressPosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Progress);
+  const summaryPosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Summary);
+  const click = (title) => fireEvent.click(screen.getByTitle(title));
+  const finishReply = async (reply = "new reply") => {
+    api.postStream.mockImplementation(async (_u, _p, onChunk) => {
+      onChunk(JSON.stringify({ response: reply }) + "\n");
+      onChunk(JSON.stringify({ done: true }) + "\n");
+    });
+  };
+  const edit = async (text, newText) => {
+    fireEvent.click(screen.getByText(text));
+    const box = document.querySelector(".canvas-message-edit");
+    fireEvent.change(box, { target: { value: newText } });
+    fireEvent.click(screen.getByTitle("Confirm Edit"));
+  };
+
+  beforeEach(() => { server[ApiPaths.Api_Progress] = four(); });
+
+  test("erase and retry act on the right turn after earlier erases; retry makes a new id and keeps the others", async () => {
+    finishReply("fresh");
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    click("Delete Last Message"); // a2
+    click("Delete Last Message"); // u2
+    expect(screen.queryByText(/u2/)).toBeNull();
+    expect(screen.getByText(/a1/)).toBeTruthy();
+    await act(async () => { click("Regenerate Last Message"); }); // replaces a1, answers u1
+    await screen.findByText(/fresh/);
+    expect(screen.queryByText(/a1/)).toBeNull();
+    expect(api.postStream.mock.calls[0][1].prompt).toBe("Day and Time: Old day - Old time\n\nPrompt: u1");
+    await waitFor(() => expect(progressPosts()).toHaveLength(1));
+    const turns = progressPosts()[0][1].turns;
+    expect(turns.map((t) => [t.id === "t_old00001" ? "kept" : "new", t.role, t.text])).toEqual([["kept", "user", "u1"], ["new", "assistant", "fresh"]]);
+    expect(turns[1].id).not.toBe("t_old00002");
+  });
+
+  test("the prompt text is the same as before: turns are sent as their text only", async () => {
+    finishReply();
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "go" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    expect(api.postStream.mock.calls[0][1].prompt).toBe("Day and Time: Old day - Old time\n\nStory:\nu1 a1 u2 a2\n\nPrompt: go");
+  });
+
+  test("editing a turn sets its updatedAt, keeps its id and role, and changes no other turn", async () => {
+    finishReply();
+    render(<GameMaster />);
+    await screen.findByText(/a1/);
+    await edit("a1", "a1 edited");
+    await screen.findByText(/a1 edited/);
+    click("Continue Generation");
+    await waitFor(() => expect(progressPosts()).toHaveLength(1));
+    const turns = progressPosts()[0][1].turns;
+    expect(turns[1]).toMatchObject({ id: "t_old00002", role: "assistant", text: "a1 edited", createdAt: T0 });
+    expect(Date.parse(turns[1].updatedAt)).toBeGreaterThan(Date.parse(T0));
+    for (const i of [0, 2, 3]) expect(turns[i]).toEqual(four().turns[i]);
+  });
+
+  test("editing a turn inside a chapter marks that chapter, and changes nothing else; a turn outside does not", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 2), chap("c_aaaaaaa2", 3, 3)];
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    click("Summarize");
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByTitle("Close"));
+    await edit("a1", "a1 edited");
+    click("Summarize");
+    expect((await screen.findByRole("status")).textContent).toMatch(/Chapter 1\b/);
+    expect(screen.getByRole("status").textContent).not.toMatch(/Chapter 2/);
+    expect(summaryPosts()).toHaveLength(0);
+    expect(progressPosts()).toHaveLength(0);
+  });
+
+  test("a converted save (one time for turns and chapters) shows no chapter as edited", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 2), chap("c_aaaaaaa2", 3, 4)];
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    click("Summarize");
+    expect(screen.getByPlaceholderText("Current Summary").value).toContain("Chapter 2 - chapter c_aaaaaaa2");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  test("saving a chapter covers the turns after the last chapter, by id, with an updatedAt", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 2)];
+    api.post.mockImplementation((url) => Promise.resolve(url === ApiPaths.Api_Generate_Summary ? "Next chapter" : undefined));
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    click("Summarize");
+    await act(async () => { fireEvent.click(screen.getByText("Generate")); });
+    expect(api.post.mock.calls.find(([u]) => u === ApiPaths.Api_Generate_Summary)[1].prompt).toBe("u2 a2");
+    await screen.findByDisplayValue("Next chapter");
+    fireEvent.click(screen.getByText("Save"));
+    const saved = summaryPosts()[0][1];
+    expect(saved).toHaveLength(2);
+    expect(saved[0]).toEqual(chap("c_aaaaaaa1", 1, 2));
+    expect(saved[1]).toMatchObject({ fromTurnId: "t_old00003", toTurnId: "t_old00004", text: "Next chapter" });
+    expect(saved[1].id).toMatch(/^c_[a-z0-9]{8}$/);
+    expect(Date.parse(saved[1].updatedAt)).not.toBeNaN();
+  });
+
+  test("erasing the last turn moves the chapter's end back and keeps the chapter's updatedAt", async () => {
+    const original = chap("c_aaaaaaa1", 1, 4, { updatedAt: "2026-12-16T10:30:00.000Z" });
+    server[ApiPaths.Api_Summary] = [original];
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    click("Delete Last Message");
+    expect(summaryPosts()).toHaveLength(1);
+    expect(summaryPosts()[0][1]).toEqual([{ ...original, toTurnId: "t_old00003" }]);
+    expect(screen.queryByText(/a2/)).toBeNull();
+  });
+
+  test("the only turn of a chapter cannot be erased", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 3), chap("c_aaaaaaa2", 4, 4)];
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    click("Delete Last Message");
+    expect(screen.getByText(/a2/)).toBeTruthy();
+    expect(summaryPosts()).toHaveLength(0);
+  });
+
+  test("the prompt after a retry in a chaptered story uses the moved chapter end", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 2)];
+    finishReply();
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Regenerate Last Message"); });
+    const prompt = api.postStream.mock.calls[0][1].prompt;
+    expect(prompt).toContain("Previous story summary:\nChapter 1 - chapter c_aaaaaaa1");
+    expect(prompt).toMatch(/Prompt: u2$/);
+  });
+
+  test("turns keep their ids and roles through Load: the loaded game's ids are shown, not the old ones", async () => {
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    server[ApiPaths.Api_Progress] = prog(mkTurn(7, "loaded user"), mkTurn(8, "loaded reply", "assistant"));
+    await loadGame();
+    await screen.findByText(/loaded reply/);
+    expect(document.querySelector('[data-turn-id="t_old00008"]').dataset.role).toBe("assistant");
+    expect(document.querySelector('[data-turn-id="t_old00002"]')).toBeNull();
   });
 });

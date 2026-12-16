@@ -26,16 +26,18 @@ import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
 import LoadingIndicator from "./components/LoadingIndicator";
 import SummaryModal from "./components/SummaryModal";
+import toast from "react-hot-toast";
+import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack, nextChapter, chapterEditedAfterSummary } from "./utils/turns";
 
 export default function GameMaster() {
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessagesState] = useState([]);
+  const [turns, setTurnsState] = useState([]);
   // Always the latest transcript, so the autosave after a generation does not wait for a render.
-  const messagesRef = useRef([]);
-  const setMessages = useCallback((update) => {
-    const next = typeof update === "function" ? update(messagesRef.current) : update;
-    messagesRef.current = next;
-    setMessagesState(next);
+  const turnsRef = useRef([]);
+  const setTurns = useCallback((update) => {
+    const next = typeof update === "function" ? update(turnsRef.current) : update;
+    turnsRef.current = next;
+    setTurnsState(next);
   }, []);
   const [latestSummary, setLatestSummary] = useState("");
 
@@ -44,8 +46,8 @@ export default function GameMaster() {
   const summaryRunRef = useRef(0);
 
   const refetchMessages = useCallback(
-    () => api.get(ApiPaths.Api_Progress).then((data) => setMessages(data)).catch(() => {}),
-    [setMessages]
+    () => api.get(ApiPaths.Api_Progress).then((data) => setTurns(data.turns)).catch(() => {}),
+    [setTurns]
   );
   useEffect(() => { refetchMessages(); }, [refetchMessages]);
 
@@ -112,60 +114,81 @@ export default function GameMaster() {
     });
   };
 
-  const eraseLastMessage = () => setMessages(m => m.slice(0, -1));
+  // Takes the last turn out of the transcript by its id. A chapter that ended on it ends one turn earlier (its updatedAt does not change).
+  // Returns the chapters as they are afterwards, or null (and changes nothing) when that turn is the only turn of a chapter.
+  // shortcut: V2-S9 asks the owner first when the removed turn lies inside a chapter; until then the chapter is moved back silently.
+  const removeLastTurn = () => {
+    const last = turnsRef.current[turnsRef.current.length - 1];
+    if (!last) return summary;
+    const moved = moveChaptersBack(turnsRef.current, summary, last.id);
+    if (!moved) {
+      toast.error("This turn is the only turn of a summary chapter, so it cannot be removed.");
+      return null;
+    }
+    if (moved.some((c, i) => c !== summary[i])) saveSummary(moved);
+    setTurns((prev) => removeTurn(prev, last.id));
+    return moved;
+  };
 
-  const handleStream = (data) => {
-    setMessages((prev) => {
-      if (prev.length === 0) return prev;
-      const newMessages = [...prev];
-      newMessages[newMessages.length - 1] += data;
-      return newMessages;
-    });
-  }
+  const eraseLastMessage = () => { removeLastTurn(); };
 
-  const startGeneration = (builtPrompt) => {
+  // Streamed text goes to the turn made for this reply, found by its id.
+  const handleStream = (turnId, data) => setTurns((prev) => appendToTurn(prev, turnId, data));
+
+  const startGeneration = (builtPrompt, replyId) => {
     const id = ++generationRef.current;
     generateStream(builtPrompt, settings, (data) => {
-      if (id === generationRef.current) handleStream(data);
+      if (id === generationRef.current) handleStream(replyId, data);
     }).then((ok) => {
       // Autosave the transcript once a generation has finished or been stopped. Skip a failed one (its text is
       // only an error line) and a stale one (a Load or a newer generation took over).
-      if (ok && id === generationRef.current) saveHistory(messagesRef.current);
+      if (ok && id === generationRef.current) saveHistory(turnsRef.current);
     });
   };
-  
+
+  // The reply turn gets its id before the reply starts. Every send, retry and continue makes a new one.
+  const startReply = (history, chapters = summary) => {
+    const reply = makeTurn("assistant");
+    setTurns([...history, reply]);
+    startGeneration(buildGamePrompt(chapters, history, quests, plotPoints, gameState), reply.id);
+  };
+
   const handleSend = () => {
     if (!prompt) return;
-    const newMessages = [...messages, prompt, ""];
-    setMessages(newMessages);
+    const history = [...turnsRef.current, makeTurn("user", prompt)];
     setPrompt("");
-    const builtPrompt = buildGamePrompt(summary, [...messages, prompt], quests, plotPoints, gameState);
-    startGeneration(builtPrompt);
+    startReply(history);
   }
 
+  // Retry replaces the last reply with a new turn (new id). When the last turn is the player's own, it only asks for a reply.
   const handleRetry = () => {
-    const newMessages = messages.slice(0, -1);
-    setMessages([...newMessages, ""]);
-    const builtPrompt = buildGamePrompt(summary, newMessages, quests, plotPoints, gameState);
-    startGeneration(builtPrompt);
+    if (turnsRef.current.length === 0) return;
+    let chapters = summary;
+    if (turnsRef.current[turnsRef.current.length - 1].role === "assistant") {
+      chapters = removeLastTurn();
+      if (!chapters) return;
+    }
+    startReply(turnsRef.current, chapters);
   };
 
   const handleContinue = () => {
-    const newMessages = [...messages, ""];
-    setMessages(newMessages);
-    const builtPrompt = buildGamePrompt(summary, messages, quests, plotPoints, gameState)
-    startGeneration(builtPrompt);
+    if (turnsRef.current.length === 0) return;
+    startReply(turnsRef.current);
   };
 
   const handleSaveSummary = () => {
-    const newSummary = [...summary, {lastIndex: messages.length - 1, text: latestSummary}]
-    saveSummary(newSummary)
+    const chapter = nextChapter(turns, summary, latestSummary);
+    if (!chapter) {
+      toast.error("There is nothing new to summarize.");
+      return;
+    }
+    saveSummary([...summary, chapter])
     setLatestSummary("")
   }
 
   const handleGenerateSummary = () => {
     const id = ++summaryRunRef.current;
-    generateSummary(buildSummaryPrompt(summary, messages), settings, (data) => {
+    generateSummary(buildSummaryPrompt(summary, turns), settings, (data) => {
       if (id === summaryRunRef.current) setLatestSummary(data);
     })
   }
@@ -175,18 +198,14 @@ export default function GameMaster() {
       <div className="game-master">
         <OllamaBanner {...ollamaStatus} onRetry={ollamaStatus.recheck} />
         <TopAppBar
-          saveHistory={() => saveHistory(messages)}
+          saveHistory={() => saveHistory(turns)}
           openSmallModal={openSmallModal}
           openLargeModal={openLargeModal}
         />
         <div className="story-row">
           <Canvas
-            messages={messages}
-            onEditMessage={(index, newValue) => {
-              setMessages((prev) =>
-                prev.map((m, i) => (i === index ? newValue : m))
-              );
-            }}
+            turns={turns}
+            onEditTurn={(id, newValue) => setTurns((prev) => editTurn(prev, id, newValue))}
           />
           <WorldPanel
             gameState={gameState}
@@ -255,6 +274,7 @@ export default function GameMaster() {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.SUMMARIZE &&
         <SummaryModal
           summary={buildSummary(summary)}
+          editedChapters={summary.flatMap((c, i) => (chapterEditedAfterSummary(turns, c) ? [i + 1] : []))}
           latestSummary={latestSummary}
           saveSummary={handleSaveSummary}
           generateNewSummary={handleGenerateSummary}

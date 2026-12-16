@@ -15,3 +15,6 @@ const prefixedId = (prefix) => {
 export const newPlotPointId = () => prefixedId("pp_");
 export const newQuestId = () => prefixedId("q_");
 export const newObjectiveId = () => prefixedId("o_");
+// Turn and chapter ids (V2_PLAN §2); the backend checks the format. Turn ids are made here, before a reply starts.
+export const newTurnId = () => prefixedId("t_");
+export const newChapterId = () => prefixedId("c_");
