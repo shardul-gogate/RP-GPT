@@ -3,7 +3,8 @@ import { ApiPaths } from "../utils/constants";
 import api from "../utils/api";
 import { canPin } from "../utils/plotPoints";
 
-export function usePlotPoints() {
+// onGameState gets the game state the archive route saved; refetchGameState runs when that route fails (a stale revision gets 409).
+export function usePlotPoints({ onGameState, refetchGameState } = {}) {
   const [plotPoints, setPlotPoints] = useState([]);
   // The newest list, including a change whose POST has not finished. Writers build on this, not on the render closure,
   // so two quick actions do not drop the first one.
@@ -43,5 +44,19 @@ export function usePlotPoints() {
     return persist(plotPoints.map((p) => (p.id === id ? saved : p)));
   };
 
-  return { plotPoints, savePlotPoint, setPlotPointArchived, refetch };
+  // Archives an item together with a game state write that clears the pointer to it (the server refuses the plain write: 409).
+  // clearedGameState is the whole current game state with the pointer removed and its revision unchanged.
+  const archiveAndClear = (id, clearedGameState) => {
+    const plotPoints = latest.current;
+    const existing = plotPoints.find((p) => p.id === id);
+    if (!existing) return Promise.resolve(false);
+    const saved = { ...existing, archived: true, ...(existing.type === "character" ? { pinned: false } : {}), rev: existing.rev + 1, updatedAt: new Date().toISOString() };
+    const next = plotPoints.map((p) => (p.id === id ? saved : p));
+    return api.post(ApiPaths.Api_PlotPoints_Archive, { plotPoints: next, gameState: clearedGameState }).then(
+      (data) => { latest.current = next; setPlotPoints(next); onGameState?.(data.gameState); return true; },
+      () => { refetch(); refetchGameState?.(); return false; },
+    );
+  };
+
+  return { plotPoints, savePlotPoint, setPlotPointArchived, archiveAndClear, refetch };
 }

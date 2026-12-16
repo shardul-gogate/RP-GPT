@@ -1,5 +1,6 @@
 const Api_Base = "/api/";
 const Api_PlotPoints = Api_Base + "plotpoints";
+const Api_PlotPoints_Archive = Api_PlotPoints + "/archive";
 const Api_Quests = Api_Base + "quests";
 const Api_GameState = Api_Base + "gamestate";
 const Api_Progress = Api_Base + "progress";
@@ -19,8 +20,13 @@ const Api_Generate_Summary = Api_Summary + "/generate";
 // Limits for typed plot points (V2_PLAN §3.1). Keep in sync by hand with PlotPointLimits in node/utils/constants.js (a backend test compares them).
 export const PlotPointLimits = { "nameMax": 80, "textMax": 600, "listMax": 8, "listItemMax": 40, "legacyKeywordsMax": 50, "idMax": 100, "pinnedMax": 3 };
 
+// Limits for game state and quests (V2_PLAN §3.2, §3.3). Keep in sync by hand with GameStateLimits and QuestLimits in node/utils/constants.js (a backend test compares them).
+export const GameStateLimits = { "fieldMax": 80, "presentMax": 6 };
+export const QuestLimits = { "nameMax": 80, "textMax": 600, "objectivesMax": 10, "objectiveTextMax": 200 };
+
 export const ApiPaths = {
     Api_PlotPoints,
+    Api_PlotPoints_Archive,
     Api_Quests,
     Api_GameState,
     Api_Progress,

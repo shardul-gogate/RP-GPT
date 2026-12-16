@@ -11,6 +11,7 @@ export default function TopAppBar({ saveHistory, openSmallModal, openLargeModal 
         <IconButton icon={IconButtonEnum.FULL_SAVE} onClick={() => openSmallModal(SmallModalTypEnum.SAVE)} />
         <IconButton icon={IconButtonEnum.LOAD} onClick={() => openSmallModal(SmallModalTypEnum.LOAD)} />
         <IconButton icon={IconButtonEnum.PLOT_POINTS} onClick={() => openLargeModal(LargeModalTypeEnum.PLOT_POINTS)} />
+        <IconButton icon={IconButtonEnum.GAME_STATE} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
         <IconButton icon={IconButtonEnum.QUESTS} onClick={() => openLargeModal(LargeModalTypeEnum.QUESTS)} />
         <IconButton icon={IconButtonEnum.SUMMARIZE} onClick={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} />
         <IconButton icon={IconButtonEnum.SETTINGS} onClick={() => openLargeModal(LargeModalTypeEnum.SETTINGS)} />

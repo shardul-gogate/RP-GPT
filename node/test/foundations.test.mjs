@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { writeFile, withWriteLock } from "../utils/fileHelpers.js";
-import { storyByte } from "./plotPointFixtures.mjs";
+import { storyByte, quest, gameState } from "./plotPointFixtures.mjs";
 
 const streams = {};
 const mkStream = () => {
@@ -106,7 +106,7 @@ test("malformed JSON, a bare string, a bare number, null and no body give a JSON
 
 test("valid bodies are still saved", async () => {
   assert.equal((await app.call("POST", "/api/plotpoints", [storyByte("pp_aaaaaaaa")])).status, 200);
-  assert.equal((await app.call("POST", "/api/gamestate", { dayAndDate: "x", timeOfDay: "y" })).status, 200);
+  assert.equal((await app.call("POST", "/api/gamestate", gameState({ day: "x" }))).status, 200);
   assert.equal((await app.call("POST", "/api/progress", [])).status, 200);
 });
 
@@ -154,7 +154,7 @@ test("Stop of an unknown id is a harmless 200; a missing or bad id is a 400; a r
 // --- Load Game: all or nothing ---
 const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json"];
 const snapshot = () => Object.fromEntries(GameFiles.map((f) => [f, readLive(f)]));
-const goodFile = { "gamestate.json": '{"a":1}', "ollamasettings.json": '{"ollamaModel":"m"}', "quests.json": '[{"id":"sq","name":"saved"}]' };
+const goodFile = { "gamestate.json": JSON.stringify(gameState()), "ollamasettings.json": '{"ollamaModel":"m"}', "quests.json": JSON.stringify([quest("q_saved001", { name: "saved" })]) };
 const makeSave = (name, overrides = {}, omit = []) => {
   const dir = path.join(DataDir, "saved_games", name);
   fs.mkdirSync(dir, { recursive: true });
@@ -163,7 +163,7 @@ const makeSave = (name, overrides = {}, omit = []) => {
 };
 
 test("a load that fails part way leaves all live files unchanged", async () => {
-  await app.call("POST", "/api/quests", [{ id: "live", name: "live" }]);
+  await app.call("POST", "/api/quests", [quest("q_live0001", { name: "live" })]);
   makeSave("good");
   const before = snapshot();
   const real = fs.promises.rename;
@@ -211,7 +211,7 @@ test("a save that lacks a file loads, and that live file comes from the seed", a
   assert.equal(r.status, 200);
   assert.equal(readLive("summary.json"), fs.readFileSync(path.join(SeedDir, "summary.json"), "utf8"));
   assert.equal(readLive("ollamasettings.json"), fs.readFileSync(path.join(SeedDir, "ollamasettings.json"), "utf8"));
-  assert.deepEqual(JSON.parse(readLive("quests.json")), [{ id: "sq", name: "saved" }]);
+  assert.deepEqual(JSON.parse(readLive("quests.json")), [quest("q_saved001", { name: "saved" })]);
   assert.deepEqual(strayFiles(), []);
 });
 

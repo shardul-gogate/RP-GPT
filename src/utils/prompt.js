@@ -1,4 +1,4 @@
-import { QuestStatusEnum } from "./enums";
+import { QuestStateEnum } from "./enums";
 
 const getContextMessages = (messages, numOfWords) => {
   const contextMessagesList = [];
@@ -22,12 +22,12 @@ const getContextMessages = (messages, numOfWords) => {
 
 const getActiveQuestsText = (quests) => {
   return quests
-  .filter(quest => quest.status === QuestStatusEnum.ACTIVE && (quest.sample === undefined || !quest.sample))
+  .filter(quest => quest.state === QuestStateEnum.ACTIVE && (quest.sample === undefined || !quest.sample))
   .map(quest => {
     const objectives = quest.objectives
-      .map(objective => `${objective.name} - [${objective.completed ? "done" : "pending"}]`)
+      .map(objective => `${objective.text} - [${objective.state}]`)
       .join(", ");
-    return `Quest: ${quest.name} (Status: ${quest.status})
+    return `Quest: ${quest.name} (State: ${quest.state})
     Description: ${quest.description}
     Objectives: ${objectives}`;
   })
@@ -87,7 +87,7 @@ const buildGamePrompt = (summary, messages, quests, plotPoints, gameState) => {
     summaryText && `Previous story summary:\n${summaryText}`,
     activeQuestsText && `Active Quests:\n${activeQuestsText}`,
     plotPointText && `Relevant Context:\n${plotPointText}`,
-    `Day and Time: ${gameState.dayAndDate} - ${gameState.timeOfDay}`,
+    `Day and Time: ${[gameState.day, gameState.year && `Year ${gameState.year}`, gameState.timeOfDay].filter(Boolean).join(" - ")}`,
     contextMessages && `Story:\n${contextMessages}`,
     `Prompt: ${latestInput}`,
   ].filter(Boolean);

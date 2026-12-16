@@ -681,3 +681,33 @@ body {
 .plot-point-form label, .plot-point-form fieldset { display: flex; flex-direction: column; gap: 4px; }
 .plot-point-form input[type="checkbox"] { width: auto; }
 .plot-point-trigger button { margin-left: 6px; }
+
+/* V2-S4: plain world panel and location/time chip; styling polish comes with V2-S11 */
+.story-row {
+    flex: 5;
+    display: flex;
+    min-height: 0;
+    gap: 12px;
+}
+
+.world-panel {
+    width: 280px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 18px;
+    overflow-y: auto;
+}
+
+.world-chip {
+    align-self: flex-start;
+    margin: 6px 0;
+}
+
+.game-state-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 21px;
+}

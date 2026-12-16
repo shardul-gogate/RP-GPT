@@ -15,11 +15,16 @@ beforeEach(() => {
 });
 
 describe("useQuests", () => {
-  const two = [{ id: "qa", name: "a" }, { id: "qb", name: "b" }];
+  const q = (id, extra = {}) => ({ id, rev: 1, name: id, description: "", state: "Active", objectives: [], locked: false, source: "user", ...extra });
+  const two = [q("q_aaaaaaaa"), q("q_bbbbbbbb")];
+  const load = async (items = two) => {
+    api.get.mockResolvedValue(items);
+    const hook = renderHook(() => useQuests());
+    await waitFor(() => expect(hook.result.current.quests).toHaveLength(items.length));
+    return hook;
+  };
   test("fetches on mount", async () => {
-    api.get.mockResolvedValue([{ id: "q1", name: "q1" }]);
-    const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toEqual([{ id: "q1", name: "q1" }]));
+    await load();
     expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Quests);
   });
   test("a failed fetch leaves the list empty and does not throw", async () => {
@@ -28,63 +33,48 @@ describe("useQuests", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(result.current.quests).toEqual([]);
   });
-  test("updateQuest edits by id, keeps the id and saves the whole array", async () => {
-    api.get.mockResolvedValue(two);
-    const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toHaveLength(2));
-    act(() => result.current.updateQuest("qb", { name: "B2", id: "other" }));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [{ id: "qa", name: "a" }, { id: "qb", name: "B2" }]);
-    expect(result.current.quests[1].name).toBe("B2");
+  test("a changed quest replaces the one with its id, rev goes up, the whole array is saved", async () => {
+    const { result } = await load();
+    let ok;
+    await act(async () => { ok = await result.current.saveQuest({ ...two[1], name: "B2", state: "Failed" }); });
+    expect(ok).toBe(true);
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [two[0], { ...two[1], name: "B2", state: "Failed", rev: 2 }]);
+    expect(result.current.quests[1]).toMatchObject({ name: "B2", state: "Failed", rev: 2 });
   });
-  test("an edit still hits the same quest after a quest is inserted before it", async () => {
-    api.get.mockResolvedValue(two);
-    const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toHaveLength(2));
-    act(() => result.current.addNewQuest(undefined)); // goes first, so every index moves by one
-    act(() => result.current.updateQuest("qb", { name: "B3" }));
-    const saved = api.post.mock.calls.at(-1)[1];
-    expect(saved.map((q) => q.name)).toEqual(["", "a", "B3"]);
+  test("a new quest is appended with its own rev", async () => {
+    const { result } = await load();
+    await act(async () => { await result.current.saveQuest(q("q_cccccccc")); });
+    expect(api.post.mock.calls.at(-1)[1].map((x) => x.id)).toEqual(["q_aaaaaaaa", "q_bbbbbbbb", "q_cccccccc"]);
+    expect(api.post.mock.calls.at(-1)[1][2].rev).toBe(1);
+  });
+  test("two quick saves before the first POST finishes both end up in the saved list", async () => {
+    const { result } = await load();
+    let release;
+    api.post.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    let first, second;
+    await act(async () => {
+      first = result.current.saveQuest({ ...two[0], name: "First" });
+      second = result.current.saveQuest({ ...two[1], name: "Second" });
+    });
+    release();
+    await act(async () => { await first; await second; });
+    expect(api.post.mock.calls.at(-1)[1].map((x) => x.name)).toEqual(["First", "Second"]);
   });
   test("deleteQuest removes by id and saves", async () => {
-    api.get.mockResolvedValue(two);
-    const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toHaveLength(2));
-    act(() => result.current.deleteQuest("qa"));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [{ id: "qb", name: "b" }]);
+    const { result } = await load();
+    await act(async () => { await result.current.deleteQuest("q_aaaaaaaa"); });
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [two[1]]);
+    expect(result.current.quests).toEqual([two[1]]);
   });
-  test("a failed save keeps the local change and leaves no unhandled rejection", async () => {
-    api.get.mockResolvedValue([{ id: "qa", name: "a" }]);
+  test("a failed save refetches and resolves false", async () => {
+    const { result } = await load();
     api.post.mockRejectedValue("nope");
-    const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toHaveLength(1));
-    const unhandled = jest.fn();
-    process.on("unhandledRejection", unhandled);
-    await act(async () => { result.current.updateQuest("qa", { name: "z" }); });
-    await new Promise((r) => setTimeout(r, 0));
-    process.off("unhandledRejection", unhandled);
-    expect(api.post).toHaveBeenCalled();
-    expect(result.current.quests[0].name).toBe("z");
-    expect(unhandled).not.toHaveBeenCalled();
-  });
-  test("addNewQuest inserts an active blank quest with a new id after the given id, without saving", async () => {
-    api.get.mockResolvedValue(two);
-    const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toHaveLength(2));
-    act(() => result.current.addNewQuest("qa"));
-    expect(result.current.quests.map((q) => q.name)).toEqual(["a", "", "b"]);
-    expect(result.current.quests[1]).toMatchObject({ name: "", status: "Active" });
-    expect(typeof result.current.quests[1].id).toBe("string");
-    expect(result.current.quests[1].id).not.toBe("");
-    expect(api.post).not.toHaveBeenCalled();
-    act(() => result.current.addNewQuest("qa"));
-    expect(new Set(result.current.quests.map((q) => q.id)).size).toBe(4);
-  });
-  test("refetch reloads", async () => {
-    api.get.mockResolvedValueOnce([{ id: "qa", name: "a" }]).mockResolvedValueOnce([{ id: "qn", name: "new" }]);
-    const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests[0].name).toBe("a"));
-    await act(() => result.current.refetch());
-    expect(result.current.quests[0].name).toBe("new");
+    const calls = api.get.mock.calls.length;
+    let ok;
+    await act(async () => { ok = await result.current.saveQuest({ ...two[0], name: "z" }); });
+    expect(ok).toBe(false);
+    expect(api.get.mock.calls.length).toBe(calls + 1);
+    expect(result.current.quests[0].name).toBe("q_aaaaaaaa");
   });
 });
 
@@ -167,28 +157,91 @@ describe("usePlotPoints", () => {
     expect(api.get).toHaveBeenCalledTimes(1);
     expect(result.current.plotPoints[0].name).toBe("pp_aaaaaaaa");
   });
+  test("archiveAndClear sends the archived list with the cleared game state, then passes the saved state on", async () => {
+    const onGameState = jest.fn();
+    api.get.mockResolvedValue(two);
+    const hook = renderHook(() => usePlotPoints({ onGameState }));
+    await waitFor(() => expect(hook.result.current.plotPoints).toHaveLength(2));
+    const cleared = { schemaVersion: 2, revision: 3, currentLocationId: "" };
+    api.post.mockResolvedValue({ gameState: { ...cleared, revision: 4 } });
+    let ok;
+    await act(async () => { ok = await hook.result.current.archiveAndClear("pp_aaaaaaaa", cleared); });
+    expect(ok).toBe(true);
+    const [url, body] = api.post.mock.calls.at(-1);
+    expect(url).toBe(ApiPaths.Api_PlotPoints_Archive);
+    expect(body.gameState).toEqual(cleared);
+    expect(body.plotPoints[0]).toMatchObject({ id: "pp_aaaaaaaa", archived: true, rev: 2 });
+    expect(onGameState).toHaveBeenCalledWith({ ...cleared, revision: 4 });
+    expect(hook.result.current.plotPoints[0].archived).toBe(true);
+  });
+  test("a failed archiveAndClear (stale revision) refetches both and resolves false", async () => {
+    const refetchGameState = jest.fn();
+    api.get.mockResolvedValue(two);
+    const hook = renderHook(() => usePlotPoints({ refetchGameState }));
+    await waitFor(() => expect(hook.result.current.plotPoints).toHaveLength(2));
+    api.post.mockRejectedValue("conflict");
+    let ok;
+    await act(async () => { ok = await hook.result.current.archiveAndClear("pp_aaaaaaaa", {}); });
+    expect(ok).toBe(false);
+    expect(refetchGameState).toHaveBeenCalled();
+    expect(hook.result.current.plotPoints[0].archived).toBe(false);
+  });
 });
 
 describe("useGameState", () => {
-  test("has a placeholder, then the fetched day and time", async () => {
-    api.get.mockResolvedValue({ dayAndDate: "Mon", timeOfDay: "Noon", extra: 1 });
+  const stored = { schemaVersion: 2, timeOfDay: "Noon", day: "Mon", year: "1", currentLocationId: "", presentCharacterIds: [], revision: 4 };
+  test("has a blank placeholder, then the fetched state", async () => {
+    api.get.mockResolvedValue(stored);
     const { result } = renderHook(() => useGameState());
-    expect(result.current.gameState.dayAndDate).toBe("Unknown Day and Date");
-    await waitFor(() => expect(result.current.gameState).toEqual({ dayAndDate: "Mon", timeOfDay: "Noon" }));
+    expect(result.current.gameState.day).toBe("");
+    await waitFor(() => expect(result.current.gameState).toEqual(stored));
   });
-  test("updateGameState sets and saves", async () => {
-    api.get.mockResolvedValue({ dayAndDate: "Mon", timeOfDay: "Noon" });
+  test("saveGameState sends the changes with the revision it has, then shows the saved state", async () => {
+    api.get.mockResolvedValue(stored);
+    api.post.mockResolvedValue({ ...stored, day: "Tue", revision: 5 });
     const { result } = renderHook(() => useGameState());
-    await waitFor(() => expect(result.current.gameState.dayAndDate).toBe("Mon"));
-    act(() => result.current.updateGameState({ dayAndDate: "Tue", timeOfDay: "Dusk" }));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_GameState, { dayAndDate: "Tue", timeOfDay: "Dusk" });
-    expect(result.current.gameState.dayAndDate).toBe("Tue");
+    await waitFor(() => expect(result.current.gameState.revision).toBe(4));
+    let ok;
+    await act(async () => { ok = await result.current.saveGameState({ day: "Tue", revision: 99 }); });
+    expect(ok).toBe(true);
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_GameState, { ...stored, day: "Tue", revision: 4 });
+    expect(result.current.gameState).toMatchObject({ day: "Tue", revision: 5 });
+  });
+  test("a failed save (a 409 on a stale revision) refetches and resolves false", async () => {
+    api.get.mockResolvedValueOnce(stored).mockResolvedValueOnce({ ...stored, day: "Other", revision: 6 });
+    api.post.mockRejectedValue("conflict");
+    const { result } = renderHook(() => useGameState());
+    await waitFor(() => expect(result.current.gameState.revision).toBe(4));
+    let ok;
+    await act(async () => { ok = await result.current.saveGameState({ day: "Mine" }); });
+    expect(ok).toBe(false);
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(result.current.gameState).toMatchObject({ day: "Other", revision: 6 });
   });
   test("a failed fetch keeps the placeholder", async () => {
     api.get.mockRejectedValue("x");
     const { result } = renderHook(() => useGameState());
     await waitFor(() => expect(api.get).toHaveBeenCalled());
-    expect(result.current.gameState.timeOfDay).toBe("Unknown Time");
+    expect(result.current.gameState.timeOfDay).toBe("");
+  });
+  test("a failed refetch after a load keeps the loaded state, status stays ready and refreshFailed is set", async () => {
+    api.get.mockResolvedValueOnce(stored).mockRejectedValueOnce("x").mockResolvedValueOnce(stored);
+    const { result } = renderHook(() => useGameState());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.status).toBe("ready");
+    expect(result.current.gameState).toEqual(stored);
+    expect(result.current.refreshFailed).toBe(true);
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.refreshFailed).toBe(false);
+  });
+  test("status goes loading, ready; a failed fetch is error and a refetch recovers", async () => {
+    api.get.mockRejectedValueOnce("x").mockResolvedValueOnce(stored);
+    const { result } = renderHook(() => useGameState());
+    expect(result.current.status).toBe("loading");
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.status).toBe("ready");
   });
 });
 

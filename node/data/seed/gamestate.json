@@ -1,4 +1,9 @@
 {
-  "dayAndDate": "",
-  "timeOfDay": ""
+  "schemaVersion": 2,
+  "timeOfDay": "",
+  "day": "",
+  "year": "",
+  "currentLocationId": "",
+  "presentCharacterIds": [],
+  "revision": 1
 }

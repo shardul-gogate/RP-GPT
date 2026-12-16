@@ -1,5 +1,5 @@
 import { buildGamePrompt, buildSummary, buildSummaryPrompt, getContextMessages, getTriggeredPlotPoints } from "./prompt";
-import { QuestStatusEnum } from "./enums";
+import { QuestStateEnum } from "./enums";
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -78,12 +78,16 @@ describe("buildSummary / buildSummaryPrompt", () => {
 });
 
 describe("buildGamePrompt", () => {
-  const gameState = { dayAndDate: "Monday", timeOfDay: "Dawn" };
-  const quest = (o = {}) => ({ name: "Find", status: QuestStatusEnum.ACTIVE, description: "Desc", objectives: [{ name: "o1", completed: true }, { name: "o2", completed: false }], ...o });
+  const gameState = { day: "Monday", year: "", timeOfDay: "Dawn" };
+  const quest = (o = {}) => ({ name: "Find", state: QuestStateEnum.ACTIVE, description: "Desc", objectives: [{ id: "o_1", text: "o1", state: "done" }, { id: "o_2", text: "o2", state: "pending" }, { id: "o_3", text: "o3", state: "failed" }], ...o });
 
   test("minimal prompt has day/time, story and the latest input, in order", () => {
     const p = buildGamePrompt([], ["first", "second", "go north"], [], [], gameState);
     expect(p).toBe("Day and Time: Monday - Dawn\n\nStory:\nfirst second\n\nPrompt: go north");
+  });
+  test("year is part of the day and time line when set", () => {
+    const p = buildGamePrompt([], ["go"], [], [], { day: "Third day", year: "412", timeOfDay: "Dusk" });
+    expect(p).toContain("Day and Time: Third day - Year 412 - Dusk");
   });
   test("the latest message is not part of the story context", () => {
     const p = buildGamePrompt([], ["only"], [], [], gameState);
@@ -91,11 +95,11 @@ describe("buildGamePrompt", () => {
     expect(p).toContain("Prompt: only");
   });
   test("only active, non-sample quests are included, with objective status", () => {
-    const quests = [quest(), quest({ name: "Done", status: QuestStatusEnum.FINISHED }), quest({ name: "Samp", sample: true })];
+    const quests = [quest(), quest({ name: "Done", state: QuestStateEnum.COMPLETED }), quest({ name: "Bad", state: QuestStateEnum.FAILED }), quest({ name: "Idle", state: QuestStateEnum.INACTIVE }), quest({ name: "Samp", sample: true })];
     const p = buildGamePrompt([], ["a", "b"], quests, [], gameState);
-    expect(p).toContain("Active Quests:\nQuest: Find (Status: Active)");
-    expect(p).toContain("o1 - [done], o2 - [pending]");
-    expect(p).not.toContain("Quest: Done");
+    expect(p).toContain("Active Quests:\nQuest: Find (State: Active)");
+    expect(p).toContain("o1 - [done], o2 - [pending], o3 - [failed]");
+    for (const name of ["Done", "Bad", "Idle"]) expect(p).not.toContain(`Quest: ${name}`);
     expect(p).not.toContain("Samp");
   });
   test("plot points appear only when triggered", () => {
@@ -142,7 +146,7 @@ describe("buildGamePrompt", () => {
 
 test("building a prompt writes nothing to the console", () => {
   const log = jest.spyOn(console, "log").mockImplementation(() => {});
-  buildGamePrompt([], ["hello"], [], [], { dayAndDate: "d", timeOfDay: "t" });
+  buildGamePrompt([], ["hello"], [], [], { day: "d", year: "", timeOfDay: "t" });
   expect(log).not.toHaveBeenCalled();
   log.mockRestore();
 });

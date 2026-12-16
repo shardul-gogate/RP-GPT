@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGear, faScroll, faBook, faFloppyDisk, faDownload, faUpload, faXmark, faWandSparkles } from '@fortawesome/free-solid-svg-icons';
+import { faGear, faScroll, faBook, faFloppyDisk, faDownload, faUpload, faXmark, faWandSparkles, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { IconButtonEnum } from '../utils/enums';
 
 export function IconButton({ icon, onClick }) {
@@ -9,6 +9,8 @@ export function IconButton({ icon, onClick }) {
                 return faGear;
             case IconButtonEnum.QUESTS:
                 return faScroll;
+            case IconButtonEnum.GAME_STATE:
+                return faLocationDot;
             case IconButtonEnum.PLOT_POINTS:
                 return faBook;
             case IconButtonEnum.QUICK_SAVE:
@@ -32,6 +34,8 @@ export function IconButton({ icon, onClick }) {
                 return "Settings";
             case IconButtonEnum.QUESTS:
                 return "Quests";
+            case IconButtonEnum.GAME_STATE:
+                return "Game state";
             case IconButtonEnum.PLOT_POINTS:
                 return "Plot Points";
             case IconButtonEnum.QUICK_SAVE:

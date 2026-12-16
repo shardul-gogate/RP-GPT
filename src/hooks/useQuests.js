@@ -1,39 +1,36 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { ApiPaths } from "../utils/constants";
 import api from "../utils/api";
-import { newId } from "../utils/ids";
-import { QuestStatusEnum } from "../utils/enums";
 
 export function useQuests() {
   const [quests, setQuests] = useState([]);
+  // The newest list, including a change whose POST has not finished, so two quick actions do not drop the first one.
+  const latest = useRef([]);
 
   const refetch = useCallback(() => api.get(ApiPaths.Api_Quests)
-    .then((data) => setQuests(data))
+    .then((data) => { latest.current = data; setQuests(data); })
     .catch(() => {}), []);
 
   useEffect(() => { refetch(); }, [refetch]);
 
-  // Inserts a blank quest after the one with id afterId (at the start when afterId is not found).
-  const addNewQuest = (afterId) => {
-    setQuests(prev => {
-      const newQuests = [...prev];
-      const at = newQuests.findIndex(q => q.id === afterId) + 1;
-      newQuests.splice(at, 0, { id: newId(), name: "", status: QuestStatusEnum.ACTIVE, description: "", objectives: [], sample: false });
-      return newQuests;
-    });
+  // Saves the whole array. Resolves true when saved; on a failure the list is refetched so the screen matches the file.
+  const persist = (next) => {
+    latest.current = next;
+    return api.post(ApiPaths.Api_Quests, next).then(
+      () => { setQuests(latest.current); return true; },
+      () => { refetch(); return false; },
+    );
   };
 
-  const updateQuest = (id, updatedQuest) => {
-    const newQuests = quests.map(q => (q.id === id ? { ...updatedQuest, id } : q));
-    setQuests(newQuests);
-    api.post(ApiPaths.Api_Quests, newQuests).catch(() => {});
+  // Adds a new quest, or replaces the one with the same id (rev goes up by 1).
+  const saveQuest = (quest) => {
+    const current = latest.current;
+    const existing = current.find((q) => q.id === quest.id);
+    const saved = { ...quest, rev: existing ? existing.rev + 1 : quest.rev };
+    return persist(existing ? current.map((q) => (q.id === quest.id ? saved : q)) : [...current, saved]);
   };
 
-  const deleteQuest = (id) => {
-    const currentQuests = quests.filter(q => q.id !== id);
-    setQuests(currentQuests);
-    api.post(ApiPaths.Api_Quests, currentQuests).catch(() => {});
-  };
+  const deleteQuest = (id) => persist(latest.current.filter((q) => q.id !== id));
 
-  return { quests, addNewQuest, updateQuest, deleteQuest, refetch };
+  return { quests, saveQuest, deleteQuest, refetch };
 }

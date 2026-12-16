@@ -1,19 +1,16 @@
 [
   {
-    "id": "seed-quest-1",
+    "id": "q_sample01",
+    "rev": 1,
     "name": "The Game Begins",
     "description": "Quests help you and the AI keep track of your game progress, and also helps AI generate relevant responses.",
-    "sample": true,
-    "status": "Finished",
+    "state": "Completed",
     "objectives": [
-      {
-        "name": "You can add objectives",
-        "completed": false
-      },
-      {
-        "name": "And mark them finished",
-        "completed": true
-      }
-    ]
+      { "id": "o_sample01", "text": "You can add objectives", "state": "pending" },
+      { "id": "o_sample02", "text": "And mark them finished", "state": "done" }
+    ],
+    "locked": false,
+    "sample": true,
+    "source": "user"
   }
 ]
