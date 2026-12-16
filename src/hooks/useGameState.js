@@ -6,10 +6,14 @@ export const blankGameState = { schemaVersion: 2, timeOfDay: "", day: "", year: 
 
 export function useGameState() {
   const [gameState, setGameState] = useState(blankGameState);
+  const [status, setStatus] = useState("loading"); // "loading" | "ready" | "error"
 
-  const refetch = useCallback(() => api.get(ApiPaths.Api_GameState)
-    .then((data) => setGameState(data))
-    .catch(() => {}), []);
+  const refetch = useCallback(() => {
+    setStatus((s) => (s === "ready" ? s : "loading"));
+    return api.get(ApiPaths.Api_GameState)
+      .then((data) => { setGameState(data); setStatus("ready"); })
+      .catch(() => setStatus("error"));
+  }, []);
 
   useEffect(() => { refetch(); }, [refetch]);
 
@@ -22,5 +26,5 @@ export function useGameState() {
     );
 
   // For a save made elsewhere (the archive route answers with the new game state).
-  return { gameState, saveGameState, setGameState, refetch };
+  return { gameState, status, saveGameState, setGameState, refetch };
 }

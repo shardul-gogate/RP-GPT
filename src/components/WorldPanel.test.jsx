@@ -35,11 +35,22 @@ test("at most 6 present characters and 5 active quests are listed", () => {
 test("empty values read as none, Edit opens the editor and the panel collapses", () => {
   const onEdit = jest.fn();
   render(<WorldPanel gameState={{ ...state, currentLocationId: "", presentCharacterIds: [], timeOfDay: "" }} plotPoints={[]} quests={[]} onEdit={onEdit} />);
-  for (const text of ["Time: -", "Location: None", "Present: Nobody", "Active quests: None"]) expect(screen.getByText(text)).toBeTruthy();
+  for (const text of ["Time: -", "Location: No location yet", "Present: Nobody", "Active quests: None"]) expect(screen.getByText(text)).toBeTruthy();
   fireEvent.click(screen.getByText("Edit"));
   expect(onEdit).toHaveBeenCalled();
   fireEvent.click(screen.getByText("Hide world"));
-  expect(screen.queryByText("Location: None")).toBeNull();
+  expect(screen.queryByText("Location: No location yet")).toBeNull();
   fireEvent.click(screen.getByText("Show world"));
-  expect(screen.getByText("Location: None")).toBeTruthy();
+  expect(screen.getByText("Location: No location yet")).toBeTruthy();
+});
+
+test("while loading the panel says so, and when the load failed it says so and Retry calls onRetry", () => {
+  const onRetry = jest.fn();
+  const { rerender } = render(<WorldPanel gameState={state} status="loading" plotPoints={[]} quests={[]} onEdit={() => {}} />);
+  expect(screen.getByText("Loading the world…")).toBeTruthy();
+  expect(screen.queryByText(/^Location:/)).toBeNull();
+  rerender(<WorldPanel gameState={state} status="error" onRetry={onRetry} plotPoints={[]} quests={[]} onEdit={() => {}} />);
+  expect(screen.getByText("Could not load the world")).toBeTruthy();
+  fireEvent.click(screen.getByText("Retry"));
+  expect(onRetry).toHaveBeenCalled();
 });

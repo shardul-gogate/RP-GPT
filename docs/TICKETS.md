@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 2 of 12.** Current story: V2-S4 (next to start; V2-S1 and V2-S3 are merged with their manual browser checks still open). Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 2 of 12.** Current story: V2-S4 built, In review (not merged); next V2-S2a. V2-S1 and V2-S3 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -154,7 +154,7 @@ Depends on: V2-S3 · Branch: `feature/v2-s04-game-state` · Spec: STORIES.md V2-
 - [x] The game state editor, the location and time chip and the world panel do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass
 
-Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node exec/convert-gamestate-quests.mjs node/data` (backup and md5s in `/tmp/rpgpt-live-backup-v2s4`). `gamestate.json` is now the V2 shape (`day` = old `dayAndDate`, which was empty) and the one sample quest is `Completed` (old `Finished`) with `q_`/`o_` ids; the other four files are unchanged (same md5); there is no `node/data/saved_games/`. A second run changed nothing. Gates 1 to 3 and 5 passed; gate 4 was not run, so the Gates item stays open. Location and present characters do not reach the prompt before V2-S5. `POST /api/plotpoints/archive` writes two files in turn (game state first), not one atomic write; V2-S6 replaces it.
+Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node exec/convert-gamestate-quests.mjs node/data` (backup and md5s in `/tmp/rpgpt-live-backup-v2s4`). `gamestate.json` is now the V2 shape (`day` = old `dayAndDate`, which was empty) and the one sample quest is `Completed` (old `Finished`) with `q_`/`o_` ids; the other four files are unchanged (same md5); there is no `node/data/saved_games/`. A second run changed nothing. Gates 1 to 3 and 5 passed; gate 4 was not run, so the Gates item stays open. Review R1 fixes: the world panel now has the "No location yet" empty text and a loading and error line ("Could not load the world" with Retry), so the UI item stays ticked on the strength of component tests only; **nothing was seen in a browser**. Quest Delete confirms; the game state revision stops at its limit with a clear 500; plot point writes answer 500 with a reset message when the stored game state is invalid. The quest `rev` conflict check stays on the V2-S6 list. Location and present characters do not reach the prompt before V2-S5. `POST /api/plotpoints/archive` writes two files in turn (game state first), not one atomic write; V2-S6 replaces it.
 
 ### V2-S2a: Turn ids and roles
 Depends on: V2-S1 · Branch: `feature/v2-s02a-turn-ids` · Spec: STORIES.md V2-S2a

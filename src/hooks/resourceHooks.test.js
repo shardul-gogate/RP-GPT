@@ -224,6 +224,14 @@ describe("useGameState", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(result.current.gameState.timeOfDay).toBe("");
   });
+  test("status goes loading, ready; a failed fetch is error and a refetch recovers", async () => {
+    api.get.mockRejectedValueOnce("x").mockResolvedValueOnce(stored);
+    const { result } = renderHook(() => useGameState());
+    expect(result.current.status).toBe("loading");
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.status).toBe("ready");
+  });
 });
 
 describe("useSummary", () => {

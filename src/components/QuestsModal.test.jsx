@@ -74,6 +74,18 @@ test("an objective can be removed, and no more than 10 can be added", () => {
 test("a sample quest has no Edit or Delete, and Delete calls deleteQuest by id", () => {
   open([quest("q_sample01", { sample: true }), quest("q_bbbbbbbb")]);
   expect(screen.queryByLabelText("Edit q_sample01")).toBeNull();
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
   fireEvent.click(screen.getByLabelText("Delete q_bbbbbbbb"));
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("q_bbbbbbbb"));
   expect(deleteQuest).toHaveBeenCalledWith("q_bbbbbbbb");
+  confirm.mockRestore();
+});
+
+test("Delete does nothing when the user cancels the confirm", () => {
+  open([quest("q_bbbbbbbb")]);
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent.click(screen.getByLabelText("Delete q_bbbbbbbb"));
+  expect(confirm).toHaveBeenCalled();
+  expect(deleteQuest).not.toHaveBeenCalled();
+  confirm.mockRestore();
 });

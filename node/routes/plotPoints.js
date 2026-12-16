@@ -1,7 +1,7 @@
 import { readFile, readFileNow, writeFileNow, withWriteLock } from "../utils/fileHelpers.js";
 import { FilePaths, ApiPaths } from "../utils/constants.js";
 import { validateResourceBody } from '../utils/validator.js';
-import { checkGameStatePointers } from "../utils/worldValidator.js";
+import { checkGameStatePointers, validateGameState } from "../utils/worldValidator.js";
 import { applyGameState } from "./gameState.js";
 
 export default function register(app) {
@@ -28,11 +28,14 @@ export default function register(app) {
     if (invalid) return res.status(400).json({ ok: false, message: invalid });
     try {
       const bad = await withWriteLock(async () => {
-        const problem = checkGameStatePointers(await readFileNow(FilePaths.FilePath_GameState), req.body);
+        const state = await readFileNow(FilePaths.FilePath_GameState);
+        if (validateGameState(state)) return { stored: true };
+        const problem = checkGameStatePointers(state, req.body);
         if (problem) return problem;
         await writeFileNow(FilePaths.FilePath_PlotPoints, req.body);
         return null;
       });
+      if (bad?.stored) return res.status(500).json({ ok: false, message: "The stored game state is invalid, so plot points cannot be checked against it. Reset gamestate.json (delete node/data/live/gamestate.json and restart the server)." });
       if (bad) return res.status(409).json({ ok: false, message: `${bad} Clear it in the game state first.` });
       res.json({ ok: true, message: "Plot points saved successfully" });
     } catch (err) {

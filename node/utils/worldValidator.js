@@ -5,7 +5,7 @@ import { GameStateLimits as G, QuestLimits as Q } from "./constants.js";
 export const QuestStates = ["Inactive", "Active", "Completed", "Failed"];
 export const ObjectiveStates = ["pending", "done", "failed"];
 const Sources = ["user", "ai"];
-const RevMax = 1_000_000_000;
+export const RevMax = 1_000_000_000;
 const PlotPointIdPattern = /^pp_[A-Za-z0-9]{8}$/;
 const QuestIdPattern = /^q_[A-Za-z0-9]{8}$/;
 const ObjectiveIdPattern = /^o_[A-Za-z0-9]{8}$/;

@@ -5,19 +5,26 @@ import { GameStateLimits } from "../utils/constants"
 const nameOf = (plotPoints, id) => plotPoints.find((p) => p.id === id)?.name
 
 // Read-only view of the scene (V2_UI §2): time, day, year, location, present characters (at most 6), active quests (at most 5). Can be collapsed.
-export function WorldPanel ({ gameState, plotPoints, quests, onEdit }) {
+export function WorldPanel ({ gameState, status = "ready", onRetry, plotPoints, quests, onEdit }) {
   const [collapsed, setCollapsed] = useState(false)
   const present = gameState.presentCharacterIds.map((id) => nameOf(plotPoints, id)).filter(Boolean).slice(0, GameStateLimits.presentMax)
   const active = quests.filter((q) => q.state === QuestStateEnum.ACTIVE && !q.sample).slice(0, 5)
   return (
     <aside className="world-panel" aria-label="World">
       <button onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>{collapsed ? "Show world" : "Hide world"}</button>
-      {!collapsed && (
+      {!collapsed && status === "loading" && <span>Loading the world…</span>}
+      {!collapsed && status === "error" && (
+        <>
+          <span role="alert">Could not load the world</span>
+          <button onClick={onRetry}>Retry</button>
+        </>
+      )}
+      {!collapsed && status === "ready" && (
         <>
           <span>Time: {gameState.timeOfDay || "-"}</span>
           <span>Day: {gameState.day || "-"}</span>
           <span>Year: {gameState.year || "-"}</span>
-          <span>Location: {nameOf(plotPoints, gameState.currentLocationId) || "None"}</span>
+          <span>Location: {nameOf(plotPoints, gameState.currentLocationId) || "No location yet"}</span>
           <span>Present: {present.length ? present.join(", ") : "Nobody"}</span>
           <span>Active quests: {active.length ? active.map((q) => q.name).join(", ") : "None"}</span>
           <button onClick={onEdit}>Edit</button>

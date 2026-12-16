@@ -4,7 +4,7 @@
 //   quests:    { id, name, description, status, objectives: [{ name, completed }], sample? } ->
 //              { id: "q_...", rev: 1, name, description, state, objectives: [{ id: "o_...", text, state }], locked: false, sample?, source: "user" }
 //              status Active -> Active, Inactive -> Inactive, Finished -> Completed; completed true -> done, false -> pending.
-// Nothing is dropped. A file that does not fit (unknown status, text over its limit) is left untouched and reported; the exit code is 1.
+// Only the known fields are copied; any other field on an old quest or old game state is dropped. A file that does not fit (unknown status, text over its limit) is left untouched and reported; the exit code is 1.
 // Quests that already have a `state` are kept as they are. The new files are checked with the server's validators before they are written.
 // Usage: node exec/convert-gamestate-quests.mjs <dataDir>      (idempotent; back the folder up first)
 import fs from "node:fs";

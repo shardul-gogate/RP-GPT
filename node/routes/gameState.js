@@ -1,7 +1,7 @@
 import { readFile, readFileNow, writeFileNow, withWriteLock } from "../utils/fileHelpers.js";
 import { FilePaths, ApiPaths } from "../utils/constants.js";
 import { validateResourceBody } from '../utils/validator.js';
-import { checkGameStatePointers } from "../utils/worldValidator.js";
+import { checkGameStatePointers, RevMax } from "../utils/worldValidator.js";
 
 // Checks a game state write against the stored revision and the plot points, then writes it with revision + 1.
 // Must run inside withWriteLock. Returns { saved } or { status, message }.
@@ -10,6 +10,7 @@ export const applyGameState = async (body, plotPoints) => {
   if (body.revision !== current.revision) {
     return { status: 409, message: "The game state changed since you loaded it. It was reloaded; make your change again." };
   }
+  if (current.revision >= RevMax) return { status: 500, message: "The game state revision is at its limit and cannot go up. Reset gamestate.json (delete node/data/live/gamestate.json and restart the server)." };
   const bad = checkGameStatePointers(body, plotPoints);
   if (bad) return { status: 400, message: bad };
   const saved = { ...body, revision: current.revision + 1 };

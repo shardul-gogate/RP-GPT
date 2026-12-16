@@ -59,7 +59,7 @@ export default function QuestsModal ({ closeModal, quests, saveQuest, deleteQues
                 quest={quest}
                 disabled={!!editing}
                 onEdit={() => setEditing({ quest, isNew: false })}
-                onDelete={() => deleteQuest(quest.id)}
+                onDelete={() => { if (window.confirm(`Delete "${quest.name}"? This cannot be undone.`)) deleteQuest(quest.id) }}
               />
             )
           ))}

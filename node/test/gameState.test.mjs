@@ -94,6 +94,25 @@ test("a write with an old revision gets 409 and writes nothing", async () => {
   assert.equal((await app.call("POST", "/api/gamestate", gameState({ day: "again", revision: 2 }))).status, 200);
 });
 
+test("a stored revision at the limit is refused with 500 and a reset message, nothing written", async () => {
+  await reset([loc, mira, tom], { revision: 1_000_000_000 });
+  const before = fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8");
+  const r = await app.call("POST", "/api/gamestate", gameState({ day: "x", revision: 1_000_000_000 }));
+  assert.equal(r.status, 500);
+  assert.match(r.body.message, /limit.*Reset gamestate\.json/);
+  assert.equal(fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8"), before);
+});
+
+test("an invalid stored game state makes the plot point route answer 500 with a reset message, nothing written", async () => {
+  await reset();
+  fs.writeFileSync(path.join(LiveDir, "gamestate.json"), JSON.stringify({ dayAndDate: "old", timeOfDay: "x" }));
+  const plotBefore = fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8");
+  const r = await app.call("POST", "/api/plotpoints", [loc, mira]);
+  assert.equal(r.status, 500);
+  assert.match(r.body.message, /Reset gamestate\.json/);
+  assert.equal(fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8"), plotBefore);
+});
+
 test("two writes with the same revision: exactly one wins", async () => {
   await reset();
   const both = await Promise.all(["a", "b"].map((day) => app.call("POST", "/api/gamestate", gameState({ day }))));
