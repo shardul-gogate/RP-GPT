@@ -21,6 +21,19 @@ const validateChatBody = (model, messages, options) => {
   if (options !== undefined && !isObject(options)) return 'options must be an object.';
   return null;
 };
+// Only the options the Settings screen can set; wrong types are dropped, not rejected.
+const IntOptions = ['num_ctx', 'num_predict', 'top_k', 'repeat_last_n', 'seed'];
+const NumOptions = ['temperature', 'top_p', 'repeat_penalty'];
+const cleanOptions = (options) => {
+  if (!isObject(options)) return undefined;
+  const out = {};
+  for (const k of IntOptions) if (Number.isInteger(options[k])) out[k] = options[k];
+  for (const k of NumOptions) if (Number.isFinite(options[k])) out[k] = options[k];
+  const { stop } = options;
+  if (typeof stop === 'string') out.stop = stop;
+  else if (Array.isArray(stop) && stop.every((x) => typeof x === 'string')) out.stop = stop;
+  return out;
+};
 const validStreamId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 100;
 
 // client and healthTimeoutMs are injectable so tests need no network.
@@ -79,6 +92,13 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
 
+      // Client left (refresh, closed tab): stop Ollama and free the streamId. A finished response is left alone.
+      res.on('close', () => {
+        if (res.writableFinished) return;
+        entry.stopped = true;
+        entry.stream?.abort();
+      });
+
       const stream = await start();
       entry.stream = stream;
       if (entry.stopped) stream.abort();
@@ -110,7 +130,7 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
 
   app.post(ApiPaths.Api_Ollama_Generate_Stream, (req, res) => {
     const { prompt, model, system, options } = req.body ?? {};
-    return runStream(req, res, () => ollama.generate({ model, prompt, system, options, stream: true, think: false }));
+    return runStream(req, res, () => ollama.generate({ model, prompt, system, options: cleanOptions(options), stream: true, think: false }));
   });
 
   // Story turns: roles in, newline-delimited chunks out ({ message: { content }, done }). Thinking text is dropped.
@@ -120,7 +140,7 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
     if (invalid) return res.status(400).json({ ok: false, message: invalid });
     return runStream(
       req, res,
-      () => ollama.chat({ model, messages, options, stream: true, think: false }),
+      () => ollama.chat({ model, messages: messages.map(({ role, content }) => ({ role, content })), options: cleanOptions(options), stream: true, think: false }),
       (chunk) => {
         if (!chunk?.message || !('thinking' in chunk.message)) return chunk;
         const { thinking: _dropped, ...message } = chunk.message;

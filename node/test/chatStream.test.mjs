@@ -1,6 +1,7 @@
 // V2-S2b: POST /api/ollama/chat-stream (roles in, newline-delimited chunks out, think:false, Stop, redaction) and replyLength.
-import { startApp, cleanup } from "./helpers.mjs";
+import { startApp, cleanup, SeedDir } from "./helpers.mjs";
 import test, { after } from "node:test";
+import fs from "node:fs";
 import assert from "node:assert/strict";
 
 let lastCall = null;
@@ -83,7 +84,7 @@ test("hostile or malformed bodies give a JSON 400 and never reach Ollama", async
   assert.equal(lastCall, null);
 });
 
-test("Stop ends only its own chat stream; a running streamId cannot be reused", async () => {
+test("Stop ends only its own chat stream; a running streamId cannot be reused", { timeout: 5000 }, async () => {
   behaviour = "hold";
   streams.current = mkStream([{ message: { role: "assistant", content: "a" }, done: false }]);
   const a = streams.current;
@@ -128,4 +129,74 @@ test("settings: replyLength accepts normal and short, and may be absent; anythin
     assert.equal(r.status, 400, String(replyLength));
     assert.match(r.body.message, /replyLength/);
   }
+});
+
+test("a history with an assistant turn is accepted and forwarded in order (S1)", async () => {
+  behaviour = "ok";
+  const history = [{ role: "system", content: "rules" }, { role: "user", content: "hi" }, { role: "assistant", content: "Hello" }, { role: "user", content: "go on" }];
+  streams.current = mkStream([{ message: { role: "assistant", content: "x" }, done: true }]);
+  const r = await chat({ streamId: "h1", model: "m", messages: history });
+  assert.equal(r.status, 200);
+  await r.text();
+  assert.deepEqual(lastCall.messages, history);
+});
+
+test("only role and content are forwarded per message (N2)", async () => {
+  behaviour = "ok";
+  streams.current = mkStream([{ message: { role: "assistant", content: "x" }, done: true }]);
+  const r = await chat({ streamId: "n2a", model: "m", messages: [{ role: "user", content: "hi", images: ["AAAA"], tool_calls: [{}], extra: 1 }] });
+  assert.equal(r.status, 200);
+  await r.text();
+  assert.deepEqual(lastCall.messages, [{ role: "user", content: "hi" }]);
+});
+
+test("only known options with the right type are forwarded; the rest are dropped, not rejected (N2)", async () => {
+  behaviour = "ok";
+  streams.current = mkStream([{ message: { role: "assistant", content: "x" }, done: true }]);
+  const options = { num_ctx: 4096, num_predict: "abc", temperature: 0.5, top_p: "x", top_k: 1.5, repeat_penalty: 1.1, repeat_last_n: 64, seed: 7, stop: ["END"], format: "json", keep_alive: 5, stop2: 1 };
+  const r = await chat({ streamId: "n2b", model: "m", messages, options });
+  assert.equal(r.status, 200);
+  await r.text();
+  assert.deepEqual(lastCall.options, { num_ctx: 4096, repeat_last_n: 64, seed: 7, temperature: 0.5, repeat_penalty: 1.1, stop: ["END"] });
+  streams.current = mkStream([{ message: { role: "assistant", content: "x" }, done: true }]);
+  await (await chat({ streamId: "n2c", model: "m", messages, options: { stop: [1] } })).text();
+  assert.deepEqual(lastCall.options, {});
+});
+
+const waitFor = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 20)); };
+
+test("a client that disconnects mid-stream aborts upstream and frees the streamId (N1)", { timeout: 5000 }, async () => {
+  behaviour = "hold";
+  streams.current = mkStream([{ message: { role: "assistant", content: "a" }, done: false }]);
+  const s = streams.current;
+  const ac = new AbortController();
+  const r = await fetch(`${app.base}/api/ollama/chat-stream`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ streamId: "dc1", model: "m", messages }), signal: ac.signal });
+  await r.body.getReader().read();
+  ac.abort();
+  await waitFor(() => s.aborted);
+  assert.equal(s.aborted, true);
+  const o = console.error; console.error = () => {};
+  try {
+    behaviour = "ok";
+    streams.current = mkStream([{ message: { role: "assistant", content: "b" }, done: true }]);
+    const again = await chat({ streamId: "dc1", model: "m", messages });
+    assert.equal(again.status, 200, "streamId is free again");
+    await again.text();
+  } finally { console.error = o; behaviour = "ok"; }
+});
+
+test("a normal completion is not aborted by the disconnect hook (N1)", { timeout: 5000 }, async () => {
+  behaviour = "ok";
+  streams.current = mkStream([{ message: { role: "assistant", content: "a" }, done: false }, { message: { role: "assistant", content: "" }, done: true }]);
+  const s = streams.current;
+  const r = await chat({ streamId: "ok1", model: "m", messages });
+  const out = lines(await r.text());
+  assert.equal(out.at(-1).done, true);
+  await new Promise((r2) => setTimeout(r2, 100));
+  assert.equal(s.aborted, false);
+});
+
+test("the seed rules do not say 'exactly one paragraph', which conflicts with short (N5)", () => {
+  const seed = JSON.parse(fs.readFileSync(`${SeedDir}/ollamasettings.json`, "utf8"));
+  assert.ok(!/exactly one paragraph/i.test(seed.systemInstructions));
 });
