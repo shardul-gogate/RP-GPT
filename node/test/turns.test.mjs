@@ -234,12 +234,18 @@ test("conversion script: run through a symlinked path it still converts (no sile
     assert.match(r.stdout, /converted progress\.json/);
   }
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, "live", "progress.json"), "utf8")).turns.length, 2);
-  // the two other converters share the guard: with no folder they must print usage, not exit 0 silently
-  for (const name of ["convert-plotpoints.mjs", "convert-gamestate-quests.mjs"]) {
-    const r = spawnSync(process.execPath, [path.join(link, name)], { encoding: "utf8" });
-    assert.equal(r.status, 1, name);
-    assert.match(r.stderr, /Usage/, name);
-  }
+  // the two other converters share the guard: run through the symlink they must really convert, not exit 0 silently
+  fs.writeFileSync(path.join(d, "live", "plotpoints.json"), JSON.stringify([{ id: "1", description: "A tale.", triggers: ["x"] }]));
+  fs.writeFileSync(path.join(d, "live", "gamestate.json"), JSON.stringify({ dayAndDate: "Monday", timeOfDay: "Morning" }));
+  fs.writeFileSync(path.join(d, "live", "quests.json"), "[]");
+  const pp = spawnSync(process.execPath, [path.join(link, "convert-plotpoints.mjs"), d], { encoding: "utf8" });
+  assert.equal(pp.status, 0, pp.stderr);
+  assert.match(pp.stdout, /1 old plot point\(s\) -> 1 item\(s\)/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, "live", "plotpoints.json"), "utf8"))[0].type, "story_byte");
+  const gs = spawnSync(process.execPath, [path.join(link, "convert-gamestate-quests.mjs"), d], { encoding: "utf8" });
+  assert.equal(gs.status, 0, gs.stderr);
+  assert.match(gs.stdout, /gamestate\.json: converted/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, "live", "gamestate.json"), "utf8")).day, "Monday");
 });
 
 test("conversion script: a folder it cannot express stays untouched, is reported, exit code 1; other folders still convert", () => {
