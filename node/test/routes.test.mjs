@@ -9,8 +9,8 @@ before(async () => { app = await startApp(); });
 after(() => { app.close(); cleanup(); });
 
 const resources = [
-  ["/api/plotpoints", "plotpoints.json", [{ description: "d", triggers: ["t"] }]],
-  ["/api/quests", "quests.json", [{ name: "q", objectives: [] }]],
+  ["/api/plotpoints", "plotpoints.json", [{ id: "p1", description: "d", triggers: ["t"] }]],
+  ["/api/quests", "quests.json", [{ id: "q1", name: "q", objectives: [] }]],
   ["/api/gamestate", "gamestate.json", { dayAndDate: "Mon", timeOfDay: "noon" }],
   ["/api/progress", "progress.json", ["m1", "m2"]],
   ["/api/settings", "ollamasettings.json", { ollamaModel: "x" }],
@@ -47,16 +47,16 @@ for (const [url, file, payload] of resources) {
 }
 
 test("fullsave then loadgame round-trips all game files", async () => {
-  await app.call("POST", "/api/quests", [{ name: "saved" }]);
+  await app.call("POST", "/api/quests", [{ id: "i", name: "saved" }]);
   await app.call("POST", "/api/progress", ["saved msg"]);
   assert.equal((await app.call("POST", "/api/fullsave", { gameName: "g1" })).body.ok, true);
   assert.ok(fs.existsSync(path.join(DataDir, "saved_games", "g1", "quests.json")));
 
-  await app.call("POST", "/api/quests", [{ name: "changed" }]);
+  await app.call("POST", "/api/quests", [{ id: "i", name: "changed" }]);
   await app.call("POST", "/api/progress", ["changed msg"]);
   const load = await app.call("POST", "/api/loadgame", { gameName: "g1" });
   assert.equal(load.body.ok, true);
-  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ name: "saved" }]);
+  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ id: "i", name: "saved" }]);
   assert.deepEqual((await app.call("GET", "/api/progress")).body.data, ["saved msg"]);
 });
 
@@ -73,29 +73,29 @@ test("fullsave and loadgame reject bad names with 400 and write nothing outside"
 });
 
 test("loadgame of an unknown save gives 404 and leaves live data unchanged", async () => {
-  await app.call("POST", "/api/quests", [{ name: "keep" }]);
+  await app.call("POST", "/api/quests", [{ id: "i", name: "keep" }]);
   const o = console.error; console.error = () => {};
   try {
     const { status, body } = await app.call("POST", "/api/loadgame", { gameName: "missing" });
     assert.equal(status, 404);
     assert.equal(body.ok, false);
   } finally { console.error = o; }
-  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ name: "keep" }]);
+  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ id: "i", name: "keep" }]);
 });
 
 test("loadgame loads a pre-S7 save (files directly in the save folder) into live/", async () => {
   const dir = path.join(DataDir, "saved_games", "old-style");
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ["gamestate", "plotpoints", "progress", "quests", "ollamasettings", "summary"]) fs.writeFileSync(path.join(dir, `${f}.json`), f === "quests" ? '["pre-s7"]' : "[]");
+  for (const f of ["gamestate", "plotpoints", "progress", "quests", "ollamasettings", "summary"]) fs.writeFileSync(path.join(dir, `${f}.json`), f === "quests" ? '[{"id":"q","name":"pre-s7"}]' : f === "ollamasettings" ? '{"ollamaModel":"x"}' : f === "gamestate" ? '{"a":1}' : "[]");
   assert.equal((await app.call("POST", "/api/loadgame", { gameName: "old-style" })).body.ok, true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(LiveDir, "quests.json"), "utf8")), ["pre-s7"]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(LiveDir, "quests.json"), "utf8")), [{ id: "q", name: "pre-s7" }]);
   assert.equal(fs.existsSync(path.join(DataDir, "quests.json")), false, "nothing written to the legacy location");
 });
 
 test("fullsave reads from live/, not from a legacy file in the data root", async () => {
   fs.writeFileSync(path.join(DataDir, "quests.json"), '["legacy-decoy"]');
-  await app.call("POST", "/api/quests", [{ name: "live-value" }]);
+  await app.call("POST", "/api/quests", [{ id: "i", name: "live-value" }]);
   assert.equal((await app.call("POST", "/api/fullsave", { gameName: "from-live" })).body.ok, true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DataDir, "saved_games", "from-live", "quests.json"), "utf8")), [{ name: "live-value" }]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DataDir, "saved_games", "from-live", "quests.json"), "utf8")), [{ id: "i", name: "live-value" }]);
   fs.rmSync(path.join(DataDir, "quests.json"));
 });

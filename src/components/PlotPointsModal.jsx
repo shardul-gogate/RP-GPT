@@ -5,23 +5,23 @@ import { IconButton } from "./IconButton"
 
 export default function PlotPointsModal ({ closeModal, plotPoints, addPlotPoint, updatePlotPoint, deletePlotPoint }) {
   const [isEditing, setIsEditing] = useState(false)
-  const [editingIndex, setEditingIndex] = useState(null)
+  const [editingId, setEditingId] = useState(null)
   const [filter, setFilter] = useState('')
 
-  const editPlotPoint = (index) => {
+  const editPlotPoint = (id) => {
     setIsEditing(true)
-    setEditingIndex(index)
+    setEditingId(id)
   }
 
   const handleEdit = (plotPoint) => {
-    updatePlotPoint(editingIndex, plotPoint)
+    updatePlotPoint(editingId, plotPoint)
     setIsEditing(false)
-    setEditingIndex(null)
+    setEditingId(null)
   }
 
   const cancelEdit = () => {
     setIsEditing(false)
-    setEditingIndex(null)
+    setEditingId(null)
   }
 
   return (
@@ -40,24 +40,24 @@ export default function PlotPointsModal ({ closeModal, plotPoints, addPlotPoint,
         />
         <div className="cards-grid">
           {
-            plotPoints.map((plotPoint, index) => (
+            plotPoints.map((plotPoint) => (
               (
                 plotPoint.description.toLowerCase().includes(filter.toLowerCase())
                 || plotPoint.triggers.join(", ").toLowerCase().includes(filter.toLowerCase())) && (
-                isEditing && editingIndex === index ? (
+                isEditing && editingId === plotPoint.id ? (
                   <EditPlotPointCard
-                    key={index}
+                    key={plotPoint.id}
                     plotPoint={plotPoint}
                     handleEdit={handleEdit}
                     cancelEdit={cancelEdit}
                   />
                 ) : (
                   <PlotPointCard
-                    key={index}
+                    key={plotPoint.id}
                     plotPoint={plotPoint}
-                    addPlotPoint={() => addPlotPoint(index + 1)}
-                    editPlotPoint={() => editPlotPoint(index)}
-                    deletePlotPoint={() => deletePlotPoint(index)}
+                    addPlotPoint={() => addPlotPoint(plotPoint.id)}
+                    editPlotPoint={() => editPlotPoint(plotPoint.id)}
+                    deletePlotPoint={() => deletePlotPoint(plotPoint.id)}
                   />
                 )
               )

@@ -97,7 +97,7 @@ test("Load during a running generation stops it and ignores late chunks", async 
 
   server[ApiPaths.Api_Progress] = ["loaded story"];
   await loadGame();
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, {}));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, { streamId: expect.any(String) }));
   await waitFor(() => expect(screen.queryByText(/partial/)).toBeNull());
 
   act(() => emit(" late"));
@@ -148,5 +148,57 @@ describe("Ollama banner", () => {
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     await screen.findByRole("alert");
     expect(screen.getByText(/Error: fetch failed/)).toBeTruthy();
+  });
+});
+
+describe("transcript autosave", () => {
+  const send = async (text = "go") => {
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: text } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+  };
+  const progressPosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Progress);
+
+  test("the full transcript is saved after a generation ends, and not before", async () => {
+    let emit; let finish;
+    api.postStream.mockImplementation((_u, _d, onChunk) => {
+      emit = (o) => onChunk(JSON.stringify(o) + "\n");
+      return new Promise((resolve) => { finish = resolve; });
+    });
+    render(<GameMaster />);
+    await screen.findByText(/old story/);
+    await send();
+    await waitFor(() => expect(api.postStream).toHaveBeenCalled());
+    act(() => emit({ response: "The reply" }));
+    await screen.findByText(/The reply/);
+    expect(progressPosts()).toHaveLength(0);
+    await act(async () => { emit({ done: true }); finish(); });
+    await waitFor(() => expect(progressPosts()).toHaveLength(1));
+    expect(progressPosts()[0][1]).toEqual(["old story", "go", "The reply"]);
+  });
+
+  test("a failed generation is not saved", async () => {
+    api.postStream.mockRejectedValue(new Error("fetch failed"));
+    render(<GameMaster />);
+    await screen.findByText(/old story/);
+    await send();
+    await screen.findByText(/Error: fetch failed/);
+    await act(async () => {});
+    expect(progressPosts()).toHaveLength(0);
+  });
+
+  test("a generation cut off by a Load does not overwrite the loaded game", async () => {
+    let finish;
+    api.postStream.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    render(<GameMaster />);
+    await screen.findByText(/old story/);
+    await screen.findByText("Old day");
+    await send();
+    await waitFor(() => expect(api.postStream).toHaveBeenCalled());
+    server[ApiPaths.Api_Progress] = ["loaded story"];
+    await loadGame();
+    await act(async () => { finish(); });
+    await act(async () => {});
+    expect(progressPosts()).toHaveLength(0);
   });
 });

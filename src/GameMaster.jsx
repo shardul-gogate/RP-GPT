@@ -27,7 +27,14 @@ import SummaryModal from "./components/SummaryModal";
 
 export default function GameMaster() {
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessagesState] = useState([]);
+  // Always the latest transcript, so the autosave after a generation does not wait for a render.
+  const messagesRef = useRef([]);
+  const setMessages = useCallback((update) => {
+    const next = typeof update === "function" ? update(messagesRef.current) : update;
+    messagesRef.current = next;
+    setMessagesState(next);
+  }, []);
   const [latestSummary, setLatestSummary] = useState("");
 
   // Bumped when a load starts; results of older generations/summaries are dropped.
@@ -36,7 +43,7 @@ export default function GameMaster() {
 
   const refetchMessages = useCallback(
     () => api.get(ApiPaths.Api_Progress).then((data) => setMessages(data)).catch(() => {}),
-    []
+    [setMessages]
   );
   useEffect(() => { refetchMessages(); }, [refetchMessages]);
 
@@ -103,6 +110,10 @@ export default function GameMaster() {
     const id = ++generationRef.current;
     generateStream(builtPrompt, settings, (data) => {
       if (id === generationRef.current) handleStream(data);
+    }).then((ok) => {
+      // Autosave the transcript once a generation has finished or been stopped. Skip a failed one (its text is
+      // only an error line) and a stale one (a Load or a newer generation took over).
+      if (ok && id === generationRef.current) saveHistory(messagesRef.current);
     });
   };
   

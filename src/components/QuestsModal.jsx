@@ -7,23 +7,23 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 export default function QuestsModal ({ closeModal, quests, addNewQuest, updateQuest, deleteQuests }) {
   const [isEditing, setIsEditing] = useState(false)
-  const [editingIndex, setEditingIndex] = useState(null)
+  const [editingId, setEditingId] = useState(null)
   const [filter, setFilter] = useState('')
 
-  const editQuest = (index) => {
+  const editQuest = (id) => {
     setIsEditing(true)
-    setEditingIndex(index)
+    setEditingId(id)
   }
 
   const handleEdit = (quest) => {
-    updateQuest(editingIndex, quest)
+    updateQuest(editingId, quest)
     setIsEditing(false)
-    setEditingIndex(null)
+    setEditingId(null)
   }
 
   const cancelEdit = () => {
     setIsEditing(false)
-    setEditingIndex(null)
+    setEditingId(null)
   }
 
   return (
@@ -42,22 +42,22 @@ export default function QuestsModal ({ closeModal, quests, addNewQuest, updateQu
         />
         <div className="cards-grid">
           {
-            quests.map((quest, index) => (
+            quests.map((quest) => (
               (quest.name.toLowerCase().includes(filter.toLowerCase()) || quest.description.toLowerCase().includes(filter.toLowerCase())) && (
-                isEditing && editingIndex === index ? (
+                isEditing && editingId === quest.id ? (
                   <EditQuestCard
-                    key={index}
+                    key={quest.id}
                     quest={quest}
                     handleEdit={handleEdit}
                     cancelEdit={cancelEdit}
                   />
                 ) : (
                   <QuestCard
-                    key={index}
+                    key={quest.id}
                     quest={quest}
-                    addNewQuest={() => addNewQuest(index + 1)}
-                    editQuest={() => editQuest(index)}
-                    deleteQuest={() => deleteQuests(index)}
+                    addNewQuest={() => addNewQuest(quest.id)}
+                    editQuest={() => editQuest(quest.id)}
+                    deleteQuest={() => deleteQuests(quest.id)}
                   />
                 )
               )

@@ -1,7 +1,6 @@
 import { buildGamePrompt, buildSummary, buildSummaryPrompt, getContextMessages, getTriggeredPlotPoints } from "./prompt";
 import { QuestStatusEnum } from "./enums";
 
-beforeEach(() => jest.spyOn(console, "log").mockImplementation(() => {}));
 afterEach(() => jest.restoreAllMocks());
 
 const words = (n, w = "w") => Array(n).fill(w).join(" ");
@@ -127,4 +126,11 @@ describe("buildGamePrompt", () => {
     expect(p2).toContain("mid");
     expect(p2).not.toContain("old");
   });
+});
+
+test("building a prompt writes nothing to the console", () => {
+  const log = jest.spyOn(console, "log").mockImplementation(() => {});
+  buildGamePrompt([], ["hello"], [], [], { dayAndDate: "d", timeOfDay: "t" });
+  expect(log).not.toHaveBeenCalled();
+  log.mockRestore();
 });

@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "../utils/fileHelpers.js";
 import { FilePaths, ApiPaths } from "../utils/constants.js";
+import { validateResourceBody } from '../utils/validator.js';
 
 export default function register(app) {
   app.get(ApiPaths.Api_Quests, async (req, res) => {
@@ -20,6 +21,8 @@ export default function register(app) {
   });
 
   app.post(ApiPaths.Api_Quests, async (req, res) => {
+    const invalid = validateResourceBody('quests', req.body);
+    if (invalid) return res.status(400).json({ ok: false, message: invalid });
     try {
       await writeFile(FilePaths.FilePath_Quests, req.body);
       res.json({ ok: true, message: "Quests saved successfully" });

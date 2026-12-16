@@ -16,7 +16,7 @@ beforeEach(() => {
 const mkSave = (name, mtime) => {
   const dir = path.join(Saves, name);
   fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, "quests.json"), JSON.stringify([{ name }]));
+  fs.writeFileSync(path.join(dir, "quests.json"), JSON.stringify([{ id: "i", name }]));
   if (mtime) for (const p of [path.join(dir, "quests.json"), dir]) fs.utimesSync(p, mtime, mtime);
 };
 // A directory outside saved_games, for symlink tests.
@@ -73,8 +73,8 @@ test("rename onto an existing save is refused and both saves stay intact", async
   const { status, body } = await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "b" });
   assert.equal(status, 409);
   assert.equal(body.ok, false);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(Saves, "a", "quests.json"))), [{ name: "a" }]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(Saves, "b", "quests.json"))), [{ name: "b" }]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(Saves, "a", "quests.json"))), [{ id: "i", name: "a" }]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(Saves, "b", "quests.json"))), [{ id: "i", name: "b" }]);
 });
 
 test("rename onto itself is refused", async () => {
@@ -133,12 +133,12 @@ test("delete and rename of a symlink do not follow or remove it", async () => {
 });
 
 test("a renamed save can still be loaded", async () => {
-  await app.call("POST", "/api/quests", [{ name: "kept" }]);
+  await app.call("POST", "/api/quests", [{ id: "i", name: "kept" }]);
   await app.call("POST", "/api/fullsave", { gameName: "a" });
   await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "b" });
-  await app.call("POST", "/api/quests", [{ name: "changed" }]);
+  await app.call("POST", "/api/quests", [{ id: "i", name: "changed" }]);
   assert.equal((await app.call("POST", "/api/loadgame", { gameName: "b" })).body.ok, true);
-  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ name: "kept" }]);
+  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [{ id: "i", name: "kept" }]);
 });
 
 test("fullsave and loadgame refuse a symlink and write nothing outside saved_games", async () => {

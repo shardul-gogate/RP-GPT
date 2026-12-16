@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 
 export const getGameFilesToCopy = () => {
     return [
@@ -37,7 +38,18 @@ export const ensureDataFiles = (dataDir, seedDir) => {
 
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
-export const readFile = async (filePath) => {
+// One in-process queue for everything that changes live/: file writes, Save and the Load Game swap run one at a time,
+// so a write cannot land in a live/ folder that a load is replacing (and a late write cannot undo a load).
+// shortcut: in-process only; a second server process on the same data folder is not covered.
+let writeQueueTail = Promise.resolve();
+export const withWriteLock = (fn) => {
+    const run = writeQueueTail.then(fn);
+    writeQueueTail = run.then(() => {}, () => {});
+    return run;
+};
+
+// Reads wait for a running Load/Save/write, so a GET never sees live/ half swapped. Never call it from inside withWriteLock (it would wait for itself).
+export const readFile = (filePath) => withWriteLock(async () => {
     try {
         const data = await fs.promises.readFile(filePath, 'utf8');
         return JSON.parse(data);
@@ -45,12 +57,18 @@ export const readFile = async (filePath) => {
         console.error(`Error reading file ${filePath}:`, err);
         throw new Error(`Failed to read data from ${filePath}`);
     }
-};
+});
 
-export const writeFile = async (filePath, data) => {
+// Writes to a temp file next to the target, then renames it over the target, so a failed write never leaves a half-written file.
+export const writeFile = (filePath, data) => withWriteLock(() => writeFileNow(filePath, data));
+
+const writeFileNow = async (filePath, data) => {
+    const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     try {
-        await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), 'utf8');
+        await fs.promises.writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+        await fs.promises.rename(tmpPath, filePath);
     } catch (err) {
+        await fs.promises.rm(tmpPath, { force: true }).catch(() => {});
         console.error(`Error writing file ${filePath}:`, err);
         throw new Error(`Failed to write data to ${filePath}`);
     }

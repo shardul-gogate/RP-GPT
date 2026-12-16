@@ -2,12 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import api from '../utils/api';
 import { ApiPaths } from '../utils/constants';
+import { newId } from '../utils/ids';
 
 // reachable: from useOllamaStatus (null unknown, false = banner showing). onGenerateError: called when a generation fails.
 export function useOllama({ reachable = null, onGenerateError } = {}) {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
   const abortControllerRef = useRef(null);
+  const streamIdRef = useRef(null);
   const reachableRef = useRef(reachable);
   const wasDownRef = useRef(false);
   reachableRef.current = reachable;
@@ -28,12 +30,16 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
     }
   }, [reachable]);
 
+  // Resolves true when the generation ended normally or the user stopped it, false when it failed.
   async function generateStream(prompt, settings, onStream) {
     const { ollamaModel, systemInstructions, options } = settings;
     setLoading(true);
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const streamId = newId();
+    streamIdRef.current = streamId;
     const payload = {
+      streamId,
       prompt: prompt,
       model: ollamaModel,
       system: systemInstructions,
@@ -68,21 +74,25 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
       onChunk('\n'); // flush a last line that had no newline
       // A stream that ends without done:true was cut off. A user stop (abort) is not an error.
       if (!sawDone && !controller.signal.aborted) throw new Error('Generation ended early');
+      return true;
     } catch (e) {
       const message = e?.message ?? String(e);
       onStream("Error: " + message);
       // Under the banner the toast would only repeat it.
       if (reachableRef.current !== false) toast.error(message);
       onGenerateError?.();
+      return false;
     } finally {
       setLoading(false);
-      abortControllerRef.current = null;
+      // Only if this run still owns them: Stop then a quick new run must not lose the new run's id.
+      if (abortControllerRef.current === controller) abortControllerRef.current = null;
+      if (streamIdRef.current === streamId) streamIdRef.current = null;
     }
   }
 
   function stopGeneration() {
     abortControllerRef.current?.abort();
-    api.post(ApiPaths.Api_Ollama_Stop, {}).catch(() => {});
+    if (streamIdRef.current) api.post(ApiPaths.Api_Ollama_Stop, { streamId: streamIdRef.current }).catch(() => {});
   }
 
   return { models, generateStream, loading, stopGeneration };

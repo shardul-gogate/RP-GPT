@@ -1,8 +1,9 @@
 import fs from "fs";
 import path from "path";
-import { ApiPaths, LiveDir, SavedGamesDir } from "../utils/constants.js";
-import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks } from "../utils/fileHelpers.js";
-import { validGameName } from "../utils/validator.js";
+import { ApiPaths, LiveDir, SavedGamesDir, SeedDir, DataDir } from "../utils/constants.js";
+import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks, withWriteLock } from "../utils/fileHelpers.js";
+import crypto from "crypto";
+import { validGameName, validateResourceBody, resourceForFile } from "../utils/validator.js";
 
 export default function register(app) {
     app.post(ApiPaths.Api_FullSave, async (req, res) => {
@@ -24,13 +25,15 @@ export default function register(app) {
             await makeDirectory(newSaveDir);
 
             const filesToCopy = getGameFilesToCopy();
-            await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(dataDir, f), path.join(newSaveDir, f)]));
-
-            for (const file of filesToCopy) {
-                const sourcePath = path.join(dataDir, file);
-                const destPath = path.join(newSaveDir, file);
-                await copyFile(sourcePath, destPath);
-            }
+            // Under the write lock so a Load Game cannot swap live/ while it is being copied.
+            await withWriteLock(async () => {
+                await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(dataDir, f), path.join(newSaveDir, f)]));
+                for (const file of filesToCopy) {
+                    const sourcePath = path.join(dataDir, file);
+                    const destPath = path.join(newSaveDir, file);
+                    await copyFile(sourcePath, destPath);
+                }
+            });
 
             res.json({ ok: true, message: `Game saved successfully as '${gameName}'.` });
         } catch (err) {
@@ -58,15 +61,12 @@ export default function register(app) {
             const filesToCopy = getGameFilesToCopy();
             await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(loadDir, f), path.join(dataDir, f)]));
 
-            for (const file of filesToCopy) {
-                const sourcePath = path.join(loadDir, file);
-                const destPath = path.join(dataDir, file);
-                await copyFile(sourcePath, destPath);
-            }
+            await withWriteLock(() => swapInSave(loadDir));
 
             res.json({ ok: true, message: `Game loaded successfully from '${gameName}'.` });
         } catch (err) {
             if (err.code === "ESYMLINK") return res.status(409).json({ ok: false, message: `'${gameName}' contains a symbolic link.` });
+            if (err.code === "EBADSAVE") return res.status(400).json({ ok: false, message: err.message });
             console.error(`Error during load for '${gameName}':`, err);
             res.status(500).json({ ok: false, message: "Failed to load game." });
         }
@@ -176,4 +176,36 @@ const lastModified = async (dir) => {
         }
     }
     return new Date(newest).toISOString();
+};
+
+// All or nothing: every game file is read from the save (or from the seed when the save lacks it, e.g. an older save),
+// checked, and written into a staging folder beside live/. Only then is the staging folder renamed into place,
+// so a failure at any step leaves live/ as it was.
+// shortcut: the two renames are not one atomic step; if the second fails the first is undone. A crash between them leaves live.old-* beside live/.
+const swapInSave = async (loadDir) => {
+    const suffix = `${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
+    const stageDir = path.join(DataDir, `live.new-${suffix}`);
+    const oldDir = path.join(DataDir, `live.old-${suffix}`);
+    try {
+        await fs.promises.mkdir(stageDir);
+        for (const file of getGameFilesToCopy()) {
+            const inSave = path.join(loadDir, file);
+            const source = (await exists(inSave)) ? inSave : path.join(SeedDir, file);
+            const text = await fs.promises.readFile(source, "utf8");
+            let invalid;
+            try { invalid = validateResourceBody(resourceForFile[file], JSON.parse(text)); } catch { invalid = "not valid JSON."; }
+            if (invalid) throw Object.assign(new Error(`Save has an invalid ${file}: ${invalid}`), { code: "EBADSAVE" });
+            await fs.promises.writeFile(path.join(stageDir, file), text, "utf8");
+        }
+        await fs.promises.rename(LiveDir, oldDir);
+        try {
+            await fs.promises.rename(stageDir, LiveDir);
+        } catch (err) {
+            await fs.promises.rename(oldDir, LiveDir);
+            throw err;
+        }
+        await fs.promises.rm(oldDir, { recursive: true, force: true }).catch(() => {});
+    } finally {
+        await fs.promises.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+    }
 };
