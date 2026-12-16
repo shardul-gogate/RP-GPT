@@ -3,6 +3,7 @@
 // are kept as `legacyKeywords`. Nothing is dropped: a description over 600 characters is split into several Story Bytes (same keywords).
 // Triggers are trimmed and de-duplicated (the old matcher used the raw string, so a padded trigger such as " the " was narrower than the trimmed one).
 // A trigger that is not a string stops the file. A trigger that does not fit (over 40 characters, or more than 50 of them) stops that file, which is left untouched.
+// Typed items are kept as they are, so a typed item with padded or duplicate list items (from an early build) is not repaired and fails the validator on Load Game; fix such a file by hand.
 // Usage: node exec/convert-plotpoints.mjs <dataDir>      (idempotent; typed items are kept as they are; back the folder up first)
 import fs from "node:fs";
 import path from "node:path";

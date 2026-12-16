@@ -189,6 +189,16 @@ test("a Story Byte without legacyKeywords opens in the editor and saves", async 
   expect(savePlotPoint).toHaveBeenCalledWith(expect.objectContaining({ id: "pp_byte0001" }));
 });
 
+test("the character picker hides characters already chosen", () => {
+  const joss = { ...blankPlotPoint("character"), id: "pp_joss0001", name: "Joss" };
+  open([byte, mira, joss, mill]);
+  fireEvent.click(screen.getByLabelText("Edit The king died."));
+  const picker = screen.getByLabelText("Add character");
+  const names = Array.from(picker.querySelectorAll("option")).map((o) => o.textContent);
+  expect(names).toContain("Joss");
+  expect(names).not.toContain("Mira"); // already on the Story Byte
+});
+
 test("an old-format item without a type or aliases does not crash the list", async () => {
   open([{ ...mill, aliases: undefined }]);
   expect(screen.getByLabelText("Location: Old Mill")).toBeTruthy();
