@@ -32,7 +32,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 |---|---|---|---|---|---|---|---|
 | V2-S1 | Foundations | M | In review | | 2026-12-16 | 2026-12-16 | Includes the file-copy part of B-002. Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Set `Done` once it passes |
 | V2-S3 | Typed plot points | L | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes |
-| V2-S4 | Game state, location, quests | M | Todo | | | | |
+| V2-S4 | Game state, location, quests | M | In review | | 2026-12-16 | | Built on `feature/v2-s04-game-state`, not merged. Gate 4 (manual browser check with Ollama) has not been run; the screens are covered by component tests only. Set `Done` once it passes |
 | V2-S2a | Turn ids and roles | M | Todo | | | | |
 | V2-S2b | Chat API | M | Todo | | | | |
 | V2-S5 | Context builder and prompt preview | L | Todo | | | | |
@@ -145,14 +145,16 @@ Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node
 
 ### V2-S4: Game state, location, quests
 Depends on: V2-S3 · Branch: `feature/v2-s04-game-state` · Spec: STORIES.md V2-S4
-- [ ] Time, day, year, location and present characters edit and persist, and Load Game refreshes them
-- [ ] A pointer to an archived or missing item is rejected
-- [ ] A write with an old `revision` gets 409 and the UI refetches
-- [ ] Quests support Inactive, Active, Completed and Failed; objectives pending, done and failed
-- [ ] Archiving the current location asks first and clears the pointer
-- [ ] The location and time chip shows the current values
-- [ ] The game state editor, the location and time chip and the world panel do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
+- [x] Time, day, year, location and present characters edit and persist, and Load Game refreshes them
+- [x] A pointer to an archived or missing item is rejected
+- [x] A write with an old `revision` gets 409 and the UI refetches
+- [x] Quests support Inactive, Active, Completed and Failed; objectives pending, done and failed
+- [x] Archiving the current location asks first and clears the pointer
+- [x] The location and time chip shows the current values
+- [x] The game state editor, the location and time chip and the world panel do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass
+
+Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node exec/convert-gamestate-quests.mjs node/data` (backup and md5s in `/tmp/rpgpt-live-backup-v2s4`). `gamestate.json` is now the V2 shape (`day` = old `dayAndDate`, which was empty) and the one sample quest is `Completed` (old `Finished`) with `q_`/`o_` ids; the other four files are unchanged (same md5); there is no `node/data/saved_games/`. A second run changed nothing. Gates 1 to 3 and 5 passed; gate 4 was not run, so the Gates item stays open. Location and present characters do not reach the prompt before V2-S5. `POST /api/plotpoints/archive` writes two files in turn (game state first), not one atomic write; V2-S6 replaces it.
 
 ### V2-S2a: Turn ids and roles
 Depends on: V2-S1 · Branch: `feature/v2-s02a-turn-ids` · Spec: STORIES.md V2-S2a
