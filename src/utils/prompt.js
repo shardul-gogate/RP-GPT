@@ -79,7 +79,6 @@ const buildGamePrompt = (summary, messages, quests, plotPoints, gameState) => {
 
   const textToScan = contextMessages + "\n" + latestInput + "\n" + activeQuestsText;
   const triggeredPlotPoints = getTriggeredPlotPoints(plotPoints, textToScan);
-  console.log("# of Triggered Plot Points:", triggeredPlotPoints.length);
   const plotPointText = triggeredPlotPoints.map(plotPoint => `- ${plotPoint.description}`).join("\n");
 
   const sections = [
@@ -92,7 +91,6 @@ const buildGamePrompt = (summary, messages, quests, plotPoints, gameState) => {
   ].filter(Boolean);
 
   const prompt = sections.join("\n\n");
-  console.log(prompt);
   return prompt;
 }
 

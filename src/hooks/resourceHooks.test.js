@@ -15,10 +15,11 @@ beforeEach(() => {
 });
 
 describe("useQuests", () => {
+  const two = [{ id: "qa", name: "a" }, { id: "qb", name: "b" }];
   test("fetches on mount", async () => {
-    api.get.mockResolvedValue([{ name: "q1" }]);
+    api.get.mockResolvedValue([{ id: "q1", name: "q1" }]);
     const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toEqual([{ name: "q1" }]));
+    await waitFor(() => expect(result.current.quests).toEqual([{ id: "q1", name: "q1" }]));
     expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Quests);
   });
   test("a failed fetch leaves the list empty and does not throw", async () => {
@@ -27,45 +28,59 @@ describe("useQuests", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(result.current.quests).toEqual([]);
   });
-  test("updateQuest saves the whole array", async () => {
-    api.get.mockResolvedValue([{ name: "a" }, { name: "b" }]);
+  test("updateQuest edits by id, keeps the id and saves the whole array", async () => {
+    api.get.mockResolvedValue(two);
     const { result } = renderHook(() => useQuests());
     await waitFor(() => expect(result.current.quests).toHaveLength(2));
-    act(() => result.current.updateQuest(1, { name: "B2" }));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [{ name: "a" }, { name: "B2" }]);
+    act(() => result.current.updateQuest("qb", { name: "B2", id: "other" }));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [{ id: "qa", name: "a" }, { id: "qb", name: "B2" }]);
     expect(result.current.quests[1].name).toBe("B2");
   });
-  test("deleteQuest removes and saves", async () => {
-    api.get.mockResolvedValue([{ name: "a" }, { name: "b" }]);
+  test("an edit still hits the same quest after a quest is inserted before it", async () => {
+    api.get.mockResolvedValue(two);
     const { result } = renderHook(() => useQuests());
     await waitFor(() => expect(result.current.quests).toHaveLength(2));
-    act(() => result.current.deleteQuest(0));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [{ name: "b" }]);
+    act(() => result.current.addNewQuest(undefined)); // goes first, so every index moves by one
+    act(() => result.current.updateQuest("qb", { name: "B3" }));
+    const saved = api.post.mock.calls.at(-1)[1];
+    expect(saved.map((q) => q.name)).toEqual(["", "a", "B3"]);
+  });
+  test("deleteQuest removes by id and saves", async () => {
+    api.get.mockResolvedValue(two);
+    const { result } = renderHook(() => useQuests());
+    await waitFor(() => expect(result.current.quests).toHaveLength(2));
+    act(() => result.current.deleteQuest("qa"));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [{ id: "qb", name: "b" }]);
   });
   test("a failed save keeps the local change and leaves no unhandled rejection", async () => {
-    api.get.mockResolvedValue([{ name: "a" }]);
+    api.get.mockResolvedValue([{ id: "qa", name: "a" }]);
     api.post.mockRejectedValue("nope");
     const { result } = renderHook(() => useQuests());
     await waitFor(() => expect(result.current.quests).toHaveLength(1));
     const unhandled = jest.fn();
     process.on("unhandledRejection", unhandled);
-    await act(async () => { result.current.updateQuest(0, { name: "z" }); });
+    await act(async () => { result.current.updateQuest("qa", { name: "z" }); });
     await new Promise((r) => setTimeout(r, 0));
     process.off("unhandledRejection", unhandled);
     expect(api.post).toHaveBeenCalled();
     expect(result.current.quests[0].name).toBe("z");
     expect(unhandled).not.toHaveBeenCalled();
   });
-  test("addNewQuest inserts an active blank quest locally without saving", async () => {
-    api.get.mockResolvedValue([{ name: "a" }]);
+  test("addNewQuest inserts an active blank quest with a new id after the given id, without saving", async () => {
+    api.get.mockResolvedValue(two);
     const { result } = renderHook(() => useQuests());
-    await waitFor(() => expect(result.current.quests).toHaveLength(1));
-    act(() => result.current.addNewQuest(0));
-    expect(result.current.quests[0]).toMatchObject({ name: "", status: "Active" });
+    await waitFor(() => expect(result.current.quests).toHaveLength(2));
+    act(() => result.current.addNewQuest("qa"));
+    expect(result.current.quests.map((q) => q.name)).toEqual(["a", "", "b"]);
+    expect(result.current.quests[1]).toMatchObject({ name: "", status: "Active" });
+    expect(typeof result.current.quests[1].id).toBe("string");
+    expect(result.current.quests[1].id).not.toBe("");
     expect(api.post).not.toHaveBeenCalled();
+    act(() => result.current.addNewQuest("qa"));
+    expect(new Set(result.current.quests.map((q) => q.id)).size).toBe(4);
   });
   test("refetch reloads", async () => {
-    api.get.mockResolvedValueOnce([{ name: "a" }]).mockResolvedValueOnce([{ name: "new" }]);
+    api.get.mockResolvedValueOnce([{ id: "qa", name: "a" }]).mockResolvedValueOnce([{ id: "qn", name: "new" }]);
     const { result } = renderHook(() => useQuests());
     await waitFor(() => expect(result.current.quests[0].name).toBe("a"));
     await act(() => result.current.refetch());
@@ -74,15 +89,34 @@ describe("useQuests", () => {
 });
 
 describe("usePlotPoints", () => {
-  test("fetch on mount, update and delete save the whole array", async () => {
-    api.get.mockResolvedValue([{ description: "x", triggers: [] }, { description: "y", triggers: [] }]);
+  const two = [{ id: "pa", description: "x", triggers: [] }, { id: "pb", description: "y", triggers: [] }];
+  test("fetch on mount; update and delete work by id and save the whole array", async () => {
+    api.get.mockResolvedValue(two);
     const { result } = renderHook(() => usePlotPoints());
     await waitFor(() => expect(result.current.plotPoints).toHaveLength(2));
     expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_PlotPoints);
-    act(() => result.current.updatePlotPoint(0, { description: "X", triggers: ["t"] }));
-    expect(api.post).toHaveBeenLastCalledWith(ApiPaths.Api_PlotPoints, [{ description: "X", triggers: ["t"] }, { description: "y", triggers: [] }]);
-    act(() => result.current.deletePlotPoint(1));
-    expect(api.post).toHaveBeenLastCalledWith(ApiPaths.Api_PlotPoints, [{ description: "X", triggers: ["t"] }]);
+    act(() => result.current.updatePlotPoint("pa", { description: "X", triggers: ["t"] }));
+    expect(api.post).toHaveBeenLastCalledWith(ApiPaths.Api_PlotPoints, [{ id: "pa", description: "X", triggers: ["t"] }, two[1]]);
+    act(() => result.current.deletePlotPoint("pb"));
+    expect(api.post).toHaveBeenLastCalledWith(ApiPaths.Api_PlotPoints, [{ id: "pa", description: "X", triggers: ["t"] }]);
+  });
+  test("an edit still hits the same plot point after one is inserted before it", async () => {
+    api.get.mockResolvedValue(two);
+    const { result } = renderHook(() => usePlotPoints());
+    await waitFor(() => expect(result.current.plotPoints).toHaveLength(2));
+    act(() => result.current.addPlotPoint(undefined));
+    act(() => result.current.updatePlotPoint("pb", { description: "Y2", triggers: [] }));
+    expect(api.post.mock.calls.at(-1)[1].map((p) => p.description)).toEqual(["", "x", "Y2"]);
+  });
+  test("addPlotPoint inserts a blank one with a new id after the given id, without saving", async () => {
+    api.get.mockResolvedValue(two);
+    const { result } = renderHook(() => usePlotPoints());
+    await waitFor(() => expect(result.current.plotPoints).toHaveLength(2));
+    act(() => result.current.addPlotPoint("pa"));
+    expect(result.current.plotPoints.map((p) => p.description)).toEqual(["x", "", "y"]);
+    expect(result.current.plotPoints[1].id).toEqual(expect.any(String));
+    expect(new Set(result.current.plotPoints.map((p) => p.id)).size).toBe(3);
+    expect(api.post).not.toHaveBeenCalled();
   });
 });
 

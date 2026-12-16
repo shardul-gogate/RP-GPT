@@ -107,3 +107,35 @@ test("a stopped generation (abort) is quiet even without done:true", async () =>
   expect(toast.error).not.toHaveBeenCalled();
   expect(onGenerateError).not.toHaveBeenCalled();
 });
+
+test("each generation sends its own stream id, and Stop sends the id of the running one", async () => {
+  const ids = [];
+  api.postStream.mockImplementation((_u, data, _onChunk, signal) => { ids.push(data.streamId); return new Promise((resolve) => signal.addEventListener("abort", () => resolve())); });
+  const { result } = renderHook(() => useOllama({ reachable: true }));
+  for (let i = 0; i < 2; i++) {
+    let p;
+    act(() => { p = result.current.generateStream("p", settings, jest.fn()); });
+    await act(async () => { result.current.stopGeneration(); await p; });
+  }
+  expect(ids[0]).toEqual(expect.any(String));
+  expect(ids[1]).not.toBe(ids[0]);
+  expect(api.post).toHaveBeenNthCalledWith(1, ApiPaths.Api_Ollama_Stop, { streamId: ids[0] });
+  expect(api.post).toHaveBeenNthCalledWith(2, ApiPaths.Api_Ollama_Stop, { streamId: ids[1] });
+});
+
+test("Stop with nothing running sends no request", async () => {
+  const { result } = renderHook(() => useOllama({ reachable: true }));
+  act(() => result.current.stopGeneration());
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+test("generateStream resolves true on a normal end, false on a failure", async () => {
+  api.postStream.mockImplementationOnce(async (_u, _d, onChunk) => { onChunk('{"done":true}\n'); });
+  const { result } = renderHook(() => useOllama({ reachable: true }));
+  let ok;
+  await act(async () => { ok = await result.current.generateStream("p", settings, jest.fn()); });
+  expect(ok).toBe(true);
+  api.postStream.mockRejectedValueOnce(new Error("x"));
+  await act(async () => { ok = await result.current.generateStream("p", settings, jest.fn()); });
+  expect(ok).toBe(false);
+});
