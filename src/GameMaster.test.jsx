@@ -2,6 +2,7 @@ import { render, screen, waitFor, act, fireEvent } from "@testing-library/react"
 import GameMaster from "./GameMaster";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
+import { blankPlotPoint } from "./utils/plotPoints";
 
 jest.mock("./utils/api", () => ({
   __esModule: true,
@@ -10,11 +11,13 @@ jest.mock("./utils/api", () => ({
 
 const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "", summaryInstructions: "", options: {} };
 
+const gs = (extra = {}) => ({ schemaVersion: 2, timeOfDay: "", day: "", year: "", currentLocationId: "", presentCharacterIds: [], revision: 1, ...extra });
+
 let server;
 const resetServer = () => {
   server = {
     [ApiPaths.Api_Progress]: ["old story"],
-    [ApiPaths.Api_GameState]: { dayAndDate: "Old day", timeOfDay: "Old time" },
+    [ApiPaths.Api_GameState]: gs({ day: "Old day", timeOfDay: "Old time" }),
     [ApiPaths.Api_PlotPoints]: [],
     [ApiPaths.Api_Quests]: [],
     [ApiPaths.Api_Summary]: [],
@@ -48,7 +51,7 @@ beforeEach(() => {
 test("Load refetches every resource and replaces the transcript", async () => {
   render(<GameMaster />);
   await screen.findByText(/old story/);
-  await screen.findByText("Old day");
+  await screen.findByText("Day: Old day");
   const paths = [
     ApiPaths.Api_GameState, ApiPaths.Api_PlotPoints, ApiPaths.Api_Quests,
     ApiPaths.Api_Summary, ApiPaths.Api_Settings, ApiPaths.Api_Progress,
@@ -56,11 +59,11 @@ test("Load refetches every resource and replaces the transcript", async () => {
   const before = paths.map(getCalls);
 
   server[ApiPaths.Api_Progress] = ["loaded story"];
-  server[ApiPaths.Api_GameState] = { dayAndDate: "New day", timeOfDay: "New time" };
+  server[ApiPaths.Api_GameState] = gs({ day: "New day", timeOfDay: "New time", revision: 2 });
   await loadGame();
 
   await screen.findByText(/loaded story/);
-  await screen.findByText("New day");
+  await screen.findByText("Day: New day");
   expect(screen.queryByText(/old story/)).toBeNull();
   expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_LoadGame, { gameName: "save1" });
   paths.forEach((p, i) => expect(getCalls(p)).toBe(before[i] + 1));
@@ -87,7 +90,7 @@ test("Load during a running generation stops it and ignores late chunks", async 
   });
   render(<GameMaster />);
   await screen.findByText(/old story/);
-  await screen.findByText("Old day");
+  await screen.findByText("Day: Old day");
 
   fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "go" } });
   fireEvent.keyDown(screen.getByPlaceholderText(/Describe your action/), { key: "Enter" });
@@ -114,7 +117,7 @@ test("a summary that finishes after a Load is dropped", async () => {
   });
   render(<GameMaster />);
   await screen.findByText(/old story/);
-  await screen.findByText("Old day");
+  await screen.findByText("Day: Old day");
 
   fireEvent.click(screen.getByTitle("Summarize"));
   fireEvent.click(screen.getByText("Generate"));
@@ -192,7 +195,7 @@ describe("transcript autosave", () => {
     api.postStream.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     render(<GameMaster />);
     await screen.findByText(/old story/);
-    await screen.findByText("Old day");
+    await screen.findByText("Day: Old day");
     await send();
     await waitFor(() => expect(api.postStream).toHaveBeenCalled());
     server[ApiPaths.Api_Progress] = ["loaded story"];
@@ -200,5 +203,98 @@ describe("transcript autosave", () => {
     await act(async () => { finish(); });
     await act(async () => {});
     expect(progressPosts()).toHaveLength(0);
+  });
+});
+
+describe("world (V2-S4)", () => {
+  const loc = (id, name, extra = {}) => ({ ...blankPlotPoint("location"), id, name, ...extra });
+  const person = (id, name) => ({ ...blankPlotPoint("character"), id, name });
+  const mill = loc("pp_mill0001", "Old Mill");
+  const mira = person("pp_mira0001", "Mira");
+
+  beforeEach(() => {
+    server[ApiPaths.Api_PlotPoints] = [mill, mira];
+    server[ApiPaths.Api_GameState] = gs({ timeOfDay: "Dusk", day: "Mon", currentLocationId: "pp_mill0001", presentCharacterIds: ["pp_mira0001"], revision: 3 });
+  });
+
+  test("the chip and the world panel show the stored location, time and present characters", async () => {
+    render(<GameMaster />);
+    await screen.findByText("Old Mill · Dusk");
+    expect(screen.getByText("Present: Mira")).toBeTruthy();
+    expect(screen.getByText("Location: Old Mill")).toBeTruthy();
+  });
+
+  test("Load Game refreshes the location, time and present characters", async () => {
+    render(<GameMaster />);
+    await screen.findByText("Old Mill · Dusk");
+    server[ApiPaths.Api_PlotPoints] = [mill, mira, loc("pp_tave0001", "Tavern")];
+    server[ApiPaths.Api_GameState] = gs({ timeOfDay: "Dawn", currentLocationId: "pp_tave0001", presentCharacterIds: [], revision: 9 });
+    await loadGame();
+    await screen.findByText("Tavern · Dawn");
+    expect(screen.getByText("Present: Nobody")).toBeTruthy();
+  });
+
+  test("the editor saves with the revision it read; a rejected (409) save refetches and shows the stored values", async () => {
+    render(<GameMaster />);
+    await screen.findByText("Old Mill · Dusk");
+    fireEvent.click(screen.getByTitle("Game state"));
+    fireEvent.change(await screen.findByLabelText("Day"), { target: { value: "Tue" } });
+    server[ApiPaths.Api_GameState] = gs({ timeOfDay: "Night", day: "Other", currentLocationId: "pp_mill0001", revision: 4 });
+    api.post.mockRejectedValue("The game state changed");
+    await act(async () => { fireEvent.click(screen.getByText("Save")); });
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_GameState, expect.objectContaining({ day: "Tue", revision: 3 }));
+    await screen.findByText("Old Mill · Night");
+    expect((await screen.findByLabelText("Day")).value).toBe("Other"); // the editor stays open and shows the stored value
+  });
+
+  describe("archiving the current location or a present character", () => {
+    const archive = async (name) => {
+      fireEvent.click(screen.getByTitle("Plot Points"));
+      await act(async () => { fireEvent.click(await screen.findByLabelText(`Archive ${name}`)); });
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    test("asks first, then archives and clears the pointer in one request", async () => {
+      const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+      api.post.mockResolvedValue({ gameState: gs({ timeOfDay: "Dusk", currentLocationId: "", presentCharacterIds: ["pp_mira0001"], revision: 4 }) });
+      render(<GameMaster />);
+      await screen.findByText("Old Mill · Dusk");
+      await archive("Old Mill");
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Old Mill"));
+      const [url, body] = api.post.mock.calls.at(-1);
+      expect(url).toBe(ApiPaths.Api_PlotPoints_Archive);
+      expect(body.gameState).toMatchObject({ currentLocationId: "", presentCharacterIds: ["pp_mira0001"], revision: 3 });
+      expect(body.plotPoints.find((p) => p.id === "pp_mill0001").archived).toBe(true);
+      await screen.findByText("No location · Dusk");
+    });
+
+    test("a present character is removed from the present list the same way", async () => {
+      jest.spyOn(window, "confirm").mockReturnValue(true);
+      api.post.mockResolvedValue({ gameState: gs({ currentLocationId: "pp_mill0001", revision: 4 }) });
+      render(<GameMaster />);
+      await screen.findByText("Old Mill · Dusk");
+      await archive("Mira");
+      expect(api.post.mock.calls.at(-1)[1].gameState.presentCharacterIds).toEqual([]);
+      await screen.findByText("Present: Nobody");
+    });
+
+    test("declining the question changes nothing", async () => {
+      jest.spyOn(window, "confirm").mockReturnValue(false);
+      render(<GameMaster />);
+      await screen.findByText("Old Mill · Dusk");
+      await archive("Old Mill");
+      expect(api.post).not.toHaveBeenCalled();
+      expect(screen.getByText("Old Mill · Dusk")).toBeTruthy();
+    });
+
+    test("an item that is not in the scene is archived with no question", async () => {
+      const confirm = jest.spyOn(window, "confirm");
+      server[ApiPaths.Api_PlotPoints] = [mill, mira, loc("pp_inn00001", "Old Inn")];
+      render(<GameMaster />);
+      await screen.findByText("Old Mill · Dusk");
+      await archive("Old Inn");
+      expect(confirm).not.toHaveBeenCalled();
+      expect(api.post.mock.calls.at(-1)[0]).toBe(ApiPaths.Api_PlotPoints);
+    });
   });
 });

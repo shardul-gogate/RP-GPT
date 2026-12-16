@@ -14,6 +14,8 @@ import SavedGamesModal from "./components/SavedGamesModal";
 import PlotPointsModal from "./components/PlotPointsModal";
 import { LargeModalTypeEnum } from "./utils/enums";
 import QuestsModal from "./components/QuestsModal";
+import GameStateModal from "./components/GameStateModal";
+import { WorldPanel, LocationChip } from "./components/WorldPanel";
 import SettingsModal from "./components/SettingsModal";
 import { useOllama } from "./hooks/useOllama";
 import { useOllamaStatus } from "./hooks/useOllamaStatus";
@@ -47,9 +49,9 @@ export default function GameMaster() {
   );
   useEffect(() => { refetchMessages(); }, [refetchMessages]);
 
-  const { gameState, updateGameState, refetch: refetchGameState } = useGameState();  
-  const { plotPoints, savePlotPoint, setPlotPointArchived, refetch: refetchPlotPoints } = usePlotPoints();
-  const { quests, addNewQuest, updateQuest, deleteQuest, refetch: refetchQuests } = useQuests();
+  const { gameState, saveGameState, setGameState, refetch: refetchGameState } = useGameState();
+  const { plotPoints, savePlotPoint, setPlotPointArchived, archiveAndClear, refetch: refetchPlotPoints } = usePlotPoints({ onGameState: setGameState, refetchGameState });
+  const { quests, saveQuest, deleteQuest, refetch: refetchQuests } = useQuests();
   const { saveHistory } = useGameProgress();
   const ollamaStatus = useOllamaStatus();
   // A failed generation re-checks Ollama, so the banner appears if it is the cause.
@@ -94,6 +96,21 @@ export default function GameMaster() {
     openModal: openLargeModal,
     closeModal: closeLargeModal
   } = useLargeModal();
+
+  // Archiving the current location or a present character asks first and clears the pointer in the same write.
+  const archivePlotPoint = (id, archived) => {
+    const item = plotPoints.find((p) => p.id === id);
+    const isLocation = archived && item?.id === gameState.currentLocationId;
+    const isPresent = archived && gameState.presentCharacterIds.includes(id);
+    if (!isLocation && !isPresent) return setPlotPointArchived(id, archived);
+    const what = isLocation ? "the current location" : "in the scene";
+    if (!window.confirm(`"${item.name}" is ${what}. Archiving it removes it from the scene. Archive it?`)) return Promise.resolve(false);
+    return archiveAndClear(id, {
+      ...gameState,
+      currentLocationId: isLocation ? "" : gameState.currentLocationId,
+      presentCharacterIds: gameState.presentCharacterIds.filter((x) => x !== id),
+    });
+  };
 
   const eraseLastMessage = () => setMessages(m => m.slice(0, -1));
 
@@ -162,14 +179,23 @@ export default function GameMaster() {
           openSmallModal={openSmallModal}
           openLargeModal={openLargeModal}
         />
-        <Canvas
-          messages={messages}
-          onEditMessage={(index, newValue) => {
-            setMessages((prev) =>
-              prev.map((m, i) => (i === index ? newValue : m))
-            );
-          }}
-        />
+        <div className="story-row">
+          <Canvas
+            messages={messages}
+            onEditMessage={(index, newValue) => {
+              setMessages((prev) =>
+                prev.map((m, i) => (i === index ? newValue : m))
+              );
+            }}
+          />
+          <WorldPanel
+            gameState={gameState}
+            plotPoints={plotPoints}
+            quests={quests}
+            onEdit={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)}
+          />
+        </div>
+        <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
         {
           loading ?
           <LoadingIndicator onStop={stopGeneration} />
@@ -182,8 +208,6 @@ export default function GameMaster() {
             eraseLastMessage={eraseLastMessage}
             retry={handleRetry}
             continueChat={handleContinue}
-            gameState={gameState}
-            updateGameState={updateGameState}
           />
         }
       </div>
@@ -194,7 +218,7 @@ export default function GameMaster() {
           closeModal={closeLargeModal}
           plotPoints={plotPoints}
           savePlotPoint={savePlotPoint}
-          setPlotPointArchived={setPlotPointArchived}
+          setPlotPointArchived={archivePlotPoint}
         />
       }
       {
@@ -202,9 +226,17 @@ export default function GameMaster() {
         <QuestsModal
           closeModal={closeLargeModal}
           quests={quests}
-          addNewQuest={addNewQuest}
-          updateQuest={updateQuest}
-          deleteQuests={deleteQuest}
+          saveQuest={saveQuest}
+          deleteQuest={deleteQuest}
+        />
+      }
+      {
+        isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.GAME_STATE &&
+        <GameStateModal
+          closeModal={closeLargeModal}
+          gameState={gameState}
+          plotPoints={plotPoints}
+          saveGameState={saveGameState}
         />
       }
       {

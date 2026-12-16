@@ -1,12 +1,20 @@
-export const QuestStatusEnum = {
-  ACTIVE: "Active",
+export const QuestStateEnum = {
   INACTIVE: "Inactive",
-  FINISHED: "Finished"
+  ACTIVE: "Active",
+  COMPLETED: "Completed",
+  FAILED: "Failed"
+};
+
+export const ObjectiveStateEnum = {
+  PENDING: "pending",
+  DONE: "done",
+  FAILED: "failed"
 };
 
 export const IconButtonEnum = {
     SETTINGS: "settings",
     QUESTS: "quests",
+    GAME_STATE: "gamestate",
     PLOT_POINTS: "plotpoints",
     QUICK_SAVE: "quicksave",
     FULL_SAVE: "fullsave",
@@ -40,6 +48,7 @@ export const SmallModalTypEnum = {
 export const LargeModalTypeEnum = {
   SETTINGS: "settings",
   QUESTS: "quests",
+  GAME_STATE: "gamestate",
   PLOT_POINTS: "plotpoints",
   SUMMARIZE: "summarize"
 }

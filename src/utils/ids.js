@@ -6,9 +6,12 @@ export const newId = () =>
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 
-// Plot point ids are "pp_" plus 8 letters or digits (V2_PLAN §3.1); the backend checks the format.
-export const newPlotPointId = () => {
+// Plot point, quest and objective ids are a prefix plus 8 letters or digits (V2_PLAN §3.1, §3.3); the backend checks the format.
+const prefixedId = (prefix) => {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   const bytes = typeof crypto !== "undefined" && crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(8)) : Array.from({ length: 8 }, () => Math.floor(Math.random() * 256));
-  return "pp_" + Array.from(bytes, (b) => chars[b % chars.length]).join("");
+  return prefix + Array.from(bytes, (b) => chars[b % chars.length]).join("");
 };
+export const newPlotPointId = () => prefixedId("pp_");
+export const newQuestId = () => prefixedId("q_");
+export const newObjectiveId = () => prefixedId("o_");

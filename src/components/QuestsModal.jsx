@@ -1,160 +1,155 @@
-import { useEffect, useRef, useState } from "react";
-import { CardIconButtonEnum, IconButtonEnum, QuestStatusEnum } from "../utils/enums";
+import { useRef, useState } from "react";
+import { IconButtonEnum, QuestStateEnum, ObjectiveStateEnum } from "../utils/enums";
 import { IconButton } from "./IconButton";
-import { CardIconButton } from "./CardIconButton";
-import { faScroll } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useModalFocus } from "../hooks/useModalFocus";
+import { newQuestId, newObjectiveId } from "../utils/ids";
+import { QuestLimits as L } from "../utils/constants";
 
-export default function QuestsModal ({ closeModal, quests, addNewQuest, updateQuest, deleteQuests }) {
-  const [isEditing, setIsEditing] = useState(false)
-  const [editingId, setEditingId] = useState(null)
+// Plain editor for quests (V2_PLAN §3.3): a state per quest and per objective. Nothing is saved until Save.
+const blankQuest = () => ({ id: newQuestId(), rev: 1, name: "", description: "", state: QuestStateEnum.ACTIVE, objectives: [], locked: false, source: "user" })
+
+export default function QuestsModal ({ closeModal, quests, saveQuest, deleteQuest }) {
+  const [editing, setEditing] = useState(null) // { quest, isNew }
   const [filter, setFilter] = useState('')
+  const dialogRef = useRef(null)
+  useModalFocus(dialogRef)
 
-  const editQuest = (id) => {
-    setIsEditing(true)
-    setEditingId(id)
+  const handleKeyDown = (e) => {
+    if (e.key !== 'Escape') return
+    if (editing) setEditing(null)
+    else closeModal()
   }
 
-  const handleEdit = (quest) => {
-    updateQuest(editingId, quest)
-    setIsEditing(false)
-    setEditingId(null)
+  const handleSave = async (quest) => {
+    if (await saveQuest(quest)) setEditing(null)
   }
 
-  const cancelEdit = () => {
-    setIsEditing(false)
-    setEditingId(null)
-  }
+  const needle = filter.toLowerCase()
+  const visible = quests.filter((q) => q.name.toLowerCase().includes(needle) || q.description.toLowerCase().includes(needle))
 
   return (
-    <div className="modal-overlay">
-      <div className="large-modal">
+    <div className="modal-overlay" onKeyDown={handleKeyDown}>
+      <div className="large-modal" role="dialog" aria-modal="true" aria-label="Quests" ref={dialogRef} tabIndex={-1}>
         <div className="close-large-modal">
           <span>Quests</span>
           <IconButton icon={IconButtonEnum.CLOSE} onClick={closeModal}/>
         </div>
-        <input
-          type="text"
-          placeholder="Filter"
-          value={filter}
-          disabled={isEditing}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+        <div className="plot-point-toolbar">
+          <input
+            type="text"
+            placeholder="Filter"
+            aria-label="Filter quests"
+            value={filter}
+            disabled={!!editing}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          <button disabled={!!editing} onClick={() => setEditing({ quest: blankQuest(), isNew: true })}>Add quest</button>
+        </div>
         <div className="cards-grid">
-          {
-            quests.map((quest) => (
-              (quest.name.toLowerCase().includes(filter.toLowerCase()) || quest.description.toLowerCase().includes(filter.toLowerCase())) && (
-                isEditing && editingId === quest.id ? (
-                  <EditQuestCard
-                    key={quest.id}
-                    quest={quest}
-                    handleEdit={handleEdit}
-                    cancelEdit={cancelEdit}
-                  />
-                ) : (
-                  <QuestCard
-                    key={quest.id}
-                    quest={quest}
-                    addNewQuest={() => addNewQuest(quest.id)}
-                    editQuest={() => editQuest(quest.id)}
-                    deleteQuest={() => deleteQuests(quest.id)}
-                  />
-                )
-              )
-            ))
-          }
+          {editing?.isNew && (
+            <EditQuestCard key={editing.quest.id} quest={editing.quest} onSave={handleSave} onCancel={() => setEditing(null)} />
+          )}
+          {visible.length === 0 && !editing && <span>No quests. Add one.</span>}
+          {visible.map((quest) => (
+            editing && !editing.isNew && editing.quest.id === quest.id ? (
+              <EditQuestCard key={quest.id} quest={quest} onSave={handleSave} onCancel={() => setEditing(null)} />
+            ) : (
+              <QuestCard
+                key={quest.id}
+                quest={quest}
+                disabled={!!editing}
+                onEdit={() => setEditing({ quest, isNew: false })}
+                onDelete={() => deleteQuest(quest.id)}
+              />
+            )
+          ))}
         </div>
       </div>
     </div>
   );
 }
 
-function QuestCard ({ quest, addNewQuest, editQuest, deleteQuest}) {
-  const className = quest.status.toLowerCase()
+function QuestCard ({ quest, disabled, onEdit, onDelete }) {
   const isSampleQuest = quest.sample || false
   return (
-    <div className="quest-card">
-      <div className="card-icon-button-row">
-        <span className={`quest-status quest-${className}`}><FontAwesomeIcon icon={ faScroll } size='2x' /></span>
-        <CardIconButton icon={CardIconButtonEnum.ADD} onClick={addNewQuest}/>
-        { !isSampleQuest && <CardIconButton icon={CardIconButtonEnum.EDIT} onClick={editQuest}/> }
-        { !isSampleQuest && <CardIconButton icon={CardIconButtonEnum.DELETE} onClick={deleteQuest}/>}
+    <div className="quest-card" aria-label={`Quest: ${quest.name}`}>
+      <div className="plot-point-badges">
+        <span className={`plot-point-badge quest-${quest.state.toLowerCase()}`}>{quest.state}</span>
+        {quest.sample && <span className="plot-point-badge">Sample</span>}
+        {quest.source === "ai" && <span className="plot-point-badge">AI</span>}
       </div>
       <span className="quest-name">{quest.name}</span>
       <span className="card-description">{quest.description}</span>
-      {quest.objectives && quest.objectives.map((objective, index) => (
-        <div key={index}>
-          <input type="checkbox" checked={objective.completed} readOnly />
-          <span>{objective.name}</span>
+      {quest.objectives.map((objective) => (
+        <div key={objective.id}>
+          <span>[{objective.state}] {objective.text}</span>
         </div>
       ))}
+      <div className="plot-point-actions">
+        {!isSampleQuest && <button disabled={disabled} onClick={onEdit} aria-label={`Edit ${quest.name}`}>Edit</button>}
+        {!isSampleQuest && <button disabled={disabled} onClick={onDelete} aria-label={`Delete ${quest.name}`}>Delete</button>}
+      </div>
     </div>
   )
 }
 
-function EditQuestCard ({ quest, handleEdit, cancelEdit}) {
+function EditQuestCard ({ quest, onSave, onCancel }) {
   const [name, setName] = useState(quest.name)
-  const [status, setStatus] = useState(quest.status)
+  const [state, setState] = useState(quest.state)
   const [description, setDescription] = useState(quest.description)
   const [objectives, setObjectives] = useState(quest.objectives)
-  const textareaRef = useRef(null);
 
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = textareaRef.current.scrollHeight + "px";
-    }
-  }, [description]);
+  const setObjective = (id, change) => setObjectives(objectives.map((o) => (o.id === id ? { ...o, ...change } : o)))
+  const valid = name.trim() !== "" && objectives.every((o) => o.text.trim() !== "")
 
   return (
     <div className="quest-card">
-      <div className="card-icon-button-row">
-        <select className="quest-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option className="quest-active" value={QuestStatusEnum.ACTIVE}>Active</option>
-          <option className="quest-inactive" value={QuestStatusEnum.INACTIVE}>Inactive</option>
-          <option className="quest-finished" value={QuestStatusEnum.FINISHED}>Finished</option>
+      <label>
+        State
+        <select aria-label="Quest state" value={state} onChange={(e) => setState(e.target.value)}>
+          {Object.values(QuestStateEnum).map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <CardIconButton icon={CardIconButtonEnum.CANCEL} onClick={cancelEdit}/>
-        <CardIconButton icon={CardIconButtonEnum.DONE} onClick={() => {handleEdit({ name, status, description, objectives })}}/>
-      </div>
+      </label>
       <input
         type="text"
+        aria-label="Quest name"
+        maxLength={L.nameMax}
         value={name}
-        onChange={(e) => {setName(e.target.value)}}
+        onChange={(e) => setName(e.target.value)}
       />
       <textarea
-        ref={textareaRef}
+        aria-label="Quest description"
+        maxLength={L.textMax}
         value={description}
-        onChange={e => setDescription(e.target.value)}
+        onChange={(e) => setDescription(e.target.value)}
       />
       <div className="quest-objectives-list">
-        {
-          objectives.map((objective, index) => (
-            <div key={index} className="quest-objective">
-              <input
-                type="checkbox"
-                checked={objective.completed}
-                onChange={(e) => {
-                  const newObjectives = objectives.map((obj, i) => i === index ? { ...obj, completed: e.target.checked } : obj);
-                  setObjectives(newObjectives);
-                }}
-              />
-              <input
-                className="quest-objective name-input"
-                type="text"
-                value={objective.name}
-                onChange={(e) => {
-                  const newObjectives = objectives.map((obj, i) => i === index ? { ...obj, name: e.target.value } : obj);
-                  setObjectives(newObjectives);
-                }}
-              />
-            </div>
-          ))
-        }
-        <CardIconButton icon={CardIconButtonEnum.ADD} onClick={() => {
-          const newObjectives = [...objectives, { name: "", completed: false }];
-          setObjectives(newObjectives);
-        }}/>
+        {objectives.map((objective, index) => (
+          <div key={objective.id} className="quest-objective">
+            <select aria-label={`Objective ${index + 1} state`} value={objective.state} onChange={(e) => setObjective(objective.id, { state: e.target.value })}>
+              {Object.values(ObjectiveStateEnum).map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <input
+              className="quest-objective name-input"
+              type="text"
+              aria-label={`Objective ${index + 1} text`}
+              maxLength={L.objectiveTextMax}
+              value={objective.text}
+              onChange={(e) => setObjective(objective.id, { text: e.target.value })}
+            />
+            <button aria-label={`Remove objective ${index + 1}`} onClick={() => setObjectives(objectives.filter((o) => o.id !== objective.id))}>Remove</button>
+          </div>
+        ))}
+        <button
+          disabled={objectives.length >= L.objectivesMax}
+          onClick={() => setObjectives([...objectives, { id: newObjectiveId(), text: "", state: ObjectiveStateEnum.PENDING }])}
+        >
+          Add objective
+        </button>
+      </div>
+      <div className="plot-point-actions">
+        <button onClick={onCancel}>Cancel</button>
+        <button disabled={!valid} onClick={() => onSave({ ...quest, name: name.trim(), state, description, objectives: objectives.map((o) => ({ ...o, text: o.text.trim() })) })}>Save</button>
       </div>
     </div>
   )
