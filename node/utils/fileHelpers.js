@@ -38,16 +38,6 @@ export const ensureDataFiles = (dataDir, seedDir) => {
 
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
-export const readFile = async (filePath) => {
-    try {
-        const data = await fs.promises.readFile(filePath, 'utf8');
-        return JSON.parse(data);
-    } catch (err) {
-        console.error(`Error reading file ${filePath}:`, err);
-        throw new Error(`Failed to read data from ${filePath}`);
-    }
-};
-
 // One in-process queue for everything that changes live/: file writes, Save and the Load Game swap run one at a time,
 // so a write cannot land in a live/ folder that a load is replacing (and a late write cannot undo a load).
 // shortcut: in-process only; a second server process on the same data folder is not covered.
@@ -57,6 +47,17 @@ export const withWriteLock = (fn) => {
     writeQueueTail = run.then(() => {}, () => {});
     return run;
 };
+
+// Reads wait for a running Load/Save/write, so a GET never sees live/ half swapped. Never call it from inside withWriteLock (it would wait for itself).
+export const readFile = (filePath) => withWriteLock(async () => {
+    try {
+        const data = await fs.promises.readFile(filePath, 'utf8');
+        return JSON.parse(data);
+    } catch (err) {
+        console.error(`Error reading file ${filePath}:`, err);
+        throw new Error(`Failed to read data from ${filePath}`);
+    }
+});
 
 // Writes to a temp file next to the target, then renames it over the target, so a failed write never leaves a half-written file.
 export const writeFile = (filePath, data) => withWriteLock(() => writeFileNow(filePath, data));

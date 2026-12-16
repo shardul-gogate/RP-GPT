@@ -4,7 +4,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { writeFile } from "../utils/fileHelpers.js";
+import { writeFile, withWriteLock } from "../utils/fileHelpers.js";
 
 const streams = {};
 const mkStream = () => {
@@ -242,4 +242,39 @@ test("a progress write already in flight when Load Game starts cannot undo or br
   } finally { fs.promises.writeFile = realWrite; }
   assert.deepEqual(JSON.parse(readLive("progress.json")), ["from the save"]);
   assert.deepEqual(strayFiles(), []);
+});
+
+test("lock: a failing write releases the lock, the next write goes through", async () => {
+  const f = live("quests.json");
+  const real = fs.promises.rename;
+  fs.promises.rename = async () => { throw new Error("injected"); };
+  try { await quiet(() => assert.rejects(writeFile(f, [{ id: "bad" }]))); } finally { fs.promises.rename = real; }
+  const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("lock never released")), 2000).unref());
+  await Promise.race([writeFile(f, [{ id: "good" }]), timeout]);
+  assert.deepEqual(JSON.parse(readLive("quests.json")), [{ id: "good" }]);
+});
+
+test("lock: Save waits for a running lock holder before copying", async () => {
+  let release;
+  const held = withWriteLock(() => new Promise((r) => { release = r; }));
+  fs.writeFileSync(live("quests.json"), '[{"id":"before"}]');
+  let done = false;
+  const saving = fetch(`${app.base}/api/fullsave`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gameName: "lock-save" }) }).then((r) => { done = true; return r; });
+  await new Promise((r) => setTimeout(r, 200));
+  release();
+  assert.equal(done, false, "Save finished while the lock was held");
+  await held;
+  assert.equal((await saving).status, 200);
+});
+
+test("lock: a GET waits for a running lock holder", async () => {
+  let release;
+  const held = withWriteLock(() => new Promise((r) => { release = r; }));
+  let done = false;
+  const getting = fetch(`${app.base}/api/quests`).then((r) => { done = true; return r; });
+  await new Promise((r) => setTimeout(r, 200));
+  release();
+  assert.equal(done, false, "GET finished while the lock was held");
+  await held;
+  assert.equal((await getting).status, 200);
 });

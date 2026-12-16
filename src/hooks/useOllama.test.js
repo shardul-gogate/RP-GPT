@@ -158,3 +158,19 @@ test("a Stop followed by a new run: the old run finishing does not clear the new
   expect(firstId).not.toBe(secondId);
   expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, { streamId: secondId });
 });
+
+test("a Stop followed by a new run: the old run finishing does not drop the new run's abort controller", async () => {
+  let finishFirst;
+  let secondSignal;
+  api.postStream
+    .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+    .mockImplementationOnce((_u, _d, _c, signal) => { secondSignal = signal; return new Promise(() => {}); });
+  const { result } = renderHook(() => useOllama());
+  let first;
+  act(() => { first = result.current.generateStream("p", settings, jest.fn()); });
+  act(() => { result.current.stopGeneration(); });
+  act(() => { result.current.generateStream("p", settings, jest.fn()); });
+  await act(async () => { finishFirst(); await first; });
+  act(() => { result.current.stopGeneration(); });
+  expect(secondSignal.aborted).toBe(true);
+});
