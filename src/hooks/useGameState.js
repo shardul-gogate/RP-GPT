@@ -8,11 +8,13 @@ export function useGameState() {
   const [gameState, setGameState] = useState(blankGameState);
   const [status, setStatus] = useState("loading"); // "loading" | "ready" | "error"
 
+  const [refreshFailed, setRefreshFailed] = useState(false); // a refetch failed but a loaded state is kept
+
   const refetch = useCallback(() => {
     setStatus((s) => (s === "ready" ? s : "loading"));
     return api.get(ApiPaths.Api_GameState)
-      .then((data) => { setGameState(data); setStatus("ready"); })
-      .catch(() => setStatus("error"));
+      .then((data) => { setGameState(data); setStatus("ready"); setRefreshFailed(false); })
+      .catch(() => { setStatus((s) => (s === "ready" ? s : "error")); setRefreshFailed(true); });
   }, []);
 
   useEffect(() => { refetch(); }, [refetch]);
@@ -26,5 +28,5 @@ export function useGameState() {
     );
 
   // For a save made elsewhere (the archive route answers with the new game state).
-  return { gameState, status, saveGameState, setGameState, refetch };
+  return { gameState, status, refreshFailed, saveGameState, setGameState, refetch };
 }

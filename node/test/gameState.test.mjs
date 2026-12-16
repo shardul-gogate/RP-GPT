@@ -113,6 +113,16 @@ test("an invalid stored game state makes the plot point route answer 500 with a 
   assert.equal(fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8"), plotBefore);
 });
 
+test("an invalid stored game state makes the archive route answer 500 with a reset message, nothing written", async () => {
+  await reset();
+  fs.writeFileSync(path.join(LiveDir, "gamestate.json"), JSON.stringify({ x: 1 }));
+  const plotBefore = fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8");
+  const r = await app.call("POST", "/api/plotpoints/archive", { plotPoints: [loc, mira, tom], gameState: gameState() });
+  assert.equal(r.status, 500);
+  assert.match(r.body.message, /Reset gamestate\.json/);
+  assert.equal(fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8"), plotBefore);
+});
+
 test("two writes with the same revision: exactly one wins", async () => {
   await reset();
   const both = await Promise.all(["a", "b"].map((day) => app.call("POST", "/api/gamestate", gameState({ day }))));

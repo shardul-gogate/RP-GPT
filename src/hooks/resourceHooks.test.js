@@ -224,6 +224,17 @@ describe("useGameState", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(result.current.gameState.timeOfDay).toBe("");
   });
+  test("a failed refetch after a load keeps the loaded state, status stays ready and refreshFailed is set", async () => {
+    api.get.mockResolvedValueOnce(stored).mockRejectedValueOnce("x").mockResolvedValueOnce(stored);
+    const { result } = renderHook(() => useGameState());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.status).toBe("ready");
+    expect(result.current.gameState).toEqual(stored);
+    expect(result.current.refreshFailed).toBe(true);
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.refreshFailed).toBe(false);
+  });
   test("status goes loading, ready; a failed fetch is error and a refetch recovers", async () => {
     api.get.mockRejectedValueOnce("x").mockResolvedValueOnce(stored);
     const { result } = renderHook(() => useGameState());

@@ -49,7 +49,7 @@ export default function GameMaster() {
   );
   useEffect(() => { refetchMessages(); }, [refetchMessages]);
 
-  const { gameState, status: gameStateStatus, saveGameState, setGameState, refetch: refetchGameState } = useGameState();
+  const { gameState, status: gameStateStatus, refreshFailed: gameStateRefreshFailed, saveGameState, setGameState, refetch: refetchGameState } = useGameState();
   const { plotPoints, savePlotPoint, setPlotPointArchived, archiveAndClear, refetch: refetchPlotPoints } = usePlotPoints({ onGameState: setGameState, refetchGameState });
   const { quests, saveQuest, deleteQuest, refetch: refetchQuests } = useQuests();
   const { saveHistory } = useGameProgress();
@@ -191,6 +191,7 @@ export default function GameMaster() {
           <WorldPanel
             gameState={gameState}
             status={gameStateStatus}
+            refreshFailed={gameStateRefreshFailed}
             onRetry={refetchGameState}
             plotPoints={plotPoints}
             quests={quests}

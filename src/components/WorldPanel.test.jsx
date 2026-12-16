@@ -54,3 +54,10 @@ test("while loading the panel says so, and when the load failed it says so and R
   fireEvent.click(screen.getByText("Retry"));
   expect(onRetry).toHaveBeenCalled();
 });
+
+test("a failed refresh keeps the panel and adds a small error line", () => {
+  const state = { schemaVersion: 2, timeOfDay: "Dusk", day: "Mon", year: "", currentLocationId: "", presentCharacterIds: [], revision: 1 }
+  render(<WorldPanel gameState={state} status="ready" refreshFailed plotPoints={[]} quests={[]} onEdit={() => {}} />)
+  expect(screen.getByText("Time: Dusk")).toBeTruthy()
+  expect(screen.getByText("Could not refresh the world")).toBeTruthy()
+})

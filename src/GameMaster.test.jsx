@@ -247,6 +247,21 @@ describe("world (V2-S4)", () => {
     expect((await screen.findByLabelText("Day")).value).toBe("Other"); // the editor stays open and shows the stored value
   });
 
+  test("the world panel gets the load status and Retry refetches the game state", async () => {
+    api.get.mockImplementation((url) => (url === ApiPaths.Api_GameState ? Promise.reject("down") : Promise.resolve(server[url])));
+    render(<GameMaster />);
+    await screen.findByText("Could not load the world");
+    const before = getCalls(ApiPaths.Api_GameState);
+    api.get.mockImplementation((url) => Promise.resolve(server[url]));
+    await act(async () => { fireEvent.click(screen.getByText("Retry")); });
+    expect(getCalls(ApiPaths.Api_GameState)).toBe(before + 1);
+    await screen.findByText("Location: Old Mill");
+    api.get.mockImplementation((url) => (url === ApiPaths.Api_GameState ? Promise.reject("down") : Promise.resolve(server[url])));
+    await loadGame();
+    await screen.findByText("Could not refresh the world");
+    expect(screen.getByText("Location: Old Mill")).toBeTruthy();
+  });
+
   describe("archiving the current location or a present character", () => {
     const archive = async (name) => {
       fireEvent.click(screen.getByTitle("Plot Points"));
