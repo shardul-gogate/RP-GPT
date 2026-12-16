@@ -20,9 +20,9 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 10. **One change log** covers owner edits and accepted AI changes for plot points, game state and quests. Undo goes newest first. Pending proposals live in `proposals.json`, not in the capped log (§5).
 11. **Load Game** also loads proposals and cancels running AI calls. A file missing from an old save resets to its seed. A load is all or nothing (§7). Existing data is rewritten once to the new format by the worker of the story that changes the format. The worker first copies the originals to `/tmp` (never into `node/data/`) as a backup. There is no server migration code, and no stray files are left in `node/data/`.
 12. **Auto summary** (V2-S9) replaces dropping old turns with summarising them (§6).
-13. **Story order:** V2-S1, S11, S3, S4, S2a, S2b, S5, S6, S7, S8, S9, S10.
+13. **Story order:** V2-S1, S3, S4, S2a, S2b, S5, S6, S7, S8, S9, S10, S11.
 14. **Embedding search** (V2-S10) stays optional.
-15. **UI design first.** The screens are designed in [V2_UI.md](V2_UI.md) and the tooling (Storybook, Playwright screenshots) is built in V2-S11, before the first screen story. Later screen stories build from that design and add a story and a baseline per new state.
+15. **Functionality first, UI/UX last** (owner ruling, 2026-12-16; replaces "UI design first"). V2-S3 to V2-S9 build plain, working screens in the existing modal system, with no styling polish and no Storybook or Playwright dependency. [V2_UI.md](V2_UI.md) is the draft design of what each screen must do. V2-S11, the last story, designs and polishes the UI of everything built, adds Storybook stories and Playwright screenshot baselines for the existing and new screens, and revises the screens.
 
 ## 2. Story turns and the chat API (V2-S2a, V2-S2b)
 
@@ -143,19 +143,19 @@ Chapter: `{ id, fromTurnId, toTurnId, text, updatedAt, source: "ai" | "user" | "
 | Order | Story | Size | Depends on |
 |---|---|---|---|
 | 1 | V2-S1 Foundations | M | none |
-| 2 | V2-S11 UI/UX design and screenshot tooling | L | V2-S1 (order only) |
-| 3 | V2-S3 Typed plot points | L | V2-S1, V2-S11 |
-| 4 | V2-S4 Game state, location, quests | M | V2-S3 |
-| 5 | V2-S2a Turn ids and roles | M | V2-S1 |
-| 6 | V2-S2b Chat API | M | V2-S2a |
-| 7 | V2-S5 Context builder and prompt preview | L | V2-S2b, V2-S3, V2-S4 |
-| 8 | V2-S6 Change log and undo | L | V2-S2a, V2-S3, V2-S4 |
-| 9 | V2-S7 Proposal engine and scoring kit | L | V2-S5, V2-S6 |
-| 10 | V2-S8 Review screen | L | V2-S7 |
-| 11 | V2-S9 Auto summary | L | V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 |
-| 12 | V2-S10 Optional semantic memory search | M | V2-S5 |
+| 2 | V2-S3 Typed plot points | L | V2-S1 |
+| 3 | V2-S4 Game state, location, quests | M | V2-S3 |
+| 4 | V2-S2a Turn ids and roles | M | V2-S1 |
+| 5 | V2-S2b Chat API | M | V2-S2a |
+| 6 | V2-S5 Context builder and prompt preview | L | V2-S2b, V2-S3, V2-S4 |
+| 7 | V2-S6 Change log and undo | L | V2-S2a, V2-S3, V2-S4 |
+| 8 | V2-S7 Proposal engine and scoring kit | L | V2-S5, V2-S6 |
+| 9 | V2-S8 Review screen | L | V2-S7 |
+| 10 | V2-S9 Auto summary | L | V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 |
+| 11 | V2-S10 Optional semantic memory search | M | V2-S5 |
+| 12 | V2-S11 UI/UX design and screenshot tooling | L | all earlier stories (V2-S1 to V2-S10) |
 
-V2-S11 comes right after V2-S1 so the later screens share one design. V2-S3 and V2-S4 come next so the owner gets hand-edit value early. Sizes: M about a day, L several days.
+V2-S11 comes last: functionality is built first and the UI is designed and polished from the built features. V2-S3 and V2-S4 come right after V2-S1 so the owner gets hand-edit value early. Sizes: M about a day, L several days.
 
 ## 9. Not in 2.0
 

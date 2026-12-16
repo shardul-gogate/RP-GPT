@@ -1,14 +1,14 @@
 # RP-GPT: Version 2.0 UI design
 
-Where each V2 screen sits, how it behaves, and which states it must show. Built and checked in V2-S11 ([STORIES.md](STORIES.md) §3); later stories build their screens from this file. Data and rules come from [V2_PLAN.md](V2_PLAN.md); section numbers below point there. Nothing here has been built or tried in a browser yet. If a story finds a layout that does not work, change this file in the same PR.
+Where each V2 screen sits, how it behaves, and which states it must show. **Status: draft.** V2-S3 to V2-S9 build plain, working screens in the existing modal system and only need the behaviour described here (what each screen must do, its states and its keyboard and screen-reader basics); styling, the shared components, Storybook stories and screenshots come last, in V2-S11 ([STORIES.md](STORIES.md) §3), which refines this file against the built screens and removes this draft mark. Data and rules come from [V2_PLAN.md](V2_PLAN.md); section numbers below point there. Nothing here has been built or tried in a browser yet. If a story finds a layout that does not work, change this file in the same PR.
 
 ## 1. Principles
 
 - **The story is the main thing.** The transcript and the input stay on screen at all times. Everything else is a chip, a strip, or a panel that opens on request.
 - **Reuse the two modal kinds.** No third kind. Small = short confirm or list. Large = full-screen editor. New large modals follow the recipe in AGENTS.md (enum value, branch in `GameMaster.jsx`, component).
 - **The owner decides.** Nothing the AI proposes is shown as already done. Pending, accepted, declined and out-of-date look different (§5).
-- **Every screen has four states:** loading, empty, error, and filled. A story is not done until each state of its screens has a Storybook story and a screenshot baseline (§9).
-- **Plain components.** A screen component takes data and callbacks as props and uses no hooks that call the backend. `GameMaster.jsx` wires them. This is what lets Storybook render them with static data.
+- **Every screen has four states:** loading, empty, error, and filled. Stories before V2-S11 make each state work, with plain markup; V2-S11 adds the Storybook story and the screenshot baseline for each state (§11).
+- **Plain components.** A screen component takes data and callbacks as props and uses no hooks that call the backend. `GameMaster.jsx` wires them. This keeps V2-S11's Storybook stories possible with static data, so earlier stories keep screens presentational where it costs nothing.
 
 ## 2. Layout (desktop, 1280 wide)
 
@@ -52,7 +52,7 @@ New enum values: `LargeModalTypeEnum.REVIEW`, `CHANGES`, `PROMPT_PREVIEW`, `GAME
 
 ## 3. Narrow screens (phone, 375 wide)
 
-There is no responsive CSS today. The rule is one breakpoint at **700 px**. V2-S11 applies it to the shared pieces it builds; each later story applies it to its own screens, and its phone-width screenshots prove it. Existing screens are not restyled unless a story touches them.
+There is no responsive CSS today. The rule is one breakpoint at **700 px**. V2-S11 applies it to every screen and its phone-width screenshots prove it; until then the earlier stories keep their plain screens usable and need not apply it. Existing screens are not restyled unless a story touches them.
 
 | Surface | At 700 px or less |
 |---|---|
@@ -71,7 +71,7 @@ No horizontal scrolling at 375 px. Text never smaller than 14 px.
 - Opening a modal is the same call as today (`openSmallModal`, `openLargeModal`). Only one modal is open at a time. The Review inbox can be opened from the pending chip or the top bar.
 - A large modal has a title, a body, and a close button (`IconButtonEnum.CLOSE`). The body scrolls; the title does not.
 - Editing happens in place inside the modal. Nothing is saved until the owner confirms the form (existing behaviour), and in V2 every confirmed edit is a change in the log (V2-S6).
-- A confirm for a risky action (archive the current location, erase a turn that has a summary, load over unsaved changes) uses the shared `ConfirmDialog` built in V2-S11 (`role="alertdialog"`), not the confirm inside `SavedGamesModal`.
+- A confirm for a risky action (archive the current location, erase a turn that has a summary, load over unsaved changes) uses a confirm (the one inside `SavedGamesModal`, or a plain one with the same behaviour) until V2-S11 builds the shared `ConfirmDialog` (`role="alertdialog"`).
 
 ## 5. Pending changes and the review inbox
 
@@ -112,7 +112,7 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 ## 9. Keyboard and screen readers
 
 - Every control is a real `button`, `input`, `select` or `textarea` with a visible label or an `aria-label` that names its target ("Accept change: Mira, add alias", like `Load ${save.name}` today).
-- Every new large modal is built on the shared large-modal shell from V2-S11, which gives it `role="dialog"`, `aria-modal="true"` and a label. On open, focus moves into it; on close, it returns to the control that opened it. Tab stays inside while it is open.
+- Every new large modal has `role="dialog"`, `aria-modal="true"` and a label. On open, focus moves into it; on close, it returns to the control that opened it. Tab stays inside while it is open. V2-S11 puts all large modals on one shared shell that does this; until then each story does it for its own modal.
 - **Escape** closes the top-most layer first (a confirm, then the modal), as in `SavedGamesModal`. **Enter** confirms a single-line field (name, rename), as there.
 - Status that changes without a user action is announced: the Ollama banner uses `role="alert"`; the pending chip, the state chips and the summary banner use `role="status"` (polite).
 - Colour is never the only signal: out-of-date, declined, failed and AI each have a text label.
@@ -137,4 +137,4 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 - **Stories** live next to their component as `src/components/<Name>.stories.jsx` (and `src/screens/` only if a screen has no component file). Static data lives in `src/stories/fixtures.js`. A story name is the state: `Empty`, `Loading`, `Error`, `Filled`, `Pending`, `OutOfDate`, and so on.
 - **Screenshots:** Playwright opens every story from Storybook's `index.json` at two viewports, desktop 1280 x 800 and phone 375 x 667, and calls `toHaveScreenshot()`. Chromium only. Animations off. External requests are blocked and the Storybook preview sets a fixed fallback font stack, so baselines do not depend on the network or on Google Fonts; they are proven stable twice in a row with the network off. `test:visual` runs against the static Storybook build.
 - **Baselines** are PNG files in `e2e/__screenshots__/`, committed while the folder stays under 3 MB (V2-S11 records the real size). If it grows past 3 MB, V2-S11's rule applies: the folder moves to `.gitignore`, baselines are generated by `npm run test:visual:update`, and the story that moves it says so in its ticket. The baselines are the demo material: open them to see every state.
-- A story that adds or changes a screen adds its stories and updates the baselines in the same PR, and says in the ticket which screenshots changed.
+- Only V2-S11 adds stories and baselines (it is the last story). Earlier stories add none.

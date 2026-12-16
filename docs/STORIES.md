@@ -8,7 +8,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 
 **One story in flight at a time.**
 
-**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S11 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10**. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
+**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10 → V2-S11**. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
 
 **Branching (S1 to S7).** Each story worked on `feature/sNN-short-name`, branched from `main`, and merged by squash.
 
@@ -18,7 +18,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 3. `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
 5. V2 stories also: AGENTS.md, the Architecture sections of AGENTS.md and both `constants.js` files are updated when paths, routes or file formats change. A story that changes a file format also rewrites the existing `live/` and `saved_games/` data once, done by the worker as part of the story, after copying the originals to `/tmp` as a backup (never into `node/data/`): no migration code in the server and no stray files in `node/data/`.
-6. From V2-S11 on, a story that touches the UI also: `npm run test:visual` passes; the story adds a Storybook story and a screenshot baseline for each new state of its screens, builds them from [V2_UI.md](V2_UI.md), commits the changed baselines in the same PR and lists them in its ticket.
+6. Visual tests apply only to V2-S11 (the last story): `npm run test:visual` passes against the committed baselines, and the baselines are committed in the same PR and listed in its ticket. Stories V2-S1 to V2-S10 have no visual gate and add no Storybook or Playwright dependency; their screens are plain working screens (gate 4 still applies).
 
 **Each story must** include its own tests (S1 adds the first root test; later stories add tests for what they change), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
@@ -120,7 +120,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 
 ## 3. Version 2 stories
 
-Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point there). Gates are those in §1, plus items 5 and 6. Sizes: M about a day, L several days. The screens of V2-S3 to V2-S9 follow [V2_UI.md](V2_UI.md), built and checked in V2-S11. Unless a story says otherwise, new backend files get a seed in `node/data/seed/` and an entry in the full-save file list.
+Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point there). Gates are those in §1, plus item 5 (and item 6 for V2-S11 only). Sizes: M about a day, L several days. Functionality comes first and UI/UX polish last (owner ruling, 2026-12-16). The screens of V2-S3 to V2-S9 are plain, working, accessible-enough screens built in the existing modal system (`useSmallModal`, `useLargeModal`): they do what [V2_UI.md](V2_UI.md) (a draft design) says each screen must do, with no styling polish and no Storybook or Playwright dependency. V2-S11 designs and polishes the UI of everything built. Unless a story says otherwise, new backend files get a seed in `node/data/seed/` and an entry in the full-save file list.
 
 ### V2-S1: Foundations
 **Problem:** Hooks edit plot points and quests by array index. A failed write can leave a half-written file. Resource routes accept any body. `activeStream` in `node/routes/ollama.js` is one global, so Stop can end the wrong stream. Load Game copies files one by one, fails on a save that lacks a file, and can leave the live files mixed (B-002). The transcript is saved only on demand. The prompt is written to the console.
@@ -138,35 +138,6 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] The app starts on the rewritten existing data
 - [ ] Gates in §1 pass
 
-### V2-S11: UI/UX design and screenshot tooling
-**Problem:** The V2 screens (world panel, review inbox, change log, prompt preview, new editors) have no written design, and nothing shows what a screen looks like in each state. The app has no responsive CSS, no component stories and no visual tests. Later stories would each invent their own layout.
-
-**Scope:** Docs and tooling first, then a small set of shared components. No backend change, no new data files, no new runtime dependency.
-- **Design:** [V2_UI.md](V2_UI.md) is the written design (surfaces and where they sit, how they use `useSmallModal` and `useLargeModal`, narrow-screen rules, keyboard and screen-reader basics, empty, loading and error states, a layout sketch). V2-S11 keeps it correct while building the stories; later stories change it in their own PR.
-- **Storybook:** Create React App has no Storybook framework of its own, so use the webpack 5 React framework with the CRA preset, as dev dependencies at exact versions: `storybook@10.6.10`, `@storybook/react-webpack5@10.6.10`, `@storybook/preset-create-react-app@10.6.10` (the preset's peer range is `storybook ^10.6.10` and `react-scripts >=5`; Storybook 11 exists but the preset does not list it, so stay on 10 until it does). Config in `.storybook/` (`main.js`, `preview.js` importing `src/index.css` and `src/App.css`, and CSS that turns animations and transitions off and sets a fixed fallback font stack, so screenshots do not depend on the Google Fonts that `src/App.css` loads; `src/App.css` is not changed in this story). First step is a short spike: if the preset fails with React 19, drop it and use `@storybook/react-webpack5` alone, and record that in the ticket. Check the Node version Storybook requires and note it in AGENTS.md. Stories are `src/**/*.stories.jsx`; static data is in `src/stories/fixtures.js`; no story calls the backend.
-- **Playwright:** `@playwright/test@1.65.2` and `http-server@14.1.1` as dev dependencies, Chromium only (`npx playwright install chromium` once; the browser is stored outside the repo). `playwright.config.js` at the root serves the static build as its `webServer` (`npm run build-storybook`, then `npm run serve-storybook`, which runs the pinned `http-server` from `node_modules` and never `npx`, so nothing is downloaded at run time; the dev server compiles lazily and would make about 100 first screenshots flaky), and sets `snapshotPathTemplate` (for example `{testDir}/__screenshots__/{arg}{ext}`, with the viewport in the name) so file names carry no platform suffix. The spec blocks every non-local request with `page.route`, so no font or other file comes from the network. One spec, `e2e/visual.spec.js` (outside `src/`, so Jest never sees it), reads Storybook's `/index.json`, opens each story at **desktop 1280 x 800** and **phone 375 x 667**, and calls `toHaveScreenshot()` with animations disabled. The spec is generic: a new story is covered with no new test code.
-- **npm scripts:** `storybook` (dev, port 6006), `build-storybook`, `serve-storybook` (`http-server storybook-static`), `test:visual`, `test:visual:update` (`playwright test --update-snapshots`).
-- **Baselines:** PNG files in `e2e/__screenshots__/` (one name per story and viewport, no platform suffix because of `snapshotPathTemplate`; the owner's Chromium is the reference). They are **committed** while the folder stays under **3 MB**; the worker records the real size in the ticket. If the folder passes 3 MB, move it to `.gitignore`, have `npm run test:visual:update` generate it, and write that change into this story and the gate in §1. The baselines are the demo material. No Chromatic or other hosted or paid service.
-- **Gate:** §1 gets a line: for a story that touches the UI, `npm run test:visual` passes, and changed baselines are committed in the same PR and listed in the ticket.
-- **Shared components** (presentational only: props in, callbacks out, no hooks that call the backend; data shapes follow V2_PLAN §3 and §5): `ProposalCard`, `PendingChip`, `ChangeLogRow`, `PinnedAliasFields`, `StateChip`, `ConfirmDialog` (a shared confirm, so large modals can reuse it; `SavedGamesModal` keeps its own until a story needs to change it) and a shared large-modal shell with `role="dialog"`, `aria-modal="true"`, a label, focus moved in on open and returned on close, and Tab kept inside. Later stories wire the components to data and build every new large modal on the shell. Existing large modals are not moved onto the shell in this story.
-- **Stories to write.** Shared pieces: ProposalCard (pending, linked group, linked group out of date, out of date, declined, accepting, AI badge), PendingChip (0 hidden, 1, many), ChangeLogRow (applied by user, applied by AI, undone, undo newer first, grouped entry with one Undo for the whole group, turn removed), ConfirmDialog (confirm, busy), large-modal shell (open with focus inside), PinnedAliasFields (no aliases, aliases, pinned, pin limit reached 3 of 3, over-limit error), StateChip ("skipped, Update world", "updating world", "world update failed, Retry"). Existing screens, rendered with static props (their phone baselines record the current layout, not the narrow-screen rules in V2_UI; a story that touches a screen replaces them): story view (empty, one exchange, generating with Stop, error text in the story), Ollama banner (unreachable), saved-game browser (Load list, Save, empty, loading, list failed, delete confirm), Settings (filled, loading), Quests (empty, filled), Plot points (empty, filled), Summary (no chapters, chapters, generating).
-- **Not in this story:** restyling existing screens, the V2 data and logic, the V2 screens themselves (each later story builds its own), visual tests in CI hosting.
-
-**Acceptance:**
-- [ ] `npm run storybook` starts and `npm run build-storybook` succeeds
-- [ ] Every state named in Scope has a story, at desktop and phone width
-- [ ] `npm run test:visual` passes against the committed baselines, twice in a row, with the network off (external requests blocked)
-- [ ] One deliberate change to a story makes `npm run test:visual` fail, and reverting it makes it pass (shown in the ticket)
-- [ ] All existing root tests still pass (114 when planned); Jest runs no story or Playwright file; `npm test` in `node/` passes
-- [ ] `npm run build` still works
-- [ ] `package.json` gains only `devDependencies` (exact versions as above) and scripts; `dependencies` is unchanged; no new data files
-- [ ] [V2_UI.md](V2_UI.md) covers every listed surface (world panel, review inbox, pending chip, change log and undo, prompt preview, Settings form, summary editor, the three editors), the modal fit, narrow screens, keyboard and screen readers, and empty, loading and error states
-- [ ] The baseline folder size and the commit-or-ignore decision are recorded in the ticket
-- [ ] AGENTS.md Commands lists the Storybook and visual-test commands
-- [ ] Gates in §1 pass
-
-**Depends on:** V2-S1 (order only; no code dependency).
-
 ### V2-S3: Typed plot points
 **Problem:** Plot points are free text with trigger words, so the AI and the owner cannot tell a character from a place or a past event.
 
@@ -178,10 +149,10 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] Old plot points show as Story Bytes with their old triggers in `legacyKeywords`, none lost and all editable; old saves load
 - [ ] Between this story and V2-S5 the old matcher still finds a Story Byte by its `legacyKeywords`
 - [ ] A pinned Character is marked in the list; pinning a 4th is refused by the UI and rejected by the backend
-- [ ] The editors and the pinned and alias fields follow [V2_UI.md](V2_UI.md), built from the V2-S11 components; each new state has a story and a screenshot baseline, and `npm run test:visual` passes
+- [ ] The editors and the pinned and alias fields do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in §1 pass
 
-**Depends on:** V2-S1, V2-S11.
+**Depends on:** V2-S1.
 
 ### V2-S4: Game state, location, quests
 **Problem:** Game state has only time and a date line. The scene has no location or characters, and quests have no real states.
@@ -195,7 +166,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] Quests support Inactive, Active, Completed and Failed; objectives pending, done and failed
 - [ ] Archiving the current location asks first and clears the pointer
 - [ ] The location and time chip shows the current values
-- [ ] The game state editor, the location and time chip and the world panel follow [V2_UI.md](V2_UI.md); each new state has a story and a screenshot baseline, and `npm run test:visual` passes
+- [ ] The game state editor, the location and time chip and the world panel do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S3.
@@ -254,7 +225,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] The preview shows what was included and why, what was cut, and estimated tokens against `num_ctx`
 - [ ] Unit tests cover each layer and the allocator
 - [ ] The cache-reuse measurement is noted in the ticket
-- [ ] The prompt preview follows [V2_UI.md](V2_UI.md); each new state (including the refused-send notice) has a story and a screenshot baseline, and `npm run test:visual` passes
+- [ ] The prompt preview does what [V2_UI.md](V2_UI.md) describes, including the refused-send notice, as a plain screen in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S2b, V2-S3, V2-S4.
@@ -277,7 +248,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] A batch with a `groupId` is all or nothing: one stale member gives 409 for the whole group and nothing is written (test)
 - [ ] The log survives save, load and restart, and is capped at 1000 entries or 2 MB
 - [ ] An entry whose turn was erased shows "turn removed"
-- [ ] The Changes panel follows [V2_UI.md](V2_UI.md), using the V2-S11 `ChangeLogRow`; each new state has a story and a screenshot baseline, and `npm run test:visual` passes
+- [ ] The Changes panel does what [V2_UI.md](V2_UI.md) describes, as a plain screen in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S2a, V2-S3, V2-S4.
@@ -321,7 +292,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline keeps it as declined for 5 turns, like any decline
 - [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
 - [ ] A root test with a stub client covers the flow
-- [ ] The review inbox, proposal cards, state chips, pending chip and Settings form follow [V2_UI.md](V2_UI.md), using the V2-S11 components; each new state has a story and a screenshot baseline, and `npm run test:visual` passes
+- [ ] The review inbox, proposal cards, state chips, pending chip and Settings form do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S7.
@@ -344,7 +315,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] The Settings form has `recentShare` and `summaryShare`, validated
 - [ ] The banner shows which turns are pending a summary
 - [ ] `recentShare` and `summaryShare` are stored and validated
-- [ ] The summary editor and the pending-summary banner follow [V2_UI.md](V2_UI.md); each new state has a story and a screenshot baseline, and `npm run test:visual` passes
+- [ ] The summary editor and the pending-summary banner do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8.
@@ -360,3 +331,34 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S5.
+
+### V2-S11: UI/UX design and screenshot tooling
+**Problem:** V2-S3 to V2-S10 build plain, working screens (world panel, review inbox, change log, prompt preview, new editors) with no styling polish, and nothing shows what a screen looks like in each state. The app has no responsive CSS, no component stories and no visual tests. Owner ruling (2026-12-16): functionality first, UI/UX last. This is the last story, so it designs and polishes the UI of everything that was built.
+
+**Scope:** Design and polish the UI of everything built in V2-S1 to V2-S10, add Storybook stories and screenshot baselines for the existing and new screens, and revise the screens. Docs and tooling first, then the shared components, then the revision of each screen. No backend change, no new data files, no new runtime dependency.
+- **Design:** [V2_UI.md](V2_UI.md) starts as the draft design written before the screens existed; V2-S11 refines it against the built screens and marks it final. It holds (surfaces and where they sit, how they use `useSmallModal` and `useLargeModal`, narrow-screen rules, keyboard and screen-reader basics, empty, loading and error states, a layout sketch). Earlier stories change it in their own PR only when a screen cannot work as drawn.
+- **Storybook:** Create React App has no Storybook framework of its own, so use the webpack 5 React framework with the CRA preset, as dev dependencies at exact versions: `storybook@10.6.10`, `@storybook/react-webpack5@10.6.10`, `@storybook/preset-create-react-app@10.6.10` (the preset's peer range is `storybook ^10.6.10` and `react-scripts >=5`; Storybook 11 exists but the preset does not list it, so stay on 10 until it does). Config in `.storybook/` (`main.js`, `preview.js` importing `src/index.css` and `src/App.css`, and CSS that turns animations and transitions off and sets a fixed fallback font stack, so screenshots do not depend on the Google Fonts that `src/App.css` loads; `src/App.css` is not changed in this story). First step is a short spike: if the preset fails with React 19, drop it and use `@storybook/react-webpack5` alone, and record that in the ticket. Check the Node version Storybook requires and note it in AGENTS.md. Stories are `src/**/*.stories.jsx`; static data is in `src/stories/fixtures.js`; no story calls the backend.
+- **Playwright:** `@playwright/test@1.65.2` and `http-server@14.1.1` as dev dependencies, Chromium only (`npx playwright install chromium` once; the browser is stored outside the repo). `playwright.config.js` at the root serves the static build as its `webServer` (`npm run build-storybook`, then `npm run serve-storybook`, which runs the pinned `http-server` from `node_modules` and never `npx`, so nothing is downloaded at run time; the dev server compiles lazily and would make about 100 first screenshots flaky), and sets `snapshotPathTemplate` (for example `{testDir}/__screenshots__/{arg}{ext}`, with the viewport in the name) so file names carry no platform suffix. The spec blocks every non-local request with `page.route`, so no font or other file comes from the network. One spec, `e2e/visual.spec.js` (outside `src/`, so Jest never sees it), reads Storybook's `/index.json`, opens each story at **desktop 1280 x 800** and **phone 375 x 667**, and calls `toHaveScreenshot()` with animations disabled. The spec is generic: a new story is covered with no new test code.
+- **npm scripts:** `storybook` (dev, port 6006), `build-storybook`, `serve-storybook` (`http-server storybook-static`), `test:visual`, `test:visual:update` (`playwright test --update-snapshots`).
+- **Baselines:** PNG files in `e2e/__screenshots__/` (one name per story and viewport, no platform suffix because of `snapshotPathTemplate`; the owner's Chromium is the reference). They are **committed** while the folder stays under **3 MB**; the worker records the real size in the ticket. If the folder passes 3 MB, move it to `.gitignore`, have `npm run test:visual:update` generate it, and write that change into this story and the gate in §1. The baselines are the demo material. No Chromatic or other hosted or paid service.
+- **Gate:** §1 gets a line: for a story that touches the UI, `npm run test:visual` passes, and changed baselines are committed in the same PR and listed in the ticket.
+- **Shared components** (presentational only: props in, callbacks out, no hooks that call the backend; data shapes follow V2_PLAN §3 and §5): `ProposalCard`, `PendingChip`, `ChangeLogRow`, `PinnedAliasFields`, `StateChip`, `ConfirmDialog` (a shared confirm, so large modals can reuse it; `SavedGamesModal` keeps its own until a story needs to change it) and a shared large-modal shell with `role="dialog"`, `aria-modal="true"`, a label, focus moved in on open and returned on close, and Tab kept inside. V2-S11 builds them and moves the plain screens of V2-S3 to V2-S9 and the existing large modals onto them (the screens' behaviour and tests stay the same).
+- **Stories to write.** Every screen built in V2-S3 to V2-S10 gets its states too (world panel, review inbox, Changes panel, prompt preview, summary editor, the three editors, Settings form). Shared pieces: ProposalCard (pending, linked group, linked group out of date, out of date, declined, accepting, AI badge), PendingChip (0 hidden, 1, many), ChangeLogRow (applied by user, applied by AI, undone, undo newer first, grouped entry with one Undo for the whole group, turn removed), ConfirmDialog (confirm, busy), large-modal shell (open with focus inside), PinnedAliasFields (no aliases, aliases, pinned, pin limit reached 3 of 3, over-limit error), StateChip ("skipped, Update world", "updating world", "world update failed, Retry"). Existing screens, rendered with static props (phone baselines show the revised layout): story view (empty, one exchange, generating with Stop, error text in the story), Ollama banner (unreachable), saved-game browser (Load list, Save, empty, loading, list failed, delete confirm), Settings (filled, loading), Quests (empty, filled), Plot points (empty, filled), Summary (no chapters, chapters, generating).
+- **Revise the screens:** review every screen built in V2-S3 to V2-S10 and the existing ones in a browser, fix layout, apply the 700 px rule, keyboard and screen-reader behaviour and the empty, loading and error states from V2_UI, and add a story and a baseline for each state. Restyling existing screens is in scope here.
+- **Not in this story:** the V2 data and logic (no behaviour change), visual tests in CI hosting.
+
+**Acceptance:**
+- [ ] `npm run storybook` starts and `npm run build-storybook` succeeds
+- [ ] Every state named in Scope has a story, at desktop and phone width
+- [ ] `npm run test:visual` passes against the committed baselines, twice in a row, with the network off (external requests blocked)
+- [ ] One deliberate change to a story makes `npm run test:visual` fail, and reverting it makes it pass (shown in the ticket)
+- [ ] All existing root tests still pass (count at the end of V2-S10); Jest runs no story or Playwright file; `npm test` in `node/` passes
+- [ ] `npm run build` still works
+- [ ] `package.json` gains only `devDependencies` (exact versions as above) and scripts; `dependencies` is unchanged; no new data files
+- [ ] [V2_UI.md](V2_UI.md) is no longer a draft: it covers every listed surface (world panel, review inbox, pending chip, change log and undo, prompt preview, Settings form, summary editor, the three editors), the modal fit, narrow screens, keyboard and screen readers, and empty, loading and error states, and matches the built screens
+- [ ] Every screen built in V2-S3 to V2-S10 has been reviewed against the built app and revised for layout, the 700 px breakpoint, keyboard use, screen readers and empty, loading and error states
+- [ ] The baseline folder size and the commit-or-ignore decision are recorded in the ticket
+- [ ] AGENTS.md Commands lists the Storybook and visual-test commands
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10 (all earlier stories).
