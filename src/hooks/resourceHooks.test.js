@@ -114,6 +114,21 @@ describe("usePlotPoints", () => {
     expect(sent[1]).toEqual(two[1]);
     expect(result.current.plotPoints[0].name).toBe("Mira");
   });
+  test("two quick actions before the first POST finishes both end up in the saved list", async () => {
+    const { result } = await load();
+    let release;
+    api.post.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    let first, second;
+    await act(async () => {
+      first = result.current.savePlotPoint({ ...two[0], name: "First" });
+      second = result.current.savePlotPoint({ ...two[1], name: "Second" });
+    });
+    release();
+    await act(async () => { await first; await second; });
+    const sent = api.post.mock.calls.at(-1)[1];
+    expect(sent.map((p) => p.name)).toEqual(["First", "Second"]);
+    expect(result.current.plotPoints.map((p) => p.name)).toEqual(["First", "Second"]);
+  });
   test("a new item is appended with its own rev", async () => {
     const { result } = await load();
     await act(async () => { await result.current.savePlotPoint(char("pp_cccccccc")); });

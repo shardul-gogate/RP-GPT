@@ -122,7 +122,7 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
       ) : (
         <>
           <span className="card-description">{plotPoint.name}</span>
-          {plotPoint.aliases.length > 0 && <span>Aliases: {plotPoint.aliases.join(", ")}</span>}
+          {(plotPoint.aliases ?? []).length > 0 && <span>Aliases: {plotPoint.aliases.join(", ")}</span>}
           {plotPoint.type === T.CHARACTER && [["Age", "age"], ["Skills", "skills"], ["Traits", "traits"], ["Appearance", "appearance"], ["Goal", "goal"], ["Description", "description"]]
             .map(([label, key]) => {
               const value = Array.isArray(plotPoint[key]) ? plotPoint[key].join(", ") : plotPoint[key]
@@ -132,7 +132,7 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
         </>
       )}
       <div className="plot-point-actions">
-        {!plotPoint.sample && <button disabled={disabled} onClick={onEdit} aria-label={`Edit ${title}`}>Edit</button>}
+        <button disabled={disabled} onClick={onEdit} aria-label={`Edit ${title}`}>Edit</button>
         <button disabled={disabled || restoreBlocked} onClick={onArchive} aria-label={`${plotPoint.archived ? "Restore" : "Archive"} ${title}`}>
           {plotPoint.archived ? "Restore" : "Archive"}
         </button>
@@ -241,10 +241,10 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
             <select aria-label="Add character" value="" disabled={draft.characterIds.length >= L.listMax}
               onChange={(e) => e.target.value && set("characterIds")([...draft.characterIds, e.target.value])}>
               <option value="">Add a character...</option>
-              {characters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {characters.filter((c) => !draft.characterIds.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <ListField label="Old trigger words" items={draft.legacyKeywords} onChange={set("legacyKeywords")} max={L.legacyKeywordsMax} />
+          <ListField label="Old trigger words" items={draft.legacyKeywords ?? []} onChange={set("legacyKeywords")} max={L.legacyKeywordsMax} />
         </>
       )}
       <label>

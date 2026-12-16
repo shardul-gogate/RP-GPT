@@ -1,7 +1,8 @@
 // One-off for V2-S3 (and for older copies of the repo): rewrites plotpoints.json in <dataDir>/live and <dataDir>/saved_games/* from the
 // old shape { id, description, triggers, sample? } to typed plot points. Every old plot point becomes a Story Byte; its trigger words
 // are kept as `legacyKeywords`. Nothing is dropped: a description over 600 characters is split into several Story Bytes (same keywords).
-// A trigger that does not fit (over 40 characters, or more than 50 of them) stops that file, which is left untouched.
+// Triggers are trimmed and de-duplicated (the old matcher used the raw string, so a padded trigger such as " the " was narrower than the trimmed one).
+// A trigger that is not a string stops the file. A trigger that does not fit (over 40 characters, or more than 50 of them) stops that file, which is left untouched.
 // Usage: node exec/convert-plotpoints.mjs <dataDir>      (idempotent; typed items are kept as they are; back the folder up first)
 import fs from "node:fs";
 import path from "node:path";
@@ -39,7 +40,9 @@ export const convertPlotPoints = (items, now = new Date().toISOString()) => {
   for (const old of items) {
     if (old && typeof old === "object" && "type" in old) { out.push(old); continue; }
     if (!old || typeof old.description !== "string" || !Array.isArray(old.triggers)) throw new Error("an entry is not an old plot point");
-    const keywords = [...new Set(old.triggers.filter((t) => typeof t === "string").map((t) => t.trim()).filter(Boolean))];
+    const bad = old.triggers.find((t) => typeof t !== "string");
+    if (bad !== undefined) throw new Error(`'${old.id}' has a trigger that is not a string: ${JSON.stringify(bad)}`);
+    const keywords = [...new Set(old.triggers.map((t) => t.trim()).filter(Boolean))];
     if (keywords.length > L.legacyKeywordsMax) throw new Error(`'${old.id}' has ${keywords.length} trigger words (limit ${L.legacyKeywordsMax})`);
     const long = keywords.find((k) => k.length > L.listItemMax);
     if (long) throw new Error(`'${old.id}' has a trigger word over ${L.listItemMax} characters: ${long}`);

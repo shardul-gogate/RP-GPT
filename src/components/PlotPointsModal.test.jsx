@@ -169,10 +169,29 @@ test("there is no way to delete an item", async () => {
   expect(screen.queryByTitle("Delete")).toBeNull();
 });
 
-test("sample items cannot be edited", async () => {
-  open([{ ...mira, sample: true }]);
-  expect(screen.queryByLabelText("Edit Mira")).toBeNull();
+test("sample items can be edited and stay samples", async () => {
+  const sampleByte = { ...byte, sample: true };
+  open([sampleByte, mill, mira]);
   expect(screen.getByText("Sample")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Edit The king died."));
+  fireEvent.change(screen.getByLabelText("New Old trigger words"), { target: { value: "throne" } });
+  fireEvent.click(screen.getByLabelText("Add Old trigger words"));
+  await clickSave();
+  expect(savePlotPoint).toHaveBeenCalledWith(expect.objectContaining({ id: "pp_byte0001", sample: true, legacyKeywords: ["king", "crown", "throne"] }));
+});
+
+test("a Story Byte without legacyKeywords opens in the editor and saves", async () => {
+  const { legacyKeywords, ...bare } = byte;
+  open([bare, mill, mira]);
+  fireEvent.click(screen.getByLabelText("Edit The king died."));
+  expect(screen.getByText(/Old trigger words \(0\/50\)/)).toBeTruthy();
+  await clickSave();
+  expect(savePlotPoint).toHaveBeenCalledWith(expect.objectContaining({ id: "pp_byte0001" }));
+});
+
+test("an old-format item without a type or aliases does not crash the list", async () => {
+  open([{ ...mill, aliases: undefined }]);
+  expect(screen.getByLabelText("Location: Old Mill")).toBeTruthy();
 });
 
 test("type filter, archived toggle and text filter (name, alias, old trigger word)", async () => {

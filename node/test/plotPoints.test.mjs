@@ -33,14 +33,14 @@ test("the seed has one sample Character, Location and Story Byte", () => {
 });
 
 test("limits: name 80, text 600, lists 8 x 40, legacyKeywords 50 x 40", () => {
-  ok([character("pp_char0001", { name: "n".repeat(80), appearance: "a".repeat(600), aliases: Array(8).fill("x".repeat(40)) })]);
+  ok([character("pp_char0001", { name: "n".repeat(80), appearance: "a".repeat(600), aliases: Array.from({ length: 8 }, (_, i) => `${i}`.repeat(40).slice(0, 40)) })]);
   rejects([character("pp_char0001", { name: "n".repeat(81) })], /name/);
   rejects([character("pp_char0001", { name: "  " })], /name/);
   rejects([character("pp_char0001", { appearance: "a".repeat(601) })], /appearance/);
   rejects([character("pp_char0001", { description: "a".repeat(601) })], /description/);
-  rejects([character("pp_char0001", { skills: Array(9).fill("s") })], /skills/);
+  rejects([character("pp_char0001", { skills: Array.from({ length: 9 }, (_, i) => `s${i}`) })], /skills/);
   rejects([character("pp_char0001", { traits: ["t".repeat(41)] })], /traits/);
-  rejects([location("pp_loca0001", { aliases: Array(9).fill("a") })], /aliases/);
+  rejects([location("pp_loca0001", { aliases: Array.from({ length: 9 }, (_, i) => `a${i}`) })], /aliases/);
   rejects([storyByte("pp_byte0001", { plot: "p".repeat(601) })], /plot/);
   ok([storyByte("pp_byte0001", { legacyKeywords: Array.from({ length: 50 }, (_, i) => `k${i}`) })]);
   rejects([storyByte("pp_byte0001", { legacyKeywords: Array.from({ length: 51 }, (_, i) => `k${i}`) })], /legacyKeywords/);
@@ -120,6 +120,48 @@ test("route: saves typed items, rejects bad ones with a JSON 400 and leaves the 
   }
   assert.equal(fs.readFileSync(file, "utf8"), before);
   assert.deepEqual((await app.call("GET", "/api/plotpoints")).body.data, good);
+});
+
+test("hostile bodies: inherited names are refused and nothing throws (400, never 500)", async () => {
+  const loc = JSON.stringify(location());
+  const bodies = [
+    loc.replace(/}$/, ',"constructor":1}').replace(/^/, "["),
+    loc.replace(/}$/, ',"toString":"x"}').replace(/^/, "["),
+    loc.replace(/}$/, ',"__proto__":{"a":1}}').replace(/^/, "["),
+    loc.replace('"type":"location"', '"type":"constructor"').replace(/^/, "["),
+    loc.replace('"type":"location"', '"type":"__proto__"').replace(/^/, "["),
+    loc.replace('"type":"location"', '"type":"toString"').replace(/^/, "["),
+  ].map((b) => (b.endsWith("]") ? b : b + "]"));
+  for (const body of bodies) {
+    const r = await app.raw("POST", "/api/plotpoints", body, { "Content-Type": "application/json" });
+    assert.equal(r.status, 400, body);
+  }
+  for (const body of bodies) {
+    assert.match(validatePlotPoints(JSON.parse(body)) ?? "", /Invalid plotpoints/);
+  }
+  assert.equal(validatePlotPoints([{ get id() { throw new Error("boom"); } }]), "Invalid plotpoints.");
+});
+
+test("list items must be trimmed and unique (exact, case-sensitive), like the editor", () => {
+  rejects([character("pp_char0001", { aliases: ["a", "a"] })], /aliases/);
+  rejects([character("pp_char0001", { aliases: [" a"] })], /aliases/);
+  rejects([storyByte("pp_byte0001", { legacyKeywords: ["k", "k"] })], /legacyKeywords/);
+  rejects([storyByte("pp_byte0001", { legacyKeywords: ["k "] })], /legacyKeywords/);
+  ok([character("pp_char0001", { aliases: ["a", "A"] })]);
+});
+
+test("rev has an upper bound", () => {
+  ok([character("pp_char0001", { rev: 1_000_000_000 })]);
+  rejects([character("pp_char0001", { rev: 1e300 })], /rev/);
+  rejects([character("pp_char0001", { rev: 1_000_000_001 })], /rev/);
+});
+
+test("the id error tells the owner about the conversion script", () => {
+  rejects([{ id: "x1", description: "d", triggers: [] }], /convert-plotpoints\.mjs/);
+});
+
+test("a Story Byte may point at an archived Location or Character", () => {
+  ok([location("pp_loca0001", { archived: true }), character("pp_char0001", { archived: true }), storyByte("pp_byte0001", { locationId: "pp_loca0001", characterIds: ["pp_char0001"] })]);
 });
 
 const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json"];
@@ -218,6 +260,17 @@ test("script: a trigger that does not fit stops that file and leaves it untouche
     const r = run(dir);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /NOT converted/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "live/plotpoints.json"), "utf8")), plot);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("script: a non-string trigger stops that file and leaves it untouched", () => {
+  const plot = [{ id: "u", description: "d", triggers: ["ok", 5] }];
+  const dir = makeData(plot, false);
+  try {
+    const r = run(dir);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /not a string/);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "live/plotpoints.json"), "utf8")), plot);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
