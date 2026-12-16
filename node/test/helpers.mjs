@@ -28,7 +28,7 @@ export const startApp = async (deps) => {
     return { status: res.status, body: await res.json() };
   };
   const raw = (method, url, body, headers = {}) => fetch(base + url, { method, headers, body }).then(async (r) => ({ status: r.status, type: r.headers.get("content-type"), text: await r.text() }));
-  return { call, raw, close: () => server.close() };
+  return { call, raw, base, close: () => server.close() };
 };
 
 export const cleanup = () => fs.rmSync(tmpDataDir, { recursive: true, force: true });

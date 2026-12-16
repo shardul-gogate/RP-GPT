@@ -1,5 +1,6 @@
 [
   {
+    "id": "seed-plotpoint-1",
     "description": "This is a sample plotpoint. Plotpoints give AI the context of your game world",
     "triggers": [
       "add",

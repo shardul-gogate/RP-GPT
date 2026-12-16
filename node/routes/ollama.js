@@ -3,7 +3,10 @@ import defaultClient, { publicUrl, redact } from '../utils/ollamaClient.js';
 export { publicUrl };
 import { ApiPaths, Ollama_Host_URL } from '../utils/constants.js';
 
-let activeStream = null;
+// Running generations by the client's stream id, so Stop ends only its own.
+// stopped: Stop arrived before ollama.generate returned its stream.
+const activeStreams = new Map();
+const validStreamId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 100;
 
 // client and healthTimeoutMs are injectable so tests need no network.
 export default function register(app, { client = defaultClient, healthTimeoutMs = 2000 } = {}) {
@@ -44,7 +47,15 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
   });
 
   app.post(ApiPaths.Api_Ollama_Generate_Stream, async (req, res) => {
-    const { prompt, model, system, options } = req.body;
+    const { prompt, model, system, options, streamId } = req.body ?? {};
+    if (!validStreamId(streamId)) {
+      return res.status(400).json({ ok: false, message: 'A streamId is required.' });
+    }
+    if (activeStreams.has(streamId)) {
+      return res.status(409).json({ ok: false, message: 'That streamId is already running.' });
+    }
+    const entry = { stream: null, stopped: false };
+    activeStreams.set(streamId, entry);
 
     try {
       const payload = {
@@ -61,7 +72,8 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
       res.setHeader('Connection', 'keep-alive');
 
       const stream = await ollama.generate(payload);
-      activeStream = stream;
+      entry.stream = stream;
+      if (entry.stopped) stream.abort();
 
       for await (const chunk of stream) {
         res.write(JSON.stringify(chunk) + '\n');
@@ -84,12 +96,21 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
         res.end(); // End the stream
       }
     } finally {
-      activeStream = null;
+      activeStreams.delete(streamId);
     }
   });
 
-  app.post(ApiPaths.Api_Ollama_Stop, (_req, res) => {
-    activeStream?.abort();
+  app.post(ApiPaths.Api_Ollama_Stop, (req, res) => {
+    const { streamId } = req.body ?? {};
+    if (!validStreamId(streamId)) {
+      return res.status(400).json({ ok: false, message: 'A streamId is required.' });
+    }
+    // An unknown id is fine: the generation may have just ended.
+    const entry = activeStreams.get(streamId);
+    if (entry) {
+      entry.stopped = true;
+      entry.stream?.abort();
+    }
     res.json({
       ok: true,
       message: 'Generation stopped',

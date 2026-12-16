@@ -51,14 +51,14 @@ test("error bodies of /models and generate-stream never echo credentials", async
     const m = await bad.call("GET", "/api/ollama/models");
     assert.equal(m.status, 500);
     assert.ok(!leak(m.body), JSON.stringify(m.body));
-    const g = await bad.call("POST", "/api/ollama/generate-stream", { prompt: "x", model: "m" });
+    const g = await bad.call("POST", "/api/ollama/generate-stream", { prompt: "x", model: "m", streamId: "s1" });
     assert.equal(g.status, 500);
     assert.ok(!leak(g.body), JSON.stringify(g.body));
   } finally { bad.close(); }
 });
 
 test("the real client's generate failure body is redacted too", async () => {
-  const g = await app.call("POST", "/api/ollama/generate-stream", { prompt: "x", model: "m" });
+  const g = await app.call("POST", "/api/ollama/generate-stream", { prompt: "x", model: "m", streamId: "s1" });
   assert.equal(g.status, 500);
   assert.ok(!leak(g.body));
 });

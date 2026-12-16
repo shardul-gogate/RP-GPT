@@ -8,3 +8,50 @@ export const validGameName = (gameName) => {
     }
     return true
 }
+
+
+// Body checks for the resource files. Returns an error message, or null when the body is fine.
+// shortcut: checks the top-level shape, ids and size only, not every field; tighten per resource when V2-S3/S4 add typed fields.
+export const MaxResourceBytes = 5 * 1024 * 1024;
+const MaxIdLength = 100;
+const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const resourceShapes = {
+    plotpoints: { array: true, ids: true },
+    quests: { array: true, ids: true },
+    progress: { array: true, strings: true },
+    summary: { array: true, objects: true },
+    gamestate: { array: false, nonEmpty: true },
+    settings: { array: false, nonEmpty: true },
+};
+
+export const validateResourceBody = (resource, body) => {
+    const shape = resourceShapes[resource];
+    if (!shape) throw new Error(`Unknown resource '${resource}'`);
+    if (shape.array ? !Array.isArray(body) : !isPlainObject(body)) {
+        return `Invalid ${resource}: expected ${shape.array ? "an array" : "an object"}.`;
+    }
+    // An empty object is what the body parser gives for a request with no body at all.
+    if (shape.nonEmpty && Object.keys(body).length === 0) return `Invalid ${resource}: empty.`;
+    if (Buffer.byteLength(JSON.stringify(body)) > MaxResourceBytes) return `Invalid ${resource}: too large.`;
+    if (shape.strings && !body.every((m) => typeof m === "string")) return `Invalid ${resource}: every entry must be text.`;
+    if (shape.objects && !body.every(isPlainObject)) return `Invalid ${resource}: every entry must be an object.`;
+    if (shape.ids) {
+        const seen = new Set();
+        for (const item of body) {
+            if (!isPlainObject(item)) return `Invalid ${resource}: every entry must be an object.`;
+            if (typeof item.id !== "string" || item.id.trim() === "" || item.id.length > MaxIdLength) return `Invalid ${resource}: every entry needs an id.`;
+            if (seen.has(item.id)) return `Invalid ${resource}: duplicate id '${item.id}'.`;
+            seen.add(item.id);
+        }
+    }
+    return null;
+};
+
+export const resourceForFile = {
+    "plotpoints.json": "plotpoints",
+    "quests.json": "quests",
+    "gamestate.json": "gamestate",
+    "progress.json": "progress",
+    "ollamasettings.json": "settings",
+    "summary.json": "summary",
+};

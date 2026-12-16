@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 
 export const getGameFilesToCopy = () => {
     return [
@@ -47,10 +48,14 @@ export const readFile = async (filePath) => {
     }
 };
 
+// Writes to a temp file next to the target, then renames it over the target, so a failed write never leaves a half-written file.
 export const writeFile = async (filePath, data) => {
+    const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     try {
-        await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), 'utf8');
+        await fs.promises.writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+        await fs.promises.rename(tmpPath, filePath);
     } catch (err) {
+        await fs.promises.rm(tmpPath, { force: true }).catch(() => {});
         console.error(`Error writing file ${filePath}:`, err);
         throw new Error(`Failed to write data to ${filePath}`);
     }
