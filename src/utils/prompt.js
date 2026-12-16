@@ -34,12 +34,14 @@ const getActiveQuestsText = (quests) => {
   .join("\n");
 }
 
+// Stop-gap until V2-S5: only Story Bytes are matched, by their legacyKeywords (the old trigger words). Characters and Locations
+// reach the prompt in V2-S5 (Mentions layer); from then on legacyKeywords are shown but never matched.
 const getTriggeredPlotPoints = (plotPoints, textToScan) => {
   return plotPoints
-    .filter(plotPoint => (plotPoint.sample === undefined || !plotPoint.sample))
+    .filter(plotPoint => plotPoint.type === "story_byte" && !plotPoint.sample && !plotPoint.archived)
     .filter(plotPoint => {
       let matchedTriggerCount = 0;
-      for (const trigger of plotPoint.triggers) {
+      for (const trigger of plotPoint.legacyKeywords ?? []) {
         const escapedTrigger = trigger.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const pattern = new RegExp(escapedTrigger, "ig"); // case-insensitive substring match
         const matches = textToScan.match(pattern);
@@ -79,7 +81,7 @@ const buildGamePrompt = (summary, messages, quests, plotPoints, gameState) => {
 
   const textToScan = contextMessages + "\n" + latestInput + "\n" + activeQuestsText;
   const triggeredPlotPoints = getTriggeredPlotPoints(plotPoints, textToScan);
-  const plotPointText = triggeredPlotPoints.map(plotPoint => `- ${plotPoint.description}`).join("\n");
+  const plotPointText = triggeredPlotPoints.map(plotPoint => `- ${plotPoint.plot}`).join("\n");
 
   const sections = [
     summaryText && `Previous story summary:\n${summaryText}`,

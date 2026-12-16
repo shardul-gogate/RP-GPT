@@ -1,4 +1,4 @@
-import { newId } from "./ids";
+import { newId, newPlotPointId } from "./ids";
 
 test("ids are non-empty strings and differ", () => {
   const ids = new Set(Array.from({ length: 200 }, newId));
@@ -15,4 +15,10 @@ test("falls back when crypto.randomUUID is missing", () => {
   } finally {
     if (original) Object.defineProperty(globalThis, "crypto", original); else delete globalThis.crypto;
   }
+});
+
+test("plot point ids are pp_ plus 8 letters or digits and differ", () => {
+  const ids = new Set(Array.from({ length: 200 }, newPlotPointId));
+  expect(ids.size).toBe(200);
+  expect([...ids].every((id) => /^pp_[a-z0-9]{8}$/.test(id))).toBe(true);
 });

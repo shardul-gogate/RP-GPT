@@ -673,3 +673,11 @@ body {
 .ollama-banner-retry:hover:not(:disabled) {
     background-color: var(--hover-background-color);
 }
+
+/* Plot point editors (V2-S3): plain layout; polish is V2-S11. */
+.plot-point-toolbar, .plot-point-badges, .plot-point-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plot-point-toolbar { color: var(--text-color); }
+.plot-point-badge { border: 1px solid var(--primary-accent-color); border-radius: 12px; padding: 0 8px; font-size: 14px; }
+.plot-point-form label, .plot-point-form fieldset { display: flex; flex-direction: column; gap: 4px; }
+.plot-point-form input[type="checkbox"] { width: auto; }
+.plot-point-trigger button { margin-left: 6px; }

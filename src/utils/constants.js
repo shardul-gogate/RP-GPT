@@ -16,6 +16,9 @@ const Api_Settings = Api_Base + "settings";
 const Api_Summary = Api_Base + "summary";
 const Api_Generate_Summary = Api_Summary + "/generate";
 
+// Limits for typed plot points (V2_PLAN §3.1). Keep in sync by hand with PlotPointLimits in node/utils/constants.js (a backend test compares them).
+export const PlotPointLimits = { "nameMax": 80, "textMax": 600, "listMax": 8, "listItemMax": 40, "legacyKeywordsMax": 50, "idMax": 100, "pinnedMax": 3 };
+
 export const ApiPaths = {
     Api_PlotPoints,
     Api_Quests,

@@ -1,12 +1,73 @@
 [
   {
-    "id": "seed-plotpoint-1",
-    "description": "This is a sample plotpoint. Plotpoints give AI the context of your game world",
-    "triggers": [
-      "add",
-      "plotpoint",
-      "triggers"
+    "id": "pp_sampleCh",
+    "type": "character",
+    "rev": 1,
+    "locked": false,
+    "archived": false,
+    "sample": true,
+    "source": "user",
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z",
+    "name": "Sample Character (Mira)",
+    "aliases": [
+      "Mira",
+      "the ranger"
     ],
-    "sample": true
+    "age": "30",
+    "skills": [
+      "tracking",
+      "archery"
+    ],
+    "traits": [
+      "calm",
+      "curious"
+    ],
+    "appearance": "Tall, with a green cloak.",
+    "goal": "Find the lost road.",
+    "description": "A sample Character. Characters are the people in your world. Make your own with the Add Character button.",
+    "pinned": false
+  },
+  {
+    "id": "pp_sampleLo",
+    "type": "location",
+    "rev": 1,
+    "locked": false,
+    "archived": false,
+    "sample": true,
+    "source": "user",
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z",
+    "name": "Sample Location (Old Mill)",
+    "aliases": [
+      "the mill"
+    ],
+    "ambience": "Creaking wood and the smell of flour."
+  },
+  {
+    "id": "pp_sampleSB",
+    "type": "story_byte",
+    "rev": 1,
+    "locked": false,
+    "archived": false,
+    "sample": true,
+    "source": "user",
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z",
+    "plot": "A sample Story Byte. Story Bytes are things that happened. Old plot points from earlier versions show up as Story Bytes.",
+    "timestamp": {
+      "year": "",
+      "day": "",
+      "timeOfDay": ""
+    },
+    "locationId": "pp_sampleLo",
+    "characterIds": [
+      "pp_sampleCh"
+    ],
+    "turnId": "",
+    "legacyKeywords": [
+      "sample",
+      "story byte"
+    ]
   }
 ]

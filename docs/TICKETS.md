@@ -26,12 +26,12 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 1 of 12.** Current story: none in flight (V2-S1 is merged with its manual browser check open). Next: V2-S3. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 2 of 12.** Current story: V2-S4 (next to start; V2-S1 and V2-S3 are merged with their manual browser checks still open). Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
 | V2-S1 | Foundations | M | In review | | 2026-12-16 | 2026-12-16 | Includes the file-copy part of B-002. Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Set `Done` once it passes |
-| V2-S3 | Typed plot points | L | Todo | | | | |
+| V2-S3 | Typed plot points | L | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes |
 | V2-S4 | Game state, location, quests | M | Todo | | | | |
 | V2-S2a | Turn ids and roles | M | Todo | | | | |
 | V2-S2b | Chat API | M | Todo | | | | |
@@ -133,13 +133,15 @@ Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node
 
 ### V2-S3: Typed plot points
 Depends on: V2-S1 · Branch: `feature/v2-s03-typed-plot-points` · Spec: STORIES.md V2-S3
-- [ ] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
-- [ ] Aliases and the other lists are editable; the backend rejects values over the limits
-- [ ] Old plot points show as Story Bytes with their old triggers in `legacyKeywords`, none lost and all editable; old saves load
-- [ ] Between this story and V2-S5 the old matcher still finds a Story Byte by its `legacyKeywords`
-- [ ] A pinned Character is marked in the list; pinning a 4th is refused by the UI and rejected by the backend
-- [ ] The editors and the pinned and alias fields do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
+- [x] The owner can add, edit and archive a Character, a Location and a Story Byte with the listed fields
+- [x] Aliases and the other lists are editable; the backend rejects values over the limits
+- [x] Old plot points show as Story Bytes with their old triggers in `legacyKeywords`, none lost and all editable; old saves load
+- [x] Between this story and V2-S5 the old matcher still finds a Story Byte by its `legacyKeywords`
+- [x] A pinned Character is marked in the list; pinning a 4th is refused by the UI and rejected by the backend
+- [x] The editors and the pinned and alias fields do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass
+
+Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node exec/convert-plotpoints.mjs node/data` (backup and md5s in `/tmp/rpgpt-live-backup-v2s3`). Its one plot point (the sample) is now a sample Story Byte with its three trigger words in `legacyKeywords`; the other five files are unchanged (same md5); there is no `node/data/saved_games/`. Gates 1 to 3 and 5 passed; gate 4 (browser check with Ollama) was not run, so the Gates item stays open and the story is `In review`, merged into `rpgpt-v2` on 2026-12-16. The editors are covered by component tests only, not seen in a browser.
 
 ### V2-S4: Game state, location, quests
 Depends on: V2-S3 · Branch: `feature/v2-s04-game-state` · Spec: STORIES.md V2-S4
