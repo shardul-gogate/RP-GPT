@@ -139,6 +139,12 @@ test("hostile bodies: inherited names are refused and nothing throws (400, never
   for (const body of bodies) {
     assert.match(validatePlotPoints(JSON.parse(body)) ?? "", /Invalid plotpoints/);
   }
+  for (const t of ["constructor", "__proto__", "toString"]) {
+    assert.match(validatePlotPoints([{ ...location(), type: t }]) ?? "", /unknown type/);
+  }
+  for (const k of ["constructor", "toString", "valueOf"]) {
+    assert.match(validatePlotPoints([{ ...location(), [k]: 1 }]) ?? "", /unknown field/);
+  }
   assert.equal(validatePlotPoints([{ get id() { throw new Error("boom"); } }]), "Invalid plotpoints.");
 });
 
