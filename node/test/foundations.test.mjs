@@ -70,6 +70,8 @@ const bad = [
   ["/api/gamestate", "gamestate.json", {}],
   ["/api/settings", "ollamasettings.json", {}],
   ["/api/settings", "ollamasettings.json", []],
+  ["/api/settings", "ollamasettings.json", { x: 1 }],
+  ["/api/settings", "ollamasettings.json", { ollamaModel: "" }],
   ["/api/progress", "progress.json", {}],
   ["/api/progress", "progress.json", ["ok", 3]],
   ["/api/summary", "summary.json", {}],
@@ -151,7 +153,7 @@ test("Stop of an unknown id is a harmless 200; a missing or bad id is a 400; a r
 // --- Load Game: all or nothing ---
 const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json"];
 const snapshot = () => Object.fromEntries(GameFiles.map((f) => [f, readLive(f)]));
-const goodFile = { "gamestate.json": '{"a":1}', "ollamasettings.json": '{"a":1}', "quests.json": '[{"id":"sq","name":"saved"}]' };
+const goodFile = { "gamestate.json": '{"a":1}', "ollamasettings.json": '{"ollamaModel":"m"}', "quests.json": '[{"id":"sq","name":"saved"}]' };
 const makeSave = (name, overrides = {}, omit = []) => {
   const dir = path.join(DataDir, "saved_games", name);
   fs.mkdirSync(dir, { recursive: true });
@@ -217,4 +219,27 @@ test("a good load leaves live/ a real folder with exactly the game files", async
   assert.equal((await app.call("POST", "/api/loadgame", { gameName: "again" })).status, 200);
   assert.ok(fs.lstatSync(LiveDir).isDirectory());
   assert.deepEqual(fs.readdirSync(LiveDir).sort(), [...GameFiles].sort());
+});
+
+test("a progress write already in flight when Load Game starts cannot undo or break the load", async () => {
+  makeSave("racing", { "progress.json": '["from the save"]' });
+  const realWrite = fs.promises.writeFile;
+  let started; const startedP = new Promise((r) => { started = r; });
+  let release; const gate = new Promise((r) => { release = r; });
+  fs.promises.writeFile = async (p, ...rest) => {
+    if (String(p).includes("progress.json") && String(p).endsWith(".tmp")) { started(); await gate; }
+    return realWrite(p, ...rest);
+  };
+  try {
+    const post = app.call("POST", "/api/progress", ["from the old transcript"]);
+    await startedP;
+    const load = app.call("POST", "/api/loadgame", { gameName: "racing" });
+    await new Promise((r) => setTimeout(r, 50)); // the load must be waiting for the write, not running
+    release();
+    const [p, l] = await Promise.all([post, load]);
+    assert.equal(p.status, 200);
+    assert.equal(l.status, 200);
+  } finally { fs.promises.writeFile = realWrite; }
+  assert.deepEqual(JSON.parse(readLive("progress.json")), ["from the save"]);
+  assert.deepEqual(strayFiles(), []);
 });

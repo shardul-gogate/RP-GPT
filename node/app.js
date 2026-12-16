@@ -15,6 +15,8 @@ import { jsonErrorHandler } from "./utils/errorHandler.js";
 export const createApp = (deps = {}) => {
     const app = express();
     app.use(cors());
+    // 10 MB is above the 5 MB per-resource limit (validator.js) so an oversize body reaches it and gets a clear JSON 400 instead of a 413.
+    // Load Game reads save files straight from disk, not through this parser.
     app.use(express.json({ limit: "10mb" }));
 
     registerOllama(app, deps.ollama);

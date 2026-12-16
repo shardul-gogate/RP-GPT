@@ -21,7 +21,7 @@ const resourceShapes = {
     progress: { array: true, strings: true },
     summary: { array: true, objects: true },
     gamestate: { array: false, nonEmpty: true },
-    settings: { array: false, nonEmpty: true },
+    settings: { array: false, nonEmpty: true, required: ["ollamaModel"] },
 };
 
 export const validateResourceBody = (resource, body) => {
@@ -32,6 +32,8 @@ export const validateResourceBody = (resource, body) => {
     }
     // An empty object is what the body parser gives for a request with no body at all.
     if (shape.nonEmpty && Object.keys(body).length === 0) return `Invalid ${resource}: empty.`;
+    const missing = (shape.required ?? []).find((k) => typeof body[k] !== "string" || body[k].trim() === "");
+    if (missing) return `Invalid ${resource}: '${missing}' is required.`;
     if (Buffer.byteLength(JSON.stringify(body)) > MaxResourceBytes) return `Invalid ${resource}: too large.`;
     if (shape.strings && !body.every((m) => typeof m === "string")) return `Invalid ${resource}: every entry must be text.`;
     if (shape.objects && !body.every(isPlainObject)) return `Invalid ${resource}: every entry must be an object.`;

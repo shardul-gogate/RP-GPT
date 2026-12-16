@@ -139,3 +139,22 @@ test("generateStream resolves true on a normal end, false on a failure", async (
   await act(async () => { ok = await result.current.generateStream("p", settings, jest.fn()); });
   expect(ok).toBe(false);
 });
+
+test("a Stop followed by a new run: the old run finishing does not clear the new run's stream id", async () => {
+  let finishFirst;
+  api.postStream
+    .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+    .mockImplementationOnce(() => new Promise(() => {})); // second run stays open
+  const { result } = renderHook(() => useOllama());
+  let first;
+  act(() => { first = result.current.generateStream("p", settings, jest.fn()); });
+  const firstId = api.postStream.mock.calls[0][1].streamId;
+  act(() => { result.current.stopGeneration(); });
+  act(() => { result.current.generateStream("p", settings, jest.fn()); });
+  const secondId = api.postStream.mock.calls[1][1].streamId;
+  await act(async () => { finishFirst(); await first; });
+  api.post.mockClear();
+  act(() => { result.current.stopGeneration(); });
+  expect(firstId).not.toBe(secondId);
+  expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, { streamId: secondId });
+});

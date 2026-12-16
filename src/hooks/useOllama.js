@@ -84,15 +84,15 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
       return false;
     } finally {
       setLoading(false);
-      abortControllerRef.current = null;
-      streamIdRef.current = null;
+      // Only if this run still owns them: Stop then a quick new run must not lose the new run's id.
+      if (abortControllerRef.current === controller) abortControllerRef.current = null;
+      if (streamIdRef.current === streamId) streamIdRef.current = null;
     }
   }
 
   function stopGeneration() {
     abortControllerRef.current?.abort();
     if (streamIdRef.current) api.post(ApiPaths.Api_Ollama_Stop, { streamId: streamIdRef.current }).catch(() => {});
-
   }
 
   return { models, generateStream, loading, stopGeneration };

@@ -48,8 +48,20 @@ export const readFile = async (filePath) => {
     }
 };
 
+// One in-process queue for everything that changes live/: file writes, Save and the Load Game swap run one at a time,
+// so a write cannot land in a live/ folder that a load is replacing (and a late write cannot undo a load).
+// shortcut: in-process only; a second server process on the same data folder is not covered.
+let writeQueueTail = Promise.resolve();
+export const withWriteLock = (fn) => {
+    const run = writeQueueTail.then(fn);
+    writeQueueTail = run.then(() => {}, () => {});
+    return run;
+};
+
 // Writes to a temp file next to the target, then renames it over the target, so a failed write never leaves a half-written file.
-export const writeFile = async (filePath, data) => {
+export const writeFile = (filePath, data) => withWriteLock(() => writeFileNow(filePath, data));
+
+const writeFileNow = async (filePath, data) => {
     const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     try {
         await fs.promises.writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');

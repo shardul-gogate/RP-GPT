@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { ApiPaths, LiveDir, SavedGamesDir, SeedDir, DataDir } from "../utils/constants.js";
-import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks } from "../utils/fileHelpers.js";
+import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks, withWriteLock } from "../utils/fileHelpers.js";
 import crypto from "crypto";
 import { validGameName, validateResourceBody, resourceForFile } from "../utils/validator.js";
 
@@ -25,13 +25,15 @@ export default function register(app) {
             await makeDirectory(newSaveDir);
 
             const filesToCopy = getGameFilesToCopy();
-            await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(dataDir, f), path.join(newSaveDir, f)]));
-
-            for (const file of filesToCopy) {
-                const sourcePath = path.join(dataDir, file);
-                const destPath = path.join(newSaveDir, file);
-                await copyFile(sourcePath, destPath);
-            }
+            // Under the write lock so a Load Game cannot swap live/ while it is being copied.
+            await withWriteLock(async () => {
+                await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(dataDir, f), path.join(newSaveDir, f)]));
+                for (const file of filesToCopy) {
+                    const sourcePath = path.join(dataDir, file);
+                    const destPath = path.join(newSaveDir, file);
+                    await copyFile(sourcePath, destPath);
+                }
+            });
 
             res.json({ ok: true, message: `Game saved successfully as '${gameName}'.` });
         } catch (err) {
@@ -59,7 +61,7 @@ export default function register(app) {
             const filesToCopy = getGameFilesToCopy();
             await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(loadDir, f), path.join(dataDir, f)]));
 
-            await swapInSave(loadDir);
+            await withWriteLock(() => swapInSave(loadDir));
 
             res.json({ ok: true, message: `Game loaded successfully from '${gameName}'.` });
         } catch (err) {

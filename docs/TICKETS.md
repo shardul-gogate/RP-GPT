@@ -126,10 +126,10 @@ Depends on: none · Branch: `feature/v2-s01-foundations` · Spec: STORIES.md V2-
 - [x] A load that fails part way leaves all live files unchanged (closes B-002 for the file copy)
 - [x] A save that lacks a file loads, and that live file comes from the seed
 - [x] The transcript survives a refresh after a generation ends
-- [ ] The app starts on the rewritten existing data
+- [x] The app starts on the rewritten existing data
 - [ ] Gates in STORIES §1 pass
 
-Notes: the data rewrite is the one-off script `/tmp/rpgpt-v2/s01-add-ids.mjs <dataDir>` (not in the repo); the app was started on a rewritten copy only. The owner's real `live/` is not rewritten yet, so "The app starts on the rewritten existing data" and gates item 4 (manual browser check with Ollama) stay open.
+Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node exec/add-ids.mjs node/data` (committed script; backup of the six files and their md5s in `/tmp/rpgpt-live-backup-v2s1-r1`). Result: 1 id added to `plotpoints.json` and 1 to `quests.json` (the sample entries), the other four files unchanged (same md5); `node/data/saved_games/` does not exist, so no saves to rewrite. All six files pass the validator and equal the backup apart from the ids; the real server started on the rewritten data (spare port) and Load Game of a save made from it worked. Review R1 fixes (write lock, stream-id ownership, settings need `ollamaModel`, `live.*` git-ignored) are in the later commits. Gates item 4 (manual browser check with Ollama) stays open.
 
 ### V2-S11: UI/UX design and screenshot tooling
 Depends on: V2-S1 (order only) · Branch: `feature/v2-s11-ui-design` · Spec: STORIES.md V2-S11

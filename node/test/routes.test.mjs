@@ -86,7 +86,7 @@ test("loadgame of an unknown save gives 404 and leaves live data unchanged", asy
 test("loadgame loads a pre-S7 save (files directly in the save folder) into live/", async () => {
   const dir = path.join(DataDir, "saved_games", "old-style");
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ["gamestate", "plotpoints", "progress", "quests", "ollamasettings", "summary"]) fs.writeFileSync(path.join(dir, `${f}.json`), f === "quests" ? '[{"id":"q","name":"pre-s7"}]' : ["gamestate", "ollamasettings"].includes(f) ? '{"a":1}' : "[]");
+  for (const f of ["gamestate", "plotpoints", "progress", "quests", "ollamasettings", "summary"]) fs.writeFileSync(path.join(dir, `${f}.json`), f === "quests" ? '[{"id":"q","name":"pre-s7"}]' : f === "ollamasettings" ? '{"ollamaModel":"x"}' : f === "gamestate" ? '{"a":1}' : "[]");
   assert.equal((await app.call("POST", "/api/loadgame", { gameName: "old-style" })).body.ok, true);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(LiveDir, "quests.json"), "utf8")), [{ id: "q", name: "pre-s7" }]);
   assert.equal(fs.existsSync(path.join(DataDir, "quests.json")), false, "nothing written to the legacy location");

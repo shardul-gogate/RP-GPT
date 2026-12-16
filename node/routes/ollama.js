@@ -4,7 +4,7 @@ export { publicUrl };
 import { ApiPaths, Ollama_Host_URL } from '../utils/constants.js';
 
 // Running generations by the client's stream id, so Stop ends only its own.
-// stopped: Stop arrived before ollama.generate returned its stream.
+// Each entry is { stream, stopped }; stopped means Stop arrived before ollama.generate returned its stream.
 const activeStreams = new Map();
 const validStreamId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 100;
 
