@@ -12,6 +12,7 @@ const Api_SavedGames_Delete = Api_SavedGames + "/delete";
 const Api_Ollama_Models = Api_Base + "ollama/models";
 const Api_Ollama_Health = Api_Base + "ollama/health";
 const Api_Ollama_Generate_Stream = "http://localhost:3001/api/ollama/generate-stream";
+const Api_Ollama_Chat_Stream = "http://localhost:3001/api/ollama/chat-stream";
 const Api_Ollama_Stop = "http://localhost:3001/api/ollama/stop";
 const Api_Settings = Api_Base + "settings";
 const Api_Summary = Api_Base + "summary";
@@ -41,6 +42,7 @@ export const ApiPaths = {
     Api_Ollama_Models,
     Api_Ollama_Health,
     Api_Ollama_Generate_Stream,
+    Api_Ollama_Chat_Stream,
     Api_Ollama_Stop,
     Api_Settings,
     Api_Summary,

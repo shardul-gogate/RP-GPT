@@ -6,6 +6,21 @@ import { ApiPaths, Ollama_Host_URL } from '../utils/constants.js';
 // Running generations by the client's stream id, so Stop ends only its own.
 // Each entry is { stream, stopped }; stopped means Stop arrived before ollama.generate returned its stream.
 const activeStreams = new Map();
+const ChatRoles = ['system', 'user', 'assistant'];
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Returns an error message or null. The last message must be the player's (a real or hidden Continue line), never the assistant's.
+const validateChatBody = (model, messages, options) => {
+  if (typeof model !== 'string' || model.trim() === '') return 'A model is required.';
+  if (!Array.isArray(messages) || messages.length === 0) return 'messages must be a non-empty array.';
+  for (const m of messages) {
+    if (!isObject(m) || !ChatRoles.includes(m.role) || typeof m.content !== 'string') {
+      return 'Every message needs a role (system, user or assistant) and text content.';
+    }
+  }
+  if (messages[messages.length - 1].role !== 'user') return 'The last message must be a user message.';
+  if (options !== undefined && !isObject(options)) return 'options must be an object.';
+  return null;
+};
 const validStreamId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 100;
 
 // client and healthTimeoutMs are injectable so tests need no network.
@@ -46,8 +61,10 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
     }
   });
 
-  app.post(ApiPaths.Api_Ollama_Generate_Stream, async (req, res) => {
-    const { prompt, model, system, options, streamId } = req.body ?? {};
+  // Shared by both stream routes. start(stream payload) returns Ollama's stream; every chunk goes out as one JSON line.
+  // Each entry in activeStreams is { stream, stopped }; stopped means Stop arrived before start() returned its stream.
+  const runStream = async (req, res, start, mapChunk = (c) => c) => {
+    const { streamId } = req.body ?? {};
     if (!validStreamId(streamId)) {
       return res.status(400).json({ ok: false, message: 'A streamId is required.' });
     }
@@ -58,25 +75,16 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
     activeStreams.set(streamId, entry);
 
     try {
-      const payload = {
-        model,
-        prompt,
-        system,
-        options,
-        stream: true,
-        think: false
-      };
-
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
 
-      const stream = await ollama.generate(payload);
+      const stream = await start();
       entry.stream = stream;
       if (entry.stopped) stream.abort();
 
       for await (const chunk of stream) {
-        res.write(JSON.stringify(chunk) + '\n');
+        res.write(JSON.stringify(mapChunk(chunk)) + '\n');
       }
 
       res.end();
@@ -92,12 +100,33 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
             error: redact(err.message),
           });
       } else {
-        console.error("An error occurred after headers were sent:", err);
+        console.error("An error occurred after headers were sent:", redact(err.message));
         res.end(); // End the stream
       }
     } finally {
       activeStreams.delete(streamId);
     }
+  };
+
+  app.post(ApiPaths.Api_Ollama_Generate_Stream, (req, res) => {
+    const { prompt, model, system, options } = req.body ?? {};
+    return runStream(req, res, () => ollama.generate({ model, prompt, system, options, stream: true, think: false }));
+  });
+
+  // Story turns: roles in, newline-delimited chunks out ({ message: { content }, done }). Thinking text is dropped.
+  app.post(ApiPaths.Api_Ollama_Chat_Stream, (req, res) => {
+    const { model, messages, options } = req.body ?? {};
+    const invalid = validateChatBody(model, messages, options);
+    if (invalid) return res.status(400).json({ ok: false, message: invalid });
+    return runStream(
+      req, res,
+      () => ollama.chat({ model, messages, options, stream: true, think: false }),
+      (chunk) => {
+        if (!chunk?.message || !('thinking' in chunk.message)) return chunk;
+        const { thinking: _dropped, ...message } = chunk.message;
+        return { ...chunk, message };
+      },
+    );
   });
 
   app.post(ApiPaths.Api_Ollama_Stop, (req, res) => {
