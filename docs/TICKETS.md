@@ -34,7 +34,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S3 | Typed plot points | L | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes |
 | V2-S4 | Game state, location, quests | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run; the screens are covered by component tests only. Set `Done` once it passes |
 | V2-S2a | Turn ids and roles | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes. Real `live/` rewritten (empty transcript); backup `/tmp/rpgpt-live-backup-v2s2a` |
-| V2-S2b | Chat API | M | Todo | | | | |
+| V2-S2b | Chat API | M | In progress | | 2026-12-16 | | Built on `feature/v2-s02b-chat-api`; not merged. Gate 4 and the cache measurement are open (see the ticket) |
 | V2-S5 | Context builder and prompt preview | L | Todo | | | | |
 | V2-S6 | Change log and undo | L | Todo | | | | |
 | V2-S7 | Proposal engine and scoring kit | L | Todo | | | | |
@@ -171,13 +171,15 @@ Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node
 
 ### V2-S2b: Chat API
 Depends on: V2-S2a · Branch: `feature/v2-s02b-chat-api` · Spec: STORIES.md V2-S2b
-- [ ] Generation uses the chat route with roles; streaming and Stop work
-- [ ] A stream that ends without `done: true` counts as failed
-- [ ] Continue sends a hidden user line that is not stored as a turn
-- [ ] With `short`, the rule text is in the system message
-- [ ] Tests cover the stream reader, message order and Continue
+- [x] Generation uses the chat route with roles; streaming and Stop work
+- [x] A stream that ends without `done: true` counts as failed
+- [x] Continue sends a hidden user line that is not stored as a turn
+- [x] With `short`, the rule text is in the system message
+- [x] Tests cover the stream reader, message order and Continue
 - [ ] The cache-reuse measurement is noted in the ticket
 - [ ] Gates in STORIES §1 pass
+
+Notes: story turns go to `POST /api/ollama/chat-stream` with `think: false`; Stop, the `done: true` rule, credentials redaction and the V2-S1 `streamId` rules are shared with the old route and tested on both. `replyLength` is optional (absent means `normal`); the real `live/ollamasettings.json` needs no rewrite and was not touched. The Settings modal now keeps fields it does not show. **Not run: gate 4**: nothing was seen in a browser and no real Ollama was used; every check used a fake Ollama (component tests, node tests, and a real server against a fake Ollama over HTTP), so the Gates item stays open. **Cache-reuse measurement: not done.** It needs a running Ollama; no numbers exist. To measure: with a model loaded, send two story turns with the same system message and a changed last user line, then two with a changed scene line in the system message, and compare `prompt_eval_count` and `prompt_eval_duration` from the final stream chunk. The Day and Time line is the last part of the system message, so a scene change moves the recompute point to there and everything after it (the recent turns) is recomputed; V2-S5 reorders the layers. Limits: old rules text in `systemInstructions` says "write exactly one paragraph", which conflicts with `short` until the owner edits it; Continue after the player's own last turn is a plain reply request.
 
 ### V2-S5: Context builder and prompt preview
 Depends on: V2-S2b, V2-S3, V2-S4 · Branch: `feature/v2-s05-context-builder` · Spec: STORIES.md V2-S5
