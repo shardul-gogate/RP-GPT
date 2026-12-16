@@ -31,8 +31,8 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
   }, [reachable]);
 
   // Resolves true when the generation ended normally or the user stopped it, false when it failed.
-  async function generateStream(prompt, settings, onStream) {
-    const { ollamaModel, systemInstructions, options } = settings;
+  async function generateChat(messages, settings, onStream) {
+    const { ollamaModel, options } = settings;
     setLoading(true);
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -40,10 +40,9 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
     streamIdRef.current = streamId;
     const payload = {
       streamId,
-      prompt: prompt,
+      messages,
       model: ollamaModel,
-      system: systemInstructions,
-      options: options
+      options
     };
 
     let buffer = '';
@@ -58,8 +57,9 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
           try {
             const parsed = JSON.parse(json);
             if (parsed.done) sawDone = true;
-            if (parsed.response) {
-              onStream(parsed.response);
+            // Only the reply text; any thinking text the model sends is ignored.
+            if (parsed.message?.content) {
+              onStream(parsed.message.content);
             }
           } catch (e) {
             console.error("Failed to parse JSON chunk:", json, e);
@@ -70,7 +70,7 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
     };
 
     try {
-      await api.postStream(ApiPaths.Api_Ollama_Generate_Stream, payload, onChunk, controller.signal);
+      await api.postStream(ApiPaths.Api_Ollama_Chat_Stream, payload, onChunk, controller.signal);
       onChunk('\n'); // flush a last line that had no newline
       // A stream that ends without done:true was cut off. A user stop (abort) is not an error.
       if (!sawDone && !controller.signal.aborted) throw new Error('Generation ended early');
@@ -95,5 +95,5 @@ export function useOllama({ reachable = null, onGenerateError } = {}) {
     if (streamIdRef.current) api.post(ApiPaths.Api_Ollama_Stop, { streamId: streamIdRef.current }).catch(() => {});
   }
 
-  return { models, generateStream, loading, stopGeneration };
+  return { models, generateChat, loading, stopGeneration };
 }
