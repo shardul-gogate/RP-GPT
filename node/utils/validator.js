@@ -1,5 +1,6 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
+import { validateProgress, validateSummary } from "./turnValidator.js";
 
 const MaxGameNameLength = 100;
 
@@ -14,15 +15,15 @@ export const validGameName = (gameName) => {
 
 
 // Body checks for the resource files. Returns an error message, or null when the body is fine.
-// shortcut: plot points are checked field by field (plotPointValidator.js); game state and quests in worldValidator.js; the other resources only for top-level shape, ids and size. Tighten per resource as the later stories change them.
+// shortcut: plot points are checked field by field (plotPointValidator.js); game state and quests in worldValidator.js; turns and summary chapters in turnValidator.js; the other resources only for top-level shape, ids and size. Tighten per resource as the later stories change them.
 export const MaxResourceBytes = 5 * 1024 * 1024;
 const MaxIdLength = 100;
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const resourceShapes = {
     plotpoints: { array: true, ids: true, deep: validatePlotPoints },
     quests: { array: true, ids: true, deep: validateQuests },
-    progress: { array: true, strings: true },
-    summary: { array: true, objects: true },
+    progress: { array: false, nonEmpty: true, deep: validateProgress, hint: " Old transcripts need the one-off exec/convert-turns-chapters.mjs." },
+    summary: { array: true, objects: true, deep: validateSummary },
     gamestate: { array: false, nonEmpty: true, deep: validateGameState },
     settings: { array: false, nonEmpty: true, required: ["ollamaModel"] },
 };
@@ -31,7 +32,7 @@ export const validateResourceBody = (resource, body) => {
     const shape = resourceShapes[resource];
     if (!shape) throw new Error(`Unknown resource '${resource}'`);
     if (shape.array ? !Array.isArray(body) : !isPlainObject(body)) {
-        return `Invalid ${resource}: expected ${shape.array ? "an array" : "an object"}.`;
+        return `Invalid ${resource}: expected ${shape.array ? "an array" : "an object"}.${shape.hint ?? ""}`;
     }
     // An empty object is what the body parser gives for a request with no body at all.
     if (shape.nonEmpty && Object.keys(body).length === 0) return `Invalid ${resource}: empty.`;
