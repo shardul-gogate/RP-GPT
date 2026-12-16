@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { validateGameState, checkGameStatePointers, validateQuests } from "../utils/worldValidator.js";
 import { validateResourceBody } from "../utils/validator.js";
 import { GameStateLimits, QuestLimits } from "../utils/constants.js";
-import { character, location, gameState, quest, objective } from "./plotPointFixtures.mjs";
+import { character, location, gameState, quest, objective, turn, progress } from "./plotPointFixtures.mjs";
 
 let app;
 before(async () => { app = await startApp(); });
@@ -238,7 +238,7 @@ test("frontend and backend GameStateLimits and QuestLimits match", () => {
 const saveDir = (name) => path.join(DataDir, "saved_games", name);
 const writeSave = (name, files) => {
   fs.mkdirSync(saveDir(name), { recursive: true });
-  const defaults = { "gamestate.json": gameState(), "plotpoints.json": [loc, mira], "quests.json": [], "progress.json": ["hello"], "summary.json": [], "ollamasettings.json": { ollamaModel: "m" } };
+  const defaults = { "gamestate.json": gameState(), "plotpoints.json": [loc, mira], "quests.json": [], "progress.json": progress(turn("t_hello001", { text: "hello" })), "summary.json": [], "ollamasettings.json": { ollamaModel: "m" } };
   for (const [f, v] of Object.entries({ ...defaults, ...files })) fs.writeFileSync(path.join(saveDir(name), f), typeof v === "string" ? v : JSON.stringify(v));
 };
 
@@ -271,7 +271,7 @@ test("conversion: old files are rewritten, nothing is lost, a second run changes
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, "gamestate.json"), JSON.stringify({ dayAndDate: "Monday", timeOfDay: "noon" }));
       fs.writeFileSync(path.join(dir, "quests.json"), JSON.stringify([oldQuest, { id: "x", name: "Two", description: "", status: "Active", objectives: [] }, { id: "y", name: "Three", description: "d", status: "Inactive", objectives: [] }]));
-      fs.writeFileSync(path.join(dir, "progress.json"), '["keep"]');
+      fs.writeFileSync(path.join(dir, "progress.json"), JSON.stringify(progress(turn("t_keep0001"))));
     }
     const r = run(d);
     assert.equal(r.status, 0, r.stderr);
@@ -283,7 +283,7 @@ test("conversion: old files are rewritten, nothing is lost, a second run changes
       assert.deepEqual(quests.map((q) => [q.name, q.state, q.sample]), [["The Game Begins", "Completed", true], ["Two", "Active", undefined], ["Three", "Inactive", undefined]]);
       assert.deepEqual(quests[0].objectives.map((o) => [o.text, o.state]), [["one", "pending"], ["two", "done"]]);
       assert.equal(quests[2].description, "d");
-      assert.equal(fs.readFileSync(path.join(dir, "progress.json"), "utf8"), '["keep"]');
+      assert.equal(fs.readFileSync(path.join(dir, "progress.json"), "utf8"), JSON.stringify(progress(turn("t_keep0001"))));
     }
     const snapshot = fs.readFileSync(path.join(d, "live", "quests.json"), "utf8");
     const again = run(d);

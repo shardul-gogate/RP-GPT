@@ -1,4 +1,5 @@
 import { QuestStateEnum } from "./enums";
+import { lastCoveredIndex } from "./turns";
 
 const getContextMessages = (messages, numOfWords) => {
   const contextMessagesList = [];
@@ -60,21 +61,20 @@ const buildSummary = (summary) => {
   return summary.map((element, index) => `Chapter ${index + 1} - ${element.text}`).join('\n\n');
 };
 
-const buildSummaryPrompt = (summary, messages) => {
-  if (summary.length === 0) {
-    return messages.join(" ");
-  } else {
-    return messages.slice(summary[summary.length - 1].lastIndex + 1).join(" ");
-  }
+// turns: the transcript turns. Only their text goes into a prompt (the prompt content did not change with V2-S2a).
+const buildSummaryPrompt = (summary, turns) => {
+  return turns.slice(lastCoveredIndex(turns, summary) + 1).map((t) => t.text).join(" ");
 };
 
-const buildGamePrompt = (summary, messages, quests, plotPoints, gameState) => {
+const buildGamePrompt = (summary, turns, quests, plotPoints, gameState) => {
+  const messages = turns.map((t) => t.text);
+  const lastIndex = lastCoveredIndex(turns, summary);
   let summaryText = "";
   if (summary.length > 0) {
     summaryText = buildSummary(summary);
   }
   const contextMessages = summaryText
-    ? getContextMessages(messages.slice(summary[summary.length - 1].lastIndex - 4, -1), 1500).join(" ")
+    ? getContextMessages(messages.slice(lastIndex - 4, -1), 1500).join(" ")
     : getContextMessages(messages.slice(0, -1), 2500).join(" ");
   const latestInput = messages.slice(-1)[0].trim();
   const activeQuestsText = getActiveQuestsText(quests);

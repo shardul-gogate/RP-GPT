@@ -26,14 +26,14 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 3 of 12.** Current story: none in flight (V2-S4 merged, In review); next V2-S2a. V2-S1, V2-S3 and V2-S4 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 4 of 12.** Current story: V2-S2a (merged, `In review`); next V2-S2b. V2-S1, V2-S2a, V2-S3 and V2-S4 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
 | V2-S1 | Foundations | M | In review | | 2026-12-16 | 2026-12-16 | Includes the file-copy part of B-002. Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Set `Done` once it passes |
 | V2-S3 | Typed plot points | L | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes |
 | V2-S4 | Game state, location, quests | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run; the screens are covered by component tests only. Set `Done` once it passes |
-| V2-S2a | Turn ids and roles | M | Todo | | | | |
+| V2-S2a | Turn ids and roles | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes. Real `live/` rewritten (empty transcript); backup `/tmp/rpgpt-live-backup-v2s2a` |
 | V2-S2b | Chat API | M | Todo | | | | |
 | V2-S5 | Context builder and prompt preview | L | Todo | | | | |
 | V2-S6 | Change log and undo | L | Todo | | | | |
@@ -158,14 +158,16 @@ Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node
 
 ### V2-S2a: Turn ids and roles
 Depends on: V2-S1 · Branch: `feature/v2-s02a-turn-ids` · Spec: STORIES.md V2-S2a
-- [ ] Every turn has an id and a role; they survive save, load, retry and erase
-- [ ] Retry and erase act on the right turn after earlier turns were erased
-- [ ] Old saves open after the rewrite, and their summaries still cover the same turns
-- [ ] Editing a turn inside a chapter's range marks that chapter "edited after summary" and changes nothing else
-- [ ] Editing a turn changes its `updatedAt`
-- [ ] Moving a chapter's `toTurnId` does not change the chapter's `updatedAt`
-- [ ] Conversion uses one time for all converted turns and chapters, and a converted save shows no chapter as "edited after summary"
+- [x] Every turn has an id and a role; they survive save, load, retry and erase
+- [x] Retry and erase act on the right turn after earlier turns were erased
+- [x] Old saves open after the rewrite, and their summaries still cover the same turns
+- [x] Editing a turn inside a chapter's range marks that chapter "edited after summary" and changes nothing else
+- [x] Editing a turn changes its `updatedAt`
+- [x] Moving a chapter's `toTurnId` does not change the chapter's `updatedAt`
+- [x] Conversion uses one time for all converted turns and chapters, and a converted save shows no chapter as "edited after summary"
 - [ ] Gates in STORIES §1 pass
+
+Notes: the owner's real `node/data/live/` was rewritten on 2026-12-16 with `node exec/convert-turns-chapters.mjs node/data` (backup and md5s in `/tmp/rpgpt-live-backup-v2s2a`). The real transcript and summary were both empty, so `progress.json` is now `{ schemaVersion: 2, turns: [] }` and `summary.json` stays `[]`; the other five files are unchanged (same md5). There is no `node/data/saved_games/`. The script was also run on a temporary copy with a six-message old save and two chapters: text, order and ranges were kept, every time equals the one conversion time, and the server loaded it. Gates 1 to 3 and 5 passed; gate 4 was not run, so the Gates item stays open and the UI items rest on component tests only (**nothing was seen in a browser**). Limits: old transcripts have no roles, so they alternate user, assistant (wrong after a Continue); a chapter's turn ids are not checked against the transcript on save or load; erasing or retrying a turn that ends a chapter moves the chapter back one turn without asking (V2-S9 asks), and the only turn of a chapter cannot be erased. Retry on a transcript whose last turn is the player's own now asks for a reply and no longer drops that turn. If a chapter's end turn is gone (an old save or a hand edit), the prompt silently falls back to the last chapter that still resolves, so that chapter is hidden from the summary until it is fixed.
 
 ### V2-S2b: Chat API
 Depends on: V2-S2a · Branch: `feature/v2-s02b-chat-api` · Spec: STORIES.md V2-S2b

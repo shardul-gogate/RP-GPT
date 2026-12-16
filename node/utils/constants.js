@@ -44,6 +44,9 @@ export const PlotPointLimits = { "nameMax": 80, "textMax": 600, "listMax": 8, "l
 export const GameStateLimits = { "fieldMax": 80, "presentMax": 6 };
 export const QuestLimits = { "nameMax": 80, "textMax": 600, "objectivesMax": 10, "objectiveTextMax": 200 };
 
+// Roles of a story turn (V2_PLAN §2). Keep in sync by hand with TurnRoles in src/utils/constants.js (a backend test compares them).
+export const TurnRoles = ["user", "assistant"];
+
 export const Ollama_Host_URL = process.env.OLLAMA_URL || "http://localhost:11434";
 export const FilePaths = {
     FilePath_PlotPoints,

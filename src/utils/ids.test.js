@@ -1,4 +1,4 @@
-import { newId, newPlotPointId, newQuestId, newObjectiveId } from "./ids";
+import { newId, newPlotPointId, newQuestId, newObjectiveId, newTurnId, newChapterId } from "./ids";
 
 test("ids are non-empty strings and differ", () => {
   const ids = new Set(Array.from({ length: 200 }, newId));
@@ -30,4 +30,12 @@ test("quest ids are q_ and objective ids are o_ plus 8 letters or digits", () =>
   expect(objectives.size).toBe(200);
   expect([...quests].every((id) => /^q_[a-z0-9]{8}$/.test(id))).toBe(true);
   expect([...objectives].every((id) => /^o_[a-z0-9]{8}$/.test(id))).toBe(true);
+});
+
+test("turn and chapter ids are t_ / c_ plus 8 letters or digits and differ", () => {
+  for (const [make, prefix] of [[newTurnId, "t_"], [newChapterId, "c_"]]) {
+    const ids = Array.from({ length: 200 }, make);
+    expect(ids.every((id) => new RegExp(`^${prefix}[a-z0-9]{8}$`).test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(200);
+  }
 });

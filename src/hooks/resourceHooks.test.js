@@ -273,10 +273,11 @@ describe("useSummary", () => {
 });
 
 describe("useGameProgress", () => {
-  test("saveHistory posts the messages and swallows errors", () => {
+  test("saveHistory posts the turns in the schema 2 envelope and swallows errors", () => {
     api.post.mockRejectedValue("x");
     const { result } = renderHook(() => useGameProgress());
-    expect(() => result.current.saveHistory(["a"])).not.toThrow();
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Progress, ["a"]);
+    const turns = [{ id: "t_aaaaaaaa", role: "user", text: "a", createdAt: "2026-12-16T10:00:00.000Z", updatedAt: "2026-12-16T10:00:00.000Z" }];
+    expect(() => result.current.saveHistory(turns)).not.toThrow();
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Progress, { schemaVersion: 2, turns });
   });
 });

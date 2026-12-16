@@ -1,7 +1,7 @@
 import { IconButtonEnum } from "../utils/enums";
 import { IconButton } from "./IconButton";
 
-export default function SummaryModal({ summary, latestSummary, saveSummary, generateNewSummary, closeModal}) {
+export default function SummaryModal({ summary, editedChapters = [], latestSummary, saveSummary, generateNewSummary, closeModal}) {
   return (
     <div className="modal-overlay">
       <div className="large-modal">
@@ -17,6 +17,11 @@ export default function SummaryModal({ summary, latestSummary, saveSummary, gene
           onChange={() => {}}
           placeholder='Current Summary'
         />
+        {editedChapters.length > 0 && (
+          <p role="status" className="summary-edited">
+            Edited after summary: {editedChapters.map((n) => `Chapter ${n}`).join(", ")}. A turn it covers was edited after the chapter was written.
+          </p>
+        )}
         <div className='summary-label'>
           <button className='settings-save-button' onClick={generateNewSummary}>Generate</button>
         </div>
