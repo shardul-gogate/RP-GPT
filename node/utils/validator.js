@@ -1,3 +1,5 @@
+import { validatePlotPoints } from "./plotPointValidator.js";
+
 const MaxGameNameLength = 100;
 
 // shortcut: Windows reserved names (CON, NUL) are not rejected; the app targets macOS/Linux. Add if Windows is supported.
@@ -11,12 +13,12 @@ export const validGameName = (gameName) => {
 
 
 // Body checks for the resource files. Returns an error message, or null when the body is fine.
-// shortcut: checks the top-level shape, ids and size only, not every field; tighten per resource when V2-S3/S4 add typed fields.
+// shortcut: plot points are checked field by field (plotPointValidator.js); the other resources only for top-level shape, ids and size. Tighten per resource as V2-S4 and later change them.
 export const MaxResourceBytes = 5 * 1024 * 1024;
 const MaxIdLength = 100;
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const resourceShapes = {
-    plotpoints: { array: true, ids: true },
+    plotpoints: { array: true, ids: true, deep: validatePlotPoints },
     quests: { array: true, ids: true },
     progress: { array: true, strings: true },
     summary: { array: true, objects: true },
@@ -46,6 +48,7 @@ export const validateResourceBody = (resource, body) => {
             seen.add(item.id);
         }
     }
+    if (shape.deep) return shape.deep(body);
     return null;
 };
 

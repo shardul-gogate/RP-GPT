@@ -3,13 +3,14 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { storyByte } from "./plotPointFixtures.mjs";
 
 let app;
 before(async () => { app = await startApp(); });
 after(() => { app.close(); cleanup(); });
 
 const resources = [
-  ["/api/plotpoints", "plotpoints.json", [{ id: "p1", description: "d", triggers: ["t"] }]],
+  ["/api/plotpoints", "plotpoints.json", [storyByte("pp_p0000001", { legacyKeywords: ["t"] })]],
   ["/api/quests", "quests.json", [{ id: "q1", name: "q", objectives: [] }]],
   ["/api/gamestate", "gamestate.json", { dayAndDate: "Mon", timeOfDay: "noon" }],
   ["/api/progress", "progress.json", ["m1", "m2"]],

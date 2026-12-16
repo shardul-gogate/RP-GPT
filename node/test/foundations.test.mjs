@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { writeFile, withWriteLock } from "../utils/fileHelpers.js";
+import { storyByte } from "./plotPointFixtures.mjs";
 
 const streams = {};
 const mkStream = () => {
@@ -61,7 +62,7 @@ const bad = [
   ["/api/plotpoints", "plotpoints.json", [{ description: "no id" }]],
   ["/api/plotpoints", "plotpoints.json", [{ id: "" }]],
   ["/api/plotpoints", "plotpoints.json", [{ id: 5 }]],
-  ["/api/plotpoints", "plotpoints.json", [{ id: "d" }, { id: "d" }]],
+  ["/api/plotpoints", "plotpoints.json", [storyByte("pp_dddddddd"), storyByte("pp_dddddddd")]],
   ["/api/plotpoints", "plotpoints.json", ["text"]],
   ["/api/quests", "quests.json", [{ id: "d" }, { id: "d" }]],
   ["/api/quests", "quests.json", [{ name: "no id" }]],
@@ -104,7 +105,7 @@ test("malformed JSON, a bare string, a bare number, null and no body give a JSON
 });
 
 test("valid bodies are still saved", async () => {
-  assert.equal((await app.call("POST", "/api/plotpoints", [{ id: "a", description: "d", triggers: [] }])).status, 200);
+  assert.equal((await app.call("POST", "/api/plotpoints", [storyByte("pp_aaaaaaaa")])).status, 200);
   assert.equal((await app.call("POST", "/api/gamestate", { dayAndDate: "x", timeOfDay: "y" })).status, 200);
   assert.equal((await app.call("POST", "/api/progress", [])).status, 200);
 });
