@@ -10,7 +10,8 @@ export const makeTurn = (role, text = "", now = nowIso()) => ({ id: newTurnId(),
 export const appendToTurn = (turns, id, extra) => turns.map((t) => (t.id === id ? { ...t, text: t.text + extra } : t));
 
 // An edit sets updatedAt to now, and always to a time strictly after the old one so the "edited after summary" mark cannot be missed
-// when two edits fall in the same millisecond. An unchanged text is not an edit.
+// when two edits fall in the same millisecond. (shortcut: newer than the turn's old updatedAt, not than a chapter's; an edit in the
+// same millisecond as a chapter's updatedAt would not show the mark. Not reachable by hand.) An unchanged text is not an edit.
 export const editTurn = (turns, id, text, now = nowIso()) => turns.map((t) => {
   if (t.id !== id || t.text === text) return t;
   const after = Math.max(Date.parse(now), Date.parse(t.updatedAt) + 1);
@@ -23,8 +24,15 @@ export const removeTurn = (turns, id) => turns.filter((t) => t.id !== id);
 export const chapterEndIndex = (turns, chapter) => turns.findIndex((t) => t.id === chapter.toTurnId);
 const chapterStartIndex = (turns, chapter) => turns.findIndex((t) => t.id === chapter.fromTurnId);
 
-// Index of the last turn covered by any chapter (-1 when none is).
-export const lastCoveredIndex = (turns, chapters) => (chapters.length ? chapterEndIndex(turns, chapters[chapters.length - 1]) : -1);
+// Index of the last turn covered by any chapter (-1 when none is). A chapter whose last turn is not in the transcript
+// (Load Game of mismatched files is allowed) is skipped: the last chapter that still resolves decides.
+export const lastCoveredIndex = (turns, chapters) => {
+  for (let i = chapters.length - 1; i >= 0; i--) {
+    const at = chapterEndIndex(turns, chapters[i]);
+    if (at !== -1) return at;
+  }
+  return -1;
+};
 
 // The turns a chapter covers, in order.
 export const chapterTurns = (turns, chapter) => {

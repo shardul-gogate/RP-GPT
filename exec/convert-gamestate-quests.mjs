@@ -51,7 +51,7 @@ export const convertQuests = (items) => {
   return out;
 };
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const dataDir = path.resolve(process.argv[2] ?? "");
   if (!process.argv[2] || !fs.existsSync(dataDir)) { console.error("Usage: node exec/convert-gamestate-quests.mjs <dataDir>"); process.exit(1); }

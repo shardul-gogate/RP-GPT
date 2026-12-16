@@ -362,6 +362,20 @@ describe("turns (V2-S2a)", () => {
     expect(turns[1].id).not.toBe("t_old00002");
   });
 
+  test("retry when the last turn is the player's own keeps it and only asks for a reply", async () => {
+    server[ApiPaths.Api_Progress] = prog(mkTurn(1, "u1"), mkTurn(2, "a1", "assistant"), mkTurn(3, "u2"));
+    finishReply("answer");
+    render(<GameMaster />);
+    await screen.findByText(/u2/);
+    await act(async () => { click("Regenerate Last Message"); });
+    await screen.findByText(/answer/);
+    expect(screen.getByText(/u2/)).toBeTruthy();
+    expect(api.postStream.mock.calls[0][1].prompt).toBe("Day and Time: Old day - Old time\n\nStory:\nu1 a1\n\nPrompt: u2");
+    await waitFor(() => expect(progressPosts()).toHaveLength(1));
+    expect(progressPosts()[0][1].turns.map((t) => [t.role, t.text])).toEqual([["user", "u1"], ["assistant", "a1"], ["user", "u2"], ["assistant", "answer"]]);
+    expect(progressPosts()[0][1].turns[2].id).toBe("t_old00003");
+  });
+
   test("the prompt text is the same as before: turns are sent as their text only", async () => {
     finishReply();
     render(<GameMaster />);

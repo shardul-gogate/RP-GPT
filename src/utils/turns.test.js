@@ -36,6 +36,9 @@ test("a chapter's range follows ids", () => {
   expect(chapterEndIndex(removeTurn(turns, "t_00000000"), c)).toBe(1);
   expect(lastCoveredIndex(turns, [])).toBe(-1);
   expect(lastCoveredIndex(turns, [chapter(0, 0), c])).toBe(2);
+  // the last chapter's end is gone: the last one that resolves decides
+  expect(lastCoveredIndex(turns, [chapter(0, 1), { ...c, toTurnId: "t_gone0000" }])).toBe(1);
+  expect(lastCoveredIndex(turns, [{ ...c, toTurnId: "t_gone0000" }])).toBe(-1);
   expect(chapterTurns(turns, chapter(2, 1))).toEqual([]);
   expect(chapterTurns(turns, { ...c, toTurnId: "t_gone0000" })).toEqual([]);
 });

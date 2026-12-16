@@ -39,6 +39,7 @@ export const convertFolder = (progress, summary, now) => {
   }
   let chapters = summary;
   if (isOldSummary(summary)) {
+    if (summary.some((c) => c && typeof c === "object" && "id" in c)) throw new Error("summary mixes converted chapters (with id) and old ones (with lastIndex); fix the file by hand");
     if (!summary.every((c) => c && typeof c === "object" && !Array.isArray(c) && typeof c.text === "string")) throw new Error("summary has an entry that is not a chapter with text");
     const turns = out.turns;
     if (turns?.length === 0) throw new Error("summary has chapters but the transcript has no turns");
@@ -58,7 +59,7 @@ export const convertFolder = (progress, summary, now) => {
   return { progress: out, summary: chapters };
 };
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const dataDir = path.resolve(process.argv[2] ?? "");
   if (!process.argv[2] || !fs.existsSync(dataDir)) { console.error("Usage: node exec/convert-turns-chapters.mjs <dataDir>"); process.exit(1); }

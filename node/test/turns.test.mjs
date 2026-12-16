@@ -162,6 +162,11 @@ test("convert: a lastIndex past the end is clamped; one that covers nothing, or 
   assert.throws(() => convertFolder(["ok", 5], [], NOW), /not text/);
 });
 
+test("convert: a summary that mixes converted and old chapters gets a clear message", () => {
+  const once = convertFolder(texts, [{ text: "one", lastIndex: 1 }], NOW);
+  assert.throws(() => convertFolder(once.progress, [...once.summary, { text: "two", lastIndex: 3 }], NOW), /mixes converted chapters/);
+});
+
 test("convert: already converted data is returned unchanged (idempotent)", () => {
   const once = convertFolder(texts, [{ text: "one", lastIndex: 1 }], NOW);
   const twice = convertFolder(once.progress, once.summary, "2030-01-01T00:00:00.000Z");
@@ -214,6 +219,27 @@ test("conversion script: rewrites live/ and every save with one time, keeps othe
   assert.equal((await app.call("POST", "/api/loadgame", { gameName: "converted-a" })).status, 200);
   assert.deepEqual(readLive("progress.json").turns.map((t) => t.text), ["x", "y", "z"]);
   fs.rmSync(d, { recursive: true, force: true });
+});
+
+test("conversion script: run through a symlinked path it still converts (no silent success)", () => {
+  const d = tmpData();
+  fs.mkdirSync(path.join(d, "live"));
+  fs.writeFileSync(path.join(d, "live", "progress.json"), JSON.stringify(["a", "b"]));
+  fs.writeFileSync(path.join(d, "live", "summary.json"), "[]");
+  const link = path.join(tmpData(), "exec-link");
+  fs.symlinkSync(path.join(repoRoot, "exec"), link);
+  for (const name of ["convert-turns-chapters.mjs"]) {
+    const r = spawnSync(process.execPath, [path.join(link, name), d], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /converted progress\.json/);
+  }
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, "live", "progress.json"), "utf8")).turns.length, 2);
+  // the two other converters share the guard: with no folder they must print usage, not exit 0 silently
+  for (const name of ["convert-plotpoints.mjs", "convert-gamestate-quests.mjs"]) {
+    const r = spawnSync(process.execPath, [path.join(link, name)], { encoding: "utf8" });
+    assert.equal(r.status, 1, name);
+    assert.match(r.stderr, /Usage/, name);
+  }
 });
 
 test("conversion script: a folder it cannot express stays untouched, is reported, exit code 1; other folders still convert", () => {
