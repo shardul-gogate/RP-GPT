@@ -28,7 +28,7 @@ describe("getContextMessages", () => {
 });
 
 describe("getTriggeredPlotPoints", () => {
-  const pp = (triggers, extra = {}) => ({ description: "d", triggers, ...extra });
+  const pp = (legacyKeywords, extra = {}) => ({ type: "story_byte", plot: "d", legacyKeywords, ...extra });
   test("one trigger appearing twice matches", () => {
     expect(getTriggeredPlotPoints([pp(["dragon"])], "a dragon and another dragon")).toHaveLength(1);
   });
@@ -45,6 +45,18 @@ describe("getTriggeredPlotPoints", () => {
     expect(getTriggeredPlotPoints([pp(["a.c"])], "abc abc")).toHaveLength(0);
     expect(getTriggeredPlotPoints([pp(["a.c"])], "a.c a.c")).toHaveLength(1);
     expect(getTriggeredPlotPoints([pp(["(x"])], "(x (x")).toHaveLength(1);
+  });
+  test("a Story Byte with no legacyKeywords never matches", () => {
+    expect(getTriggeredPlotPoints([{ type: "story_byte", plot: "d" }], "dragon dragon")).toHaveLength(0);
+  });
+  test("Characters and Locations are not matched (their aliases are used from V2-S5)", () => {
+    const text = "dragon dragon Mira Mira";
+    expect(getTriggeredPlotPoints([{ type: "character", name: "Mira", aliases: ["dragon"], legacyKeywords: ["dragon"] }], text)).toHaveLength(0);
+    expect(getTriggeredPlotPoints([{ type: "location", name: "Mira", aliases: ["dragon"] }], text)).toHaveLength(0);
+  });
+  test("archived Story Bytes are ignored", () => {
+    expect(getTriggeredPlotPoints([pp(["dragon"], { archived: true })], "dragon dragon")).toHaveLength(0);
+    expect(getTriggeredPlotPoints([pp(["dragon"], { archived: false })], "dragon dragon")).toHaveLength(1);
   });
   test("sample plot points are ignored", () => {
     expect(getTriggeredPlotPoints([pp(["dragon"], { sample: true })], "dragon dragon")).toHaveLength(0);
@@ -87,13 +99,13 @@ describe("buildGamePrompt", () => {
     expect(p).not.toContain("Samp");
   });
   test("plot points appear only when triggered", () => {
-    const pps = [{ description: "Secret A", triggers: ["dragon"] }, { description: "Secret B", triggers: ["zzz"] }];
+    const pps = [{ type: "story_byte", plot: "Secret A", legacyKeywords: ["dragon"] }, { type: "story_byte", plot: "Secret B", legacyKeywords: ["zzz"] }];
     const p = buildGamePrompt([], ["dragon dragon", "go"], [], pps, gameState);
     expect(p).toContain("Relevant Context:\n- Secret A");
     expect(p).not.toContain("Secret B");
   });
   test("a plot point is triggered by the latest input too", () => {
-    const pps = [{ description: "Secret A", triggers: ["dragon", "castle"] }];
+    const pps = [{ type: "story_byte", plot: "Secret A", legacyKeywords: ["dragon", "castle"] }];
     const p = buildGamePrompt([], ["hello", "dragon castle"], [], pps, gameState);
     expect(p).toContain("- Secret A");
   });

@@ -89,34 +89,68 @@ describe("useQuests", () => {
 });
 
 describe("usePlotPoints", () => {
-  const two = [{ id: "pa", description: "x", triggers: [] }, { id: "pb", description: "y", triggers: [] }];
-  test("fetch on mount; update and delete work by id and save the whole array", async () => {
-    api.get.mockResolvedValue(two);
-    const { result } = renderHook(() => usePlotPoints());
-    await waitFor(() => expect(result.current.plotPoints).toHaveLength(2));
+  const char = (id, extra = {}) => ({ id, type: "character", rev: 1, locked: false, archived: false, source: "user", createdAt: "t", updatedAt: "t", name: id, aliases: [], age: "", skills: [], traits: [], appearance: "", goal: "", description: "", pinned: false, ...extra });
+  const two = [char("pp_aaaaaaaa"), char("pp_bbbbbbbb")];
+  const load = async (items = two) => {
+    api.get.mockResolvedValue(items);
+    const hook = renderHook(() => usePlotPoints());
+    await waitFor(() => expect(hook.result.current.plotPoints).toHaveLength(items.length));
+    return hook;
+  };
+  test("fetches on mount", async () => {
+    await load();
     expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_PlotPoints);
-    act(() => result.current.updatePlotPoint("pa", { description: "X", triggers: ["t"] }));
-    expect(api.post).toHaveBeenLastCalledWith(ApiPaths.Api_PlotPoints, [{ id: "pa", description: "X", triggers: ["t"] }, two[1]]);
-    act(() => result.current.deletePlotPoint("pb"));
-    expect(api.post).toHaveBeenLastCalledWith(ApiPaths.Api_PlotPoints, [{ id: "pa", description: "X", triggers: ["t"] }]);
   });
-  test("an edit still hits the same plot point after one is inserted before it", async () => {
-    api.get.mockResolvedValue(two);
-    const { result } = renderHook(() => usePlotPoints());
-    await waitFor(() => expect(result.current.plotPoints).toHaveLength(2));
-    act(() => result.current.addPlotPoint(undefined));
-    act(() => result.current.updatePlotPoint("pb", { description: "Y2", triggers: [] }));
-    expect(api.post.mock.calls.at(-1)[1].map((p) => p.description)).toEqual(["", "x", "Y2"]);
+  test("a changed item replaces the one with its id, rev goes up, the whole array is saved", async () => {
+    const { result } = await load();
+    let ok;
+    await act(async () => { ok = await result.current.savePlotPoint({ ...two[0], name: "Mira" }); });
+    expect(ok).toBe(true);
+    const sent = api.post.mock.calls.at(-1)[1];
+    expect(api.post.mock.calls.at(-1)[0]).toBe(ApiPaths.Api_PlotPoints);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ id: "pp_aaaaaaaa", name: "Mira", rev: 2 });
+    expect(sent[0].updatedAt).not.toBe("t");
+    expect(sent[1]).toEqual(two[1]);
+    expect(result.current.plotPoints[0].name).toBe("Mira");
   });
-  test("addPlotPoint inserts a blank one with a new id after the given id, without saving", async () => {
-    api.get.mockResolvedValue(two);
-    const { result } = renderHook(() => usePlotPoints());
-    await waitFor(() => expect(result.current.plotPoints).toHaveLength(2));
-    act(() => result.current.addPlotPoint("pa"));
-    expect(result.current.plotPoints.map((p) => p.description)).toEqual(["x", "", "y"]);
-    expect(result.current.plotPoints[1].id).toEqual(expect.any(String));
-    expect(new Set(result.current.plotPoints.map((p) => p.id)).size).toBe(3);
+  test("a new item is appended with its own rev", async () => {
+    const { result } = await load();
+    await act(async () => { await result.current.savePlotPoint(char("pp_cccccccc")); });
+    expect(api.post.mock.calls.at(-1)[1].map((p) => p.id)).toEqual(["pp_aaaaaaaa", "pp_bbbbbbbb", "pp_cccccccc"]);
+    expect(api.post.mock.calls.at(-1)[1][2].rev).toBe(1);
+  });
+  test("a 4th pinned Character is refused without saving", async () => {
+    const pinned = [char("pp_aaaaaaaa", { pinned: true }), char("pp_bbbbbbbb", { pinned: true }), char("pp_cccccccc", { pinned: true }), char("pp_dddddddd")];
+    const { result } = await load(pinned);
+    let ok;
+    await act(async () => { ok = await result.current.savePlotPoint({ ...pinned[3], pinned: true }); });
+    expect(ok).toBe(false);
     expect(api.post).not.toHaveBeenCalled();
+    await act(async () => { ok = await result.current.savePlotPoint({ ...pinned[0], name: "still ok" }); });
+    expect(ok).toBe(true);
+  });
+  test("archiving keeps the item, bumps rev and unpins a Character; restoring a pinned one over the limit is refused", async () => {
+    const items = [char("pp_aaaaaaaa", { pinned: true }), char("pp_bbbbbbbb", { pinned: true }), char("pp_cccccccc", { pinned: true }), char("pp_dddddddd", { archived: true, pinned: true })];
+    const { result } = await load(items);
+    let ok;
+    await act(async () => { ok = await result.current.setPlotPointArchived("pp_dddddddd", false); });
+    expect(ok).toBe(false);
+    expect(api.post).not.toHaveBeenCalled();
+    await act(async () => { ok = await result.current.setPlotPointArchived("pp_aaaaaaaa", true); });
+    expect(ok).toBe(true);
+    expect(api.post.mock.calls.at(-1)[1][0]).toMatchObject({ archived: true, pinned: false, rev: 2 });
+    expect(api.post.mock.calls.at(-1)[1]).toHaveLength(4);
+  });
+  test("a failed save refetches and resolves false", async () => {
+    const { result } = await load();
+    api.post.mockRejectedValue("boom");
+    api.get.mockClear();
+    let ok;
+    await act(async () => { ok = await result.current.savePlotPoint({ ...two[0], name: "X" }); });
+    expect(ok).toBe(false);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(result.current.plotPoints[0].name).toBe("pp_aaaaaaaa");
   });
 });
 

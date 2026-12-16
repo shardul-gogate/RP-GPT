@@ -48,7 +48,7 @@ export default function GameMaster() {
   useEffect(() => { refetchMessages(); }, [refetchMessages]);
 
   const { gameState, updateGameState, refetch: refetchGameState } = useGameState();  
-  const { plotPoints, addPlotPoint, updatePlotPoint, deletePlotPoint, refetch: refetchPlotPoints } = usePlotPoints();
+  const { plotPoints, savePlotPoint, setPlotPointArchived, refetch: refetchPlotPoints } = usePlotPoints();
   const { quests, addNewQuest, updateQuest, deleteQuest, refetch: refetchQuests } = useQuests();
   const { saveHistory } = useGameProgress();
   const ollamaStatus = useOllamaStatus();
@@ -193,9 +193,8 @@ export default function GameMaster() {
         <PlotPointsModal
           closeModal={closeLargeModal}
           plotPoints={plotPoints}
-          addPlotPoint={addPlotPoint}
-          updatePlotPoint={updatePlotPoint}
-          deletePlotPoint={deletePlotPoint}
+          savePlotPoint={savePlotPoint}
+          setPlotPointArchived={setPlotPointArchived}
         />
       }
       {
