@@ -30,7 +30,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
-| V2-S1 | Foundations | M | In progress | | 2026-12-16 | | Includes the file-copy part of B-002 |
+| V2-S1 | Foundations | M | In progress | | 2026-12-16 | | Includes the file-copy part of B-002. Built on `feature/v2-s01-foundations`; real `live/` rewrite and browser check still open |
 | V2-S11 | UI/UX design and screenshot tooling | L | Todo | | | | Added after the owner's request; placed before V2-S3 so later screens build from it |
 | V2-S3 | Typed plot points | L | Todo | | | | |
 | V2-S4 | Game state, location, quests | M | Todo | | | | |
@@ -119,15 +119,17 @@ Branch names follow `feature/v2-sNN-short-name`. Specs: STORIES.md §3.
 
 ### V2-S1: Foundations
 Depends on: none · Branch: `feature/v2-s01-foundations` · Spec: STORIES.md V2-S1
-- [ ] Plot point and quest hooks edit by id, not index
-- [ ] A failed write leaves the old file intact (injected-failure test)
-- [ ] Invalid bodies get a JSON 400 and the file is unchanged
-- [ ] With two streams running, Stop ends only its own
-- [ ] A load that fails part way leaves all live files unchanged (closes B-002 for the file copy)
-- [ ] A save that lacks a file loads, and that live file comes from the seed
-- [ ] The transcript survives a refresh after a generation ends
+- [x] Plot point and quest hooks edit by id, not index
+- [x] A failed write leaves the old file intact (injected-failure test)
+- [x] Invalid bodies get a JSON 400 and the file is unchanged
+- [x] With two streams running, Stop ends only its own
+- [x] A load that fails part way leaves all live files unchanged (closes B-002 for the file copy)
+- [x] A save that lacks a file loads, and that live file comes from the seed
+- [x] The transcript survives a refresh after a generation ends
 - [ ] The app starts on the rewritten existing data
 - [ ] Gates in STORIES §1 pass
+
+Notes: the data rewrite is the one-off script `/tmp/rpgpt-v2/s01-add-ids.mjs <dataDir>` (not in the repo); the app was started on a rewritten copy only. The owner's real `live/` is not rewritten yet, so "The app starts on the rewritten existing data" and gates item 4 (manual browser check with Ollama) stay open.
 
 ### V2-S11: UI/UX design and screenshot tooling
 Depends on: V2-S1 (order only) · Branch: `feature/v2-s11-ui-design` · Spec: STORIES.md V2-S11
