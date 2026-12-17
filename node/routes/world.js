@@ -8,7 +8,7 @@ import { FilePaths, ApiPaths, LiveDir, WorldLimits as W, SummaryLimits } from ".
 import { validateResourceBody } from "../utils/validator.js";
 import { buildProposals } from "../utils/worldProposals.js";
 import { buildExtractionMessages, runExtraction, ExtractionError } from "../utils/worldExtract.js";
-import { startRun, endRun, isStale, cancelRuns, cancel, anyRunning, cancelKind, whenKindEnded } from "../utils/worldRuns.js";
+import { startRun, endRun, isStale, cancelRuns, cancel, cancelKind } from "../utils/worldRuns.js";
 import { isSummaryProposal } from "../utils/summaryDraft.js";
 
 // V2-S7 backend of the AI proposal engine (V2_PLAN §5). The AI only proposes: extraction writes proposals.json and nothing else.
@@ -113,12 +113,9 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
             // Registered first, so a Load Game that lands while the files are read still cancels this run.
             handle = startRun(runId);
             if (!handle) return fail(res, 409, "That runId is already running.", "running");
-            // A world update wins over a summary draft: the draft is stopped (the auto trigger starts it again later) and its call is over before this one starts,
-            // so Ollama never has two calls from us at once. A summary request that arrives meanwhile sees this run and is refused (routes/summary.js).
-            if (anyRunning("summary")) {
-                cancelKind("summary");
-                await whenKindEnded("summary");
-            }
+            // A world update wins over a summary draft: the draft is stopped (the auto trigger starts it again later). cancel() closes the draft's socket to Ollama
+            // at once, so Ollama never has two calls from us at once. A summary request that arrives meanwhile sees this run and is refused (routes/summary.js).
+            cancelKind("summary");
             const loaded = await withWriteLock(async () => ({
                 settings: await readFileNow(FilePaths.FilePath_OllamaSettings),
                 plotpoints: await readFileNow(FilePaths.FilePath_PlotPoints),

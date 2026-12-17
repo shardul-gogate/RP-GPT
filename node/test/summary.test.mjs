@@ -432,9 +432,9 @@ test("a summary proposal that appears during the call blocks the result (the che
   putLive("proposals.json", []);
   script = [{ hold: "Second summary." }];
   const pending = draft(draftBody(1, 3));
-  await until(() => streams.length === 1, "call");
+  await until(() => streams.length === 2, "the second call (the first draft made stream 1)");
   putLive("proposals.json", saved);
-  streams[0].release();
+  streams[1].release();
   const r = await pending;
   assert.equal(r.status, 409);
   assert.equal(r.body.code, "pending");
