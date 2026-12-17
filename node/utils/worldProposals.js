@@ -13,8 +13,11 @@ import { validateGameState, validateQuests, checkGameStatePointers } from "./wor
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const get = (o, k) => (isObj(o) && Object.hasOwn(o, k) ? o[k] : undefined);
-const str = (o, k) => { const v = get(o, k); return typeof v === "string" ? v.trim() : ""; };
-const norm = (s) => s.trim().toLowerCase();
+const ZeroWidth = /[\u200b-\u200d\u2060\ufeff]/g;
+const str = (o, k) => { const v = get(o, k); return typeof v === "string" ? v.replace(ZeroWidth, "").trim() : ""; };
+// Names and list items are compared in one canonical form: NFKC (fullwidth, NFD accents), no zero-width characters, one plain space between words, no trailing dot, lower case.
+// shortcut: accents are kept ("Cafe" and "Café" differ); an extra proposal costs the owner one decline. Fold diacritics if that turns out common.
+const norm = (s) => s.normalize("NFKC").replace(ZeroWidth, "").replace(/\s+/g, " ").trim().replace(/\.+$/, "").trim().toLowerCase();
 // A list from the model: strings only, trimmed, not blank, not too long, no repeats (case-insensitive). At most W.inputListMax entries are looked at.
 const strList = (o, k, itemMax) => {
     const v = get(o, k);
@@ -22,7 +25,7 @@ const strList = (o, k, itemMax) => {
     const out = [];
     for (const x of v.slice(0, W.inputListMax)) {
         if (typeof x !== "string") continue;
-        const t = x.trim();
+        const t = x.replace(ZeroWidth, "").trim();
         if (t !== "" && t.length <= itemMax && !out.some((y) => norm(y) === norm(t))) out.push(t);
     }
     return out;
@@ -59,8 +62,8 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
     const created = new Set(); // `${file}:${id}` of items made in this batch
     const touched = new Set(); // `${file}:${target}`
     const kindsByNode = new Map();
+    const gsOps = []; // game state ops that were kept, so a pair that cancels out can be said so
     const edges = []; // [nodeA, nodeB] pairs that must be accepted together
-    const GS = "gamestate:gamestate";
     let creates = 0;
 
     const ops = Array.isArray(get(output, "ops")) ? get(output, "ops") : [];
@@ -105,6 +108,7 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
         const savedTouched = new Set(touched);
         const savedKinds = new Map([...kindsByNode].map(([k, v]) => [k, new Set(v)]));
         const savedEdges = edges.length;
+        const savedGsOps = gsOps.length;
         const savedCreated = new Set(created);
         const savedRefs = new Map(refs);
         const savedCreates = creates;
@@ -118,6 +122,7 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
             touched.clear(); savedTouched.forEach((x) => touched.add(x));
             kindsByNode.clear(); savedKinds.forEach((v, k) => kindsByNode.set(k, v));
             edges.length = savedEdges;
+            gsOps.length = savedGsOps;
             created.clear(); savedCreated.forEach((x) => created.add(x));
             refs.clear(); savedRefs.forEach((v, k) => refs.set(k, v));
             creates = savedCreates;
@@ -133,14 +138,14 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
                 if (Object.keys(changes).length === 0) drop("no_change", "Nothing differs from the current time, day and year.");
                 Object.assign(work.gamestate, changes);
                 check("gamestate");
-                touch("gamestate", "gamestate", kind);
+                gsOps.push(kind);
             } else if (kind === "set_location") {
                 const loc = need(resolve(get(raw, "locationId")), "location");
                 if (work.gamestate.currentLocationId === loc.id) drop("no_change", "Already at that location.");
                 work.gamestate.currentLocationId = loc.id;
                 check("gamestate");
-                touch("gamestate", "gamestate", kind);
-                link(GS, `plotpoints:${loc.id}`);
+                gsOps.push(kind);
+                link("gamestate:location", `plotpoints:${loc.id}`);
             } else if (kind === "character_enters" || kind === "character_leaves") {
                 const c = need(resolve(get(raw, "characterId")), "character");
                 const here = work.gamestate.presentCharacterIds.includes(c.id);
@@ -152,8 +157,8 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
                     work.gamestate.presentCharacterIds = work.gamestate.presentCharacterIds.filter((x) => x !== c.id);
                 }
                 check("gamestate");
-                touch("gamestate", "gamestate", kind);
-                link(GS, `plotpoints:${c.id}`);
+                gsOps.push(kind);
+                link(`gamestate:${kind === "character_enters" ? "enter" : "leave"}:${c.id}`, `plotpoints:${c.id}`);
             } else if (kind === "create") {
                 doCreate();
             } else if (kind === "update") {
@@ -313,25 +318,45 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
     // Past the limit: listed (up to the list cap) and counted, never read.
     for (let i = W.opsMax; i < ops.length; i++) note({ index: i, op: str(ops[i], "op"), reason: "over_op_limit", detail: `At most ${W.opsMax} changes per turn.` });
 
-    // ---- Emit one change per touched item ----
-    const emitted = []; // { node, change, kinds }
+    // ---- Emit the changes ----
+    // One proposal per change the owner can decide alone: the time words together, the location, each character entering or leaving,
+    // each quest state change, each new objective, each objective state change, and one per plot point item. They are compared with the
+    // files as they were, so an op that was undone by a later one leaves nothing. A proposal that points at an item created in the same
+    // answer is linked to it (same groupId); the rest stand alone. Game state and quest proposals carry a `delta` (see utils/proposalAccept.js).
+    const emitted = []; // { node, change, kinds, delta? }
     const origPP = new Map(original.plotpoints.map((x) => [x.id, x]));
     const origQ = new Map(original.quests.map((x) => [x.id, x]));
+    const g0 = original.gamestate;
+    const g1 = work.gamestate;
+    const gsChange = (value) => ({ file: "gamestate", op: "set", target: "gamestate", value });
+    const timeTo = {};
+    const timeFrom = {};
+    for (const k of ["timeOfDay", "day", "year"]) if (g1[k] !== g0[k]) { timeTo[k] = g1[k]; timeFrom[k] = g0[k]; }
+    if (Object.keys(timeTo).length > 0) emitted.push({ node: "gamestate:time", kinds: ["set_game_state"], change: gsChange(clone(timeTo)), delta: { kind: "time", to: timeTo, from: timeFrom } });
+    if (g1.currentLocationId !== g0.currentLocationId) emitted.push({ node: "gamestate:location", kinds: ["set_location"], change: gsChange({ currentLocationId: g1.currentLocationId }), delta: { kind: "location", to: g1.currentLocationId, from: g0.currentLocationId } });
+    for (const id of g1.presentCharacterIds) if (!g0.presentCharacterIds.includes(id)) emitted.push({ node: `gamestate:enter:${id}`, kinds: ["character_enters"], change: gsChange({ presentCharacterIds: [...g0.presentCharacterIds, id] }), delta: { kind: "enter", id } });
+    for (const id of g0.presentCharacterIds) if (!g1.presentCharacterIds.includes(id)) emitted.push({ node: `gamestate:leave:${id}`, kinds: ["character_leaves"], change: gsChange({ presentCharacterIds: g0.presentCharacterIds.filter((x) => x !== id) }), delta: { kind: "leave", id } });
+    if (gsOps.length > 0 && !emitted.some((e) => e.change.file === "gamestate")) note({ index: -1, op: [...new Set(gsOps)].join("+"), reason: "no_change", detail: "The changes cancel each other out." });
     for (const node of touched) {
         const [file, target] = [node.slice(0, node.indexOf(":")), node.slice(node.indexOf(":") + 1)];
         const kinds = [...kindsByNode.get(node)];
-        if (file === "gamestate") {
-            const value = {};
-            for (const k of ["timeOfDay", "day", "year", "currentLocationId", "presentCharacterIds"]) if (!isDeepStrictEqual(work.gamestate[k], original.gamestate[k])) value[k] = clone(work.gamestate[k]);
-            if (Object.keys(value).length === 0) { note({ index: -1, op: kinds.join("+"), reason: "no_change", detail: "The changes cancel each other out." }); continue; }
-            emitted.push({ node, kinds, change: { file, op: "set", target, baseRev: original.gamestate.revision, value } });
-            continue;
-        }
         const item = (file === "plotpoints" ? work.plotpoints : work.quests).find((x) => x.id === target);
         if (created.has(node)) { emitted.push({ node, kinds, change: { file, op: "create", target, value: clone(item) } }); continue; }
         const orig = (file === "plotpoints" ? origPP : origQ).get(target);
         if (isDeepStrictEqual(orig, item)) { note({ index: -1, op: kinds.join("+"), reason: "no_change", detail: "The changes cancel each other out." }); continue; }
-        emitted.push({ node, kinds, change: { file, op: "update", target, baseRev: orig.rev, value: clone(item) } });
+        if (file === "plotpoints") { emitted.push({ node, kinds, change: { file, op: "update", target, baseRev: orig.rev, value: clone(item) } }); continue; }
+        // An existing quest: one proposal per part. Each carries the whole quest with only its part applied (what the owner sees); Accept re-reads the quest.
+        const part = (nodeKey, kind, delta, mutate) => {
+            const value = clone(orig);
+            mutate(value);
+            emitted.push({ node: `${node}:${nodeKey}`, kinds: [kind], change: { file, op: "update", target, baseRev: orig.rev, value }, delta });
+        };
+        if (item.state !== orig.state) part("state", "set_quest_state", { kind: "quest_state", to: item.state, from: orig.state }, (v) => { v.state = item.state; });
+        for (const o of item.objectives) {
+            const was = orig.objectives.find((x) => x.id === o.id);
+            if (!was) part(`add:${o.id}`, "add_objective", { kind: "add_objective", text: o.text, objectiveId: o.id }, (v) => { v.objectives.push(clone(o)); });
+            else if (was.state !== o.state) part(`obj:${o.id}`, "set_objective_state", { kind: "objective_state", objectiveId: o.id, to: o.state, from: was.state }, (v) => { v.objectives.find((x) => x.id === o.id).state = o.state; });
+        }
     }
     const order = { create: 0, update: 1, set: 2 };
     emitted.sort((a, b) => order[a.change.op] - order[b.change.op]);
@@ -346,7 +371,8 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
     for (const [root, list] of members) if (list.length > 1 && list.some((e) => e.change.op === "create")) groupOf.set(root, "pg_" + newId("").slice(0, 8));
     const proposals = emitted.map((e) => ({
         id: newId("pr_"), turnId, createdAt: now, groupId: groupOf.get(find(e.node)) ?? "", change: e.change,
-        baseRev: e.change.op === "create" ? null : e.change.baseRev, status: "pending", kinds: e.kinds,
+        baseRev: e.change.op === "create" || e.change.file === "gamestate" ? null : e.change.baseRev, status: "pending", kinds: e.kinds,
+        ...(e.delta ? { delta: e.delta } : {}),
     }));
     return { proposals, dropped, droppedTotal: total() };
 };

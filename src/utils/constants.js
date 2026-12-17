@@ -15,6 +15,7 @@ const Api_World_Cancel = Api_Base + "world/cancel";
 const Api_Proposals = Api_Base + "proposals";
 const Api_Proposals_Status = Api_Proposals + "/status";
 const Api_Proposals_Remove = Api_Proposals + "/remove";
+const Api_Proposals_Accept = Api_Proposals + "/accept";
 const Api_Ollama_Models = Api_Base + "ollama/models";
 const Api_Ollama_Health = Api_Base + "ollama/health";
 const Api_Ollama_Generate_Stream = "http://localhost:3001/api/ollama/generate-stream";
@@ -63,6 +64,7 @@ export const ApiPaths = {
     Api_Proposals,
     Api_Proposals_Status,
     Api_Proposals_Remove,
+    Api_Proposals_Accept,
     Api_Ollama_Models,
     Api_Ollama_Health,
     Api_Ollama_Generate_Stream,
