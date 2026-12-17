@@ -27,6 +27,7 @@ const fields = {
     after: objectOrNull,
     status: (v) => Statuses.includes(v),
     undoneAt: iso,
+    index: (v) => Number.isInteger(v) && v >= 0 && v <= 100000,
     cleared: (v) => Array.isArray(v) && v.length <= 1000 && v.every((c) => isPlainObject(c) && typeof c.file === "string" && typeof c.target === "string" && typeof c.field === "string"),
 };
 const required = ["id", "turnId", "groupId", "at", "source", "file", "target", "op", "before", "after", "status"];

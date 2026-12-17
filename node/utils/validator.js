@@ -1,6 +1,6 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
-import { ContextLimits, WorldLimits } from "./constants.js";
+import { ContextLimits, WorldLimits, SummaryLimits } from "./constants.js";
 import { validateChangeLog } from "./changeLogValidator.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
 import { validateProposals } from "./proposalValidator.js";
@@ -21,6 +21,11 @@ const validateSettings = (body) => {
         const v = body[k];
         if (v !== undefined && !(typeof v === "string" && v.length <= WorldLimits.modelMax && !/[\x00-\x1f\x7f]/.test(v))) return `Invalid settings: '${k}' must be text of at most ${WorldLimits.modelMax} characters (blank means the story model).`;
     }
+    // recentShare and summaryShare (V2-S9) are optional: absent means 0.6 and 0.2.
+    const S = SummaryLimits;
+    const share = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+    if (body.recentShare !== undefined && !share(body.recentShare, S.recentShareMin, S.recentShareMax)) return `Invalid settings: 'recentShare' must be a number from ${S.recentShareMin} to ${S.recentShareMax}.`;
+    if (body.summaryShare !== undefined && !share(body.summaryShare, S.summaryShareMin, S.summaryShareMax)) return `Invalid settings: 'summaryShare' must be a number from ${S.summaryShareMin} to ${S.summaryShareMax}.`;
     return null;
 };
 

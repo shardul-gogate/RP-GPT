@@ -15,6 +15,7 @@ test("the summary model can be blank (the story model) and stays blank on Save",
   render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }, { model: "w" }]} closeModal={() => {}} />);
   const select = screen.getByText("Select Summary Model:", { exact: false }).parentElement.querySelector("select");
   expect(select.value).toBe("");
+  expect(select.closest("fieldset").querySelector("legend").textContent).toBe("Summary"); // V2_UI §8: the summary model sits in the Summary section
   fireEvent.click(screen.getByText("Save"));
   expect(saveSettings.mock.calls[0][0].summaryModel).toBe("");
   fireEvent.change(select, { target: { value: "w" } });
@@ -99,4 +100,22 @@ describe("story, context and world fields (V2-S8)", () => {
     fireEvent.change(screen.getByText("Select Model:").nextSibling, { target: { value: "w" } });
     expect(screen.queryByText(/world model differs/i)).toBeNull();
   });
+});
+
+test("the Summary section has recentShare and summaryShare, saves them as numbers, and refuses a bad one", () => {
+  const saveSettings = jest.fn();
+  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {} };
+  render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
+  const recent = screen.getByLabelText(/recentShare/);
+  const merge = screen.getByLabelText(/summaryShare/);
+  expect(recent.value).toBe("0.6");
+  expect(merge.value).toBe("0.2");
+  fireEvent.change(recent, { target: { value: "0.5" } });
+  fireEvent.change(merge, { target: { value: "0.3" } });
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[0][0]).toMatchObject({ recentShare: 0.5, summaryShare: 0.3 });
+  fireEvent.change(recent, { target: { value: "0.95" } });
+  expect(recent.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings).toHaveBeenCalledTimes(1);
 });

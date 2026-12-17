@@ -25,6 +25,7 @@ const changedFields = (before, after) =>
 
 export const entryTitle = (e) => {
   const v = e.after ?? e.before ?? {};
+  if (e.file === "summary") return `chapter "${(v.text ?? "").slice(0, 40)}"`;
   return v.name || (v.plot ? v.plot.slice(0, 40) : "") || (e.file === "gamestate" ? "Game state" : e.target);
 };
 
@@ -37,7 +38,7 @@ export const entrySummary = (e) => {
   return `${e.op} ${entryTitle(e)}`;
 };
 
-export const FileLabels = { plotpoints: "Plot points", gamestate: "Game state", quests: "Quests" };
+export const FileLabels = { plotpoints: "Plot points", gamestate: "Game state", quests: "Quests", summary: "Summary" };
 
 // The log as rows, newest first. The entries of one group are one row (a group is written in one batch, so its entries are neighbours).
 export const logRows = (entries) => {

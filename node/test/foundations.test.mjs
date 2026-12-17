@@ -15,7 +15,7 @@ const mkStream = () => {
     aborted: false,
     abort() { s.aborted = true; release(); },
     finish: () => release(),
-    async *[Symbol.asyncIterator]() { yield { response: "hi" }; await gate; yield { response: "!", done: true }; },
+    async *[Symbol.asyncIterator]() { yield { message: { content: "hi" } }; await gate; yield { message: { content: "!" }, done: true }; },
   };
   return s;
 };
@@ -23,7 +23,7 @@ let lastGenerate = null;
 let nextHold = null; // when set, generate() waits for it before returning its stream
 const app = await startApp({ ollama: { client: {
   list: async () => ({ models: [] }),
-  generate: async (req) => { const { prompt } = req; if (prompt === 'E') lastGenerate = req; streams.called?.(); if (nextHold) await nextHold; return streams[prompt]; },
+  chat: async (req) => { const prompt = req.messages.at(-1).content; if (prompt === 'E') lastGenerate = req; streams.called?.(); if (nextHold) await nextHold; return streams[prompt]; },
 } } });
 after(() => { app.close(); cleanup(); });
 
@@ -66,9 +66,6 @@ const bad = [
   ["/api/progress", "progress.json", {}],
   ["/api/progress", "progress.json", ["ok", 3]],
   ["/api/progress", "progress.json", ["old", "format"]],
-  ["/api/summary", "summary.json", {}],
-  ["/api/summary", "summary.json", ["not an object"]],
-  ["/api/summary", "summary.json", [{ text: "old", lastIndex: 1 }]],
   ["/api/progress", "progress.json", progress(turn("t_turn0001", { text: "x".repeat(6 * 1024 * 1024) }))],
 ];
 test("invalid bodies get a JSON 400 and the file is unchanged", async () => {
@@ -83,7 +80,7 @@ test("invalid bodies get a JSON 400 and the file is unchanged", async () => {
 });
 
 test("malformed JSON, a bare string, a bare number, null and no body give a JSON 400 and leave files unchanged", async () => {
-  for (const url of ["/api/progress", "/api/settings", "/api/summary"]) {
+  for (const url of ["/api/progress", "/api/settings"]) {
     const file = { "/api/gamestate": "gamestate.json", "/api/settings": "ollamasettings.json" }[url] ?? url.slice(5) + ".json";
     const before = readLive(file);
     for (const body of ["{bad", '"text"', "5", "null", undefined]) {
@@ -100,8 +97,8 @@ test("valid bodies are still saved", async () => {
   assert.equal((await app.call("POST", "/api/progress", progress())).status, 200);
 });
 
-const gen = (streamId, prompt) => fetch(`${app.base}/api/ollama/generate-stream`, {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, model: "m", streamId }),
+const gen = (streamId, prompt) => fetch(`${app.base}/api/ollama/chat-stream`, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: prompt }], model: "m", streamId }),
 });
 
 test("with two streams running, Stop ends only its own", { timeout: 5000 }, async () => {
@@ -132,11 +129,11 @@ test("Stop of an unknown id is a harmless 200; a missing or bad id is a 400; a r
   assert.equal((await app.call("POST", "/api/ollama/stop", { streamId: "nobody" })).status, 200);
   for (const body of [{}, { streamId: 5 }, { streamId: "" }, { streamId: "x".repeat(101) }]) {
     assert.equal((await app.call("POST", "/api/ollama/stop", body)).status, 400);
-    assert.equal((await app.call("POST", "/api/ollama/generate-stream", { prompt: "D", model: "m", ...body })).status, 400);
+    assert.equal((await app.call("POST", "/api/ollama/chat-stream", { messages: [{ role: "user", content: "D" }], model: "m", ...body })).status, 400);
   }
   streams.D = mkStream();
   const first = await gen("id-d", "D");
-  assert.equal((await app.call("POST", "/api/ollama/generate-stream", { prompt: "D", model: "m", streamId: "id-d" })).status, 409);
+  assert.equal((await app.call("POST", "/api/ollama/chat-stream", { messages: [{ role: "user", content: "D" }], model: "m", streamId: "id-d" })).status, 409);
   streams.D.finish();
   await first.text();
 });
@@ -194,7 +191,7 @@ test("a save with a corrupt or invalid file gives 400 and changes nothing", asyn
 });
 
 test("a save that lacks a file loads, and that live file comes from the seed", async () => {
-  await app.call("POST", "/api/summary", [chapter()]);
+  putLive("summary.json", [chapter()]);
   await app.call("POST", "/api/settings", { ollamaModel: "old game" });
   makeSave("old-save", {}, ["summary.json", "ollamasettings.json"]);
   const r = await app.call("POST", "/api/loadgame", { gameName: "old-save" });
@@ -270,10 +267,10 @@ test("lock: a GET waits for a running lock holder", async () => {
   assert.equal((await getting).status, 200);
 });
 
-test("generate-stream: a client that disconnects aborts upstream and frees the streamId; options are filtered (N1, N2)", { timeout: 5000 }, async () => {
+test("chat-stream: a client that disconnects aborts upstream and frees the streamId; options are filtered (N1, N2)", { timeout: 5000 }, async () => {
   streams.E = mkStream();
   const ac = new AbortController();
-  const r = await fetch(`${app.base}/api/ollama/generate-stream`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: "E", model: "m", streamId: "id-e", options: { num_ctx: 10, bad: 1 } }), signal: ac.signal });
+  const r = await fetch(`${app.base}/api/ollama/chat-stream`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "E" }], model: "m", streamId: "id-e", options: { num_ctx: 10, bad: 1 } }), signal: ac.signal });
   await r.body.getReader().read();
   ac.abort();
   for (let i = 0; i < 100 && !streams.E.aborted; i++) await new Promise((x) => setTimeout(x, 20));

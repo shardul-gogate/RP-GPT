@@ -20,4 +20,4 @@ export const objective = (id = "o_obje0001", extra = {}) => ({ id, text: "Look i
 const T0 = "2026-12-16T10:00:00.000Z";
 export const turn = (id = "t_turn0001", extra = {}) => ({ id, role: "user", text: "I open the door.", createdAt: T0, updatedAt: T0, ...extra });
 export const progress = (...turns) => ({ schemaVersion: 2, turns });
-export const chapter = (id = "c_chap0001", extra = {}) => ({ id, fromTurnId: "t_turn0001", toTurnId: "t_turn0002", text: "They met.", updatedAt: T0, ...extra });
+export const chapter = (id = "c_chap0001", extra = {}) => ({ id, fromTurnId: "t_turn0001", toTurnId: "t_turn0002", text: "They met.", updatedAt: T0, source: "user", edited: false, rev: 1, ...extra });

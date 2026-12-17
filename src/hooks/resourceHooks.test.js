@@ -293,37 +293,50 @@ describe("useGameState", () => {
   });
 });
 
-describe("useSummary", () => {
-  test("fetches and saves", async () => {
-    api.get.mockResolvedValue([{ text: "s", lastIndex: 1 }]);
+describe("useSummary (V2-S9: chapters are read here and written through /api/changes)", () => {
+  const c = (extra = {}) => ({ id: "c_aaaaaaa1", fromTurnId: "t_old00001", toTurnId: "t_old00002", text: "one", updatedAt: "2026-12-16T10:00:00.000Z", source: "ai", edited: false, rev: 1, ...extra });
+  test("fetches the chapters", async () => {
+    api.get.mockResolvedValue([c()]);
     const { result } = renderHook(() => useSummary());
     await waitFor(() => expect(result.current.summary).toHaveLength(1));
-    act(() => result.current.saveSummary([]));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Summary, []);
+    expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Summary);
   });
-  test("generateSummary posts the model payload and passes the result on", async () => {
-    api.get.mockResolvedValue([]);
-    api.post.mockResolvedValue("a summary");
-    const { result } = renderHook(() => useSummary());
-    const onGenerate = jest.fn();
-    await act(() => result.current.generateSummary("P", { summaryModel: "m", summaryInstructions: "i", options: { t: 1 } }, onGenerate));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Generate_Summary, { prompt: "P", model: "m", system: "i", options: { t: 1 } });
-    expect(onGenerate).toHaveBeenCalledWith("a summary");
+  test("editChapter sends an update with the chapter's rev, marks it edited, refetches and tells the log", async () => {
+    api.get.mockResolvedValue([c()]);
+    api.post.mockResolvedValue({ entries: [] });
+    const onChanged = jest.fn();
+    const { result } = renderHook(() => useSummary({ onChanged }));
+    await waitFor(() => expect(result.current.summary).toHaveLength(1));
+    api.get.mockResolvedValue([c({ text: "two", edited: true, rev: 2 })]);
+    let ok;
+    await act(async () => { ok = await result.current.editChapter(c(), "two"); });
+    expect(ok).toBe(true);
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Changes, { source: "user", changes: [{ file: "summary", op: "update", target: "c_aaaaaaa1", baseRev: 1, value: { ...c(), text: "two", edited: true } }] });
+    expect(result.current.summary[0].text).toBe("two");
+    expect(onChanged).toHaveBeenCalled();
   });
-  test("generateSummary uses the story model when the summary model is blank", async () => {
-    api.get.mockResolvedValue([]);
-    api.post.mockResolvedValue("a summary");
+  test("a failed edit resolves false and reads the chapters again", async () => {
+    api.get.mockResolvedValue([c()]);
+    api.post.mockRejectedValue(new Error("conflict"));
     const { result } = renderHook(() => useSummary());
-    await act(() => result.current.generateSummary("P", { ollamaModel: "story", summaryModel: "", summaryInstructions: "i", options: {} }, jest.fn()));
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Generate_Summary, expect.objectContaining({ model: "story" }));
+    await waitFor(() => expect(result.current.summary).toHaveLength(1));
+    const calls = api.get.mock.calls.length;
+    let ok;
+    await act(async () => { ok = await result.current.editChapter(c(), "two"); });
+    expect(ok).toBe(false);
+    expect(api.get.mock.calls.length).toBe(calls + 1);
   });
-  test("generateSummary reports an error string on failure", async () => {
-    api.get.mockResolvedValue([]);
-    api.post.mockRejectedValue(new Error("no ollama"));
+  test("moveEnds shows the moved chapters at once and writes only the chapters that moved, with no turn id (a retry must not offer to undo it)", async () => {
+    const two = [c(), c({ id: "c_aaaaaaa2", fromTurnId: "t_old00003", toTurnId: "t_old00004" })];
+    api.get.mockResolvedValue(two);
+    api.post.mockResolvedValue({ entries: [] });
     const { result } = renderHook(() => useSummary());
-    const onGenerate = jest.fn();
-    await act(() => result.current.generateSummary("P", {}, onGenerate));
-    expect(onGenerate).toHaveBeenCalledWith("Error: no ollama");
+    await waitFor(() => expect(result.current.summary).toHaveLength(2));
+    const moved = [two[0], { ...two[1], toTurnId: "t_old00003" }];
+    api.get.mockImplementation(() => new Promise(() => {})); // the refetch is slow: the screen already shows the moved list
+    act(() => { result.current.moveEnds(moved); });
+    expect(result.current.summary).toEqual(moved);
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Changes, { source: "user", changes: [{ file: "summary", op: "update", target: "c_aaaaaaa2", baseRev: 1, value: moved[1] }] });
   });
 });
 

@@ -1,4 +1,4 @@
-import { applyEntries, applyGameStateEntries, entrySummary, entryTitle, logRows, rowHasNewer, postChanges } from "./changes";
+import { applyEntries, applyGameStateEntries, entrySummary, entryTitle, logRows, rowHasNewer, postChanges, FileLabels } from "./changes";
 import { ApiPaths } from "./constants";
 import api from "./api";
 
@@ -60,4 +60,11 @@ test("rowHasNewer: true when a newer applied entry outside the row touches the s
   expect(rowHasNewer(all, row("c3"))).toBe(false);
   const undone = all.map((x) => (x.id === "c2" ? { ...x, status: "undone" } : x));
   expect(rowHasNewer(undone, { entries: [undone[0]] })).toBe(false);
+});
+
+test("a summary entry is named by its chapter text and the file has a label", () => {
+  const e = { file: "summary", op: "update", target: "c_a", before: { text: "Old text", rev: 1 }, after: { text: "New text", rev: 2 } };
+  expect(entryTitle(e)).toBe('chapter "New text"');
+  expect(entrySummary(e)).toBe('update chapter "New text": text');
+  expect(FileLabels.summary).toBe("Summary");
 });

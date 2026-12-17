@@ -6,16 +6,36 @@
 // (what to change, and the value they saw: `from`). Accept re-reads the current revision and rev and applies only the delta. It is stale
 // (409) only when the owner really changed the same thing: the current value is neither `from` nor already `to`.
 // Everything else (creates, item updates) keeps its stored change and baseRev: one proposal per item, so nothing else of ours can move it.
+import { checkRange, minRecentOf } from "./summaryDraft.js";
+
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const eq = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
 const TimeKeys = ["timeOfDay", "day", "year"];
 
 class Stale extends Error {}
+class NeedsTurnIds extends Error {}
 const stale = (message) => { throw new Stale(message); };
 
-// proposals: stored list. state: { gamestate, quests }. Returns { status: 200, members, body } (body is null when every part already holds),
+// A summary change (V2-S9) as Accept sends it. A new chapter must still fit the story as the client sees it now (turnIds: the ids of its turns),
+// else it is out of date. opts.text is the text the owner edited the draft to: it replaces the proposed text and marks the chapter edited.
+const summaryChange = (m, state, opts) => {
+    const c = clone(m.change);
+    if (c.file !== "summary") return c;
+    if (c.op === "create") {
+        if (!Array.isArray(opts.turnIds)) throw new NeedsTurnIds();
+        const bad = checkRange({ turnIds: opts.turnIds, fromTurnId: c.value.fromTurnId, toTurnId: c.value.toTurnId, chapters: state.summary ?? [], minRecent: minRecentOf(state.settings) });
+        if (bad) stale(bad.message);
+    }
+    if (typeof opts.text === "string" && c.value && "text" in c.value) {
+        const text = opts.text.trim();
+        if (text !== c.value.text) c.value = { ...c.value, text, edited: true };
+    }
+    return c;
+};
+
+// proposals: stored list. state: { gamestate, quests, summary, settings }. opts: { text?, turnIds? } for summary proposals. Returns { status: 200, members, body } (body is null when every part already holds),
 // or { status, code, message, members? }. status 409 with code "stale" means the owner changed the same thing since the proposal was made.
-export const buildAcceptRequest = (proposals, id, state) => {
+export const buildAcceptRequest = (proposals, id, state, opts = {}) => {
     const p = proposals.find((x) => x.id === id);
     if (!p) return { status: 404, code: "missing", message: "Unknown proposal id." };
     const members = p.groupId ? proposals.filter((x) => x.groupId === p.groupId) : [p];
@@ -37,7 +57,7 @@ export const buildAcceptRequest = (proposals, id, state) => {
         };
         for (const m of members) {
             const d = m.delta;
-            if (d === undefined) { changes.push(clone(m.change)); continue; }
+            if (d === undefined) { changes.push(summaryChange(m, state, opts)); continue; }
             if (d.kind === "time") {
                 for (const k of TimeKeys) {
                     if (!Object.hasOwn(d.to, k) || eq(gs[k], d.to[k])) continue;
@@ -86,6 +106,7 @@ export const buildAcceptRequest = (proposals, id, state) => {
         if (p.groupId) body.groupId = p.groupId;
         return { status: 200, members: ids, body };
     } catch (err) {
+        if (err instanceof NeedsTurnIds) return { status: 400, code: "turn_ids", message: "'turnIds' (the ids of the story's turns) is required to accept a summary.", members: ids };
         if (err instanceof Stale) return { status: 409, code: "stale", message: err.message, members: ids };
         throw err;
     }

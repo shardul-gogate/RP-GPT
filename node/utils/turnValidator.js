@@ -1,7 +1,7 @@
 // Shared validators for progress.json (story turns) and summary.json (chapters), V2_PLAN §2.
 // Same style as worldValidator.js: own properties only, never throws, returns an error message or null.
-// V2-S6 and V2-S9 reuse them on the result of a change; V2-S9 adds `source` and `edited` to chapters.
-import { TurnRoles } from "./constants.js";
+// /api/changes reuses them on the result of a change. A chapter is { id, fromTurnId, toTurnId, text, updatedAt, source, edited, rev } (V2-S9 added the last three).
+import { TurnRoles, SummaryLimits } from "./constants.js";
 
 const TurnIdPattern = /^t_[A-Za-z0-9]{8}$/;
 const ChapterIdPattern = /^c_[A-Za-z0-9]{8}$/;
@@ -57,8 +57,11 @@ const chapterFields = {
     id: (v) => typeof v === "string" && ChapterIdPattern.test(v),
     fromTurnId: turnId,
     toTurnId: turnId,
-    text: (v) => typeof v === "string",
+    text: (v) => typeof v === "string" && v.length <= SummaryLimits.textMax,
     updatedAt: isoTime,
+    source: (v) => SummaryLimits.sources.includes(v),
+    edited: (v) => typeof v === "boolean",
+    rev: (v) => Number.isInteger(v) && v >= 1 && v <= 1_000_000_000,
 };
 
 // Shape only. Whether the turn ids exist is not checked here: the transcript and the summary are separate files written at different times.
@@ -68,9 +71,10 @@ export const validateSummary = safe("summary", (items) => {
     for (const chapter of items) {
         if (!isPlainObject(chapter)) return "Invalid summary: every entry must be an object.";
         const problem = exactKeys("Chapter", chapter, chapterFields);
-        if (problem) return `Invalid summary: ${problem}${own(chapter, "lastIndex") ? " Old chapters need the one-off exec/convert-turns-chapters.mjs." : ""}`;
+        if (problem) return `Invalid summary: ${problem}${own(chapter, "lastIndex") ? " Old chapters need the one-off exec/convert-turns-chapters.mjs." : / is missing '(rev|source|edited)'/.test(problem) ? " Chapters from before V2-S9 need the one-off exec/convert-summary-chapters.mjs." : ""}`;
         if (seen.has(chapter.id)) return `Invalid summary: duplicate chapter id '${chapter.id}'.`;
         seen.add(chapter.id);
+        if (chapter.text.trim() === "") return `Invalid summary: chapter '${chapter.id}' has no text.`;
     }
     return null;
 });

@@ -10,6 +10,7 @@ const readState = async () => ({
   plotpoints: await readFileNow(FilePaths.FilePath_PlotPoints),
   gamestate: await readFileNow(FilePaths.FilePath_GameState),
   quests: await readFileNow(FilePaths.FilePath_Quests),
+  summary: await readFileNow(FilePaths.FilePath_Summary),
   changelog: await readFileNow(FilePaths.FilePath_ChangeLog),
 });
 

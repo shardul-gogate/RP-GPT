@@ -5,7 +5,7 @@ import { useModalFocus } from "../hooks/useModalFocus"
 
 // Read-only view of the prompt the next send would build (V2_PLAN §4, V2_UI §7). `context` is the result of buildContext; this
 // component calls nothing and sends nothing. Plain markup; styling comes in V2-S11.
-export default function PromptPreviewModal ({ closeModal, context, streaming = false }) {
+export default function PromptPreviewModal ({ closeModal, context, streaming = false, pendingSummary = null }) {
   const dialogRef = useRef(null)
   useModalFocus(dialogRef)
   const { budget } = context
@@ -21,6 +21,11 @@ export default function PromptPreviewModal ({ closeModal, context, streaming = f
         ) : (
           <div className="prompt-preview">
             {streaming && <p>This prompt includes the reply being written.</p>}
+            {pendingSummary && (
+              <p role="status">
+                {pendingSummary.kind === "draft" ? `Turns ${pendingSummary.from} to ${pendingSummary.to}` : `Chapters ${pendingSummary.from} to ${pendingSummary.to}`} are waiting for a summary to be accepted. They stay in the prompt until then.
+              </p>
+            )}
             {budget.estimatedTokens > budget.numCtx && (
               <p role="status">Warning: about {budget.estimatedTokens} tokens is more than num_ctx ({budget.numCtx}). The model may lose the start of the prompt.</p>
             )}

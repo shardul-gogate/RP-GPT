@@ -67,6 +67,8 @@ function ChangeRow ({ row, entries, turnIds, busy, onUndo }) {
   const undone = row.entries.every((e) => e.status === "undone")
   const turnRemoved = first.turnId !== "" && !turnIds.has(first.turnId)
   const newer = !undone && rowHasNewer(entries, row)
+  // Undoing a moved chapter end would put the end back on an erased turn, and the chapter would drop out of the prompt (V2-S9).
+  const endErased = !undone && row.entries.some((e) => e.file === "summary" && e.op === "update" && e.status === "applied" && e.before?.toTurnId && !turnIds.has(e.before.toTurnId))
   return (
     <li className="change-row" style={undone ? { textDecoration: "line-through" } : undefined}>
       <span>{new Date(first.at).toLocaleString()}</span>
@@ -80,8 +82,9 @@ function ChangeRow ({ row, entries, turnIds, busy, onUndo }) {
       <ul>
         {row.entries.map((e) => <li key={e.id}>{entrySummary(e)}</li>)}
       </ul>
+      {endErased && <span role="note">The turn this chapter ended on was erased, so this cannot be undone.</span>}
       {!undone && (
-        <button disabled={busy} onClick={onUndo} aria-label={`${newer ? "Undo newer first" : "Undo"}: ${entrySummary(first)}${row.groupId ? " (whole group)" : ""}`}>
+        <button disabled={busy || endErased} onClick={onUndo} aria-label={`${newer ? "Undo newer first" : "Undo"}: ${entrySummary(first)}${row.groupId ? " (whole group)" : ""}`}>
           {newer ? "Undo newer first" : "Undo"}
         </button>
       )}

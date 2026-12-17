@@ -108,7 +108,8 @@ const mapError = (err) => {
 // Returns { output, attempts }. Invalid output (not JSON, or no ops list) is retried once with the same messages; a second failure throws
 // ExtractionError("invalid_output"). A connection or Ollama error is not retried. A cancelled run throws ExtractionError("cancelled"), a run
 // that the caller timed out (handle.timedOut) throws ExtractionError("timeout").
-export const runExtraction = async ({ client, model, messages, options, handle }) => {
+// format and parse default to the extraction's JSON schema and parser; the summary draft passes its own (V2-S9): no format, and a text check.
+export const runExtraction = async ({ client, model, messages, options, handle, format = extractionSchema, parse = parseOutput }) => {
     let stream = null;
     handle.abort = () => { stream?.abort(); client.abort?.(); };
     const stopped = () => (handle.timedOut ? new ExtractionError("timeout", `The model took too long to answer (over ${span(handle.timeoutMs)}).`) : new ExtractionError("cancelled", "Cancelled."));
@@ -119,7 +120,7 @@ export const runExtraction = async ({ client, model, messages, options, handle }
         if (handle.cancelled) throw stopped();
         let text = "";
         try {
-            const pending = client.chat({ model, messages, format: extractionSchema, stream: true, think: false, options });
+            const pending = client.chat({ model, messages, ...(format ? { format } : {}), stream: true, think: false, options });
             pending.then((late) => { if (handle.cancelled) late?.abort?.(); }, () => {}); // a call we stopped waiting for may still answer or fail later
             stream = await wait(pending);
             if (handle.cancelled) stream.abort();
@@ -137,8 +138,8 @@ export const runExtraction = async ({ client, model, messages, options, handle }
             stream = null;
         }
         if (handle.cancelled) throw stopped();
-        const output = parseOutput(text);
+        const output = parse(text);
         if (output) return { output, attempts: attempt };
     }
-    throw new ExtractionError("invalid_output", "The model did not return valid JSON, even after one retry.");
+    throw new ExtractionError("invalid_output", format ? "The model did not return valid JSON, even after one retry." : (parse.failMessage ?? "The model did not return a usable answer, even after one retry."));
 };

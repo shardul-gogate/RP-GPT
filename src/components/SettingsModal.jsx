@@ -54,17 +54,6 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             }
           </select>
         </div>
-        <div className='settings-ollama'>
-          <span>Select Summary Model: </span>
-          <select value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
-            <option value="">Same as the story model</option>
-            {
-              ollamaModels.map(model => (
-                <option key={model.model} value={model.model}>{model.model}</option>
-              ))
-            }
-          </select>
-        </div>
         <fieldset className="settings-section">
           <legend>Story</legend>
           <label className='settings-ollama'>
@@ -121,6 +110,30 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
           {worldModelDiffers(fields.worldModel, ollamaModel) && (
             <span role="alert">The world model differs from the story model. Ollama may have to unload and reload models between a reply and its world update, which can slow the next reply.</span>
           )}
+        </fieldset>
+        <fieldset className="settings-section">
+          <legend>Summary</legend>
+          <div className='settings-ollama'>
+            <span>Select Summary Model: </span>
+            <select value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
+              <option value="">Same as the story model</option>
+              {
+                ollamaModels.map(model => (
+                  <option key={model.model} value={model.model}>{model.model}</option>
+                ))
+              }
+            </select>
+          </div>
+          <label className='settings-ollama'>
+            <span>Summarize when the recent story passes this share of the context budget (recentShare): </span>
+            <input type="text" inputMode="decimal" value={fields.recentShare} aria-invalid={errors.recentShare ? true : undefined} aria-describedby={errors.recentShare ? 'err-recentShare' : undefined} onChange={(e) => setField('recentShare', e.target.value)} />
+          </label>
+          {errors.recentShare && <span id="err-recentShare" role="alert">{errors.recentShare}</span>}
+          <label className='settings-ollama'>
+            <span>Merge old chapters when the summary passes this share (summaryShare): </span>
+            <input type="text" inputMode="decimal" value={fields.summaryShare} aria-invalid={errors.summaryShare ? true : undefined} aria-describedby={errors.summaryShare ? 'err-summaryShare' : undefined} onChange={(e) => setField('summaryShare', e.target.value)} />
+          </label>
+          {errors.summaryShare && <span id="err-summaryShare" role="alert">{errors.summaryShare}</span>}
         </fieldset>
         <textarea
           className='settings-system-instructions'

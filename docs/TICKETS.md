@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 9 of 12.** Current story: none (V2-S8 is merged and `In review`); next V2-S9. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7 and V2-S8 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 10 of 12.** Current story: none (V2-S9 is merged and `In review`); next V2-S10 (optional), then V2-S11. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8 and V2-S9 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -39,7 +39,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S6 | Change log and undo | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run; the Changes panel is covered by component tests only. Set `Done` once it passes |
 | V2-S7 | Proposal engine and scoring kit | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: the scoring kit has not been run on real models and gate 4 (manual browser check with real Ollama) has not been run. Backend only. Set `Done` once both are done |
 | V2-S8 | Review screen | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run; the screens are covered by component and `GameMaster` tests only. Frontend only (no backend change, no data rewrite). Set `Done` once gate 4 passes |
-| V2-S9 | Auto summary | L | Todo | | | | |
+| V2-S9 | Auto summary | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` on 2026-12-17 after two independent reviews, but not `Done`. Gate 4 (manual browser check with real Ollama) and the owner's review are open; nothing was run against a real model. Data rewrite: the owner's live `summary.json` was `[]`, so nothing changed (backup and md5s in `/tmp/rpgpt-live-backup-v2s9`). Report: `/tmp/rpgpt-v2/s09-build-report.md` |
 | V2-S10 | Optional semantic memory search | M | Todo | | | | Optional |
 | V2-S11 | UI/UX design and screenshot tooling | L | Todo | | | | Last story by owner ruling (2026-12-16): functionality first, UI/UX last |
 
@@ -271,20 +271,32 @@ Review round 3 fixes: Retry and Continue do nothing from the moment Retry remove
 
 ### V2-S9: Auto summary
 Depends on: V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 · Branch: `feature/v2-s09-auto-summary` · Spec: STORIES.md V2-S9
-- [ ] A draft appears when the recent story passes `recentShare`, and covers only turns before the last `minRecentTurns`
-- [ ] Accept writes a chapter and a log entry; decline writes nothing and starts no new draft for 5 turns
-- [ ] The draft is editable before accept; an accepted chapter can be edited and the edit undone
-- [ ] A draft never covers more than about 1500 words; a bigger gap gives several drafts
-- [ ] A merge proposal appears when Summary passes `summaryShare`, covers the oldest run and keeps the newest 2 chapters apart; undo restores the originals
-- [ ] Erase or retry into a chapter's range asks first and never deletes chapter text
-- [ ] A draft stops at about half of `recentShare`, so the next turn does not trigger another
-- [ ] The draft call runs on `summaryModel` and only when no world update is running
-- [ ] A merge reads at most about 2000 words of input
-- [ ] The Settings form has `recentShare` and `summaryShare`, validated
-- [ ] The banner shows which turns are pending a summary
-- [ ] `recentShare` and `summaryShare` are stored and validated
-- [ ] The summary editor and the pending-summary banner do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
+- [x] A draft appears when the recent story passes `recentShare`, and covers only turns before the last `minRecentTurns`
+- [x] Accept writes a chapter and a log entry; decline writes nothing and starts no new draft for 5 turns
+- [x] The draft is editable before accept; an accepted chapter can be edited and the edit undone
+- [x] A draft never covers more than about 1500 words; a bigger gap gives several drafts
+- [x] A merge proposal appears when Summary passes `summaryShare`, covers the oldest run and keeps the newest 2 chapters apart; undo restores the originals
+- [x] Erase or retry into a chapter's range asks first and never deletes chapter text
+- [x] A draft stops at about half of `recentShare`, so the next turn does not trigger another
+- [x] The draft call runs on `summaryModel` and only when no world update is running
+- [x] A merge reads at most about 2000 words of input
+- [x] The Settings form has `recentShare` and `summaryShare`, validated
+- [x] The banner shows which turns are pending a summary
+- [x] `recentShare` and `summaryShare` are stored and validated
+- [x] The summary editor and the pending-summary banner do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass
+
+Notes: backend: `POST /api/summary/draft` (`kind` draft or merge) and `/cancel` in [summary.js](../node/routes/summary.js); the pure rules (range check, merge run, prompts, proposals) are in [summaryDraft.js](../node/utils/summaryDraft.js). The call reuses the world-update machinery (`runExtraction` with no `format`, `worldRuns` with a `kind`): cancel per run with a real socket abort, 3-minute injectable timeout, one retry, redacted errors, own run id, dropped on Load. It is refused (409) while a world update runs, while another draft runs, or while a summary proposal is pending. The result is a pending proposal in `proposals.json` (a draft is one `create`; a merge is a linked group: an `update` of the first chapter of the run, which keeps its id, and `delete`s of the others). Accept (`POST /api/proposals/accept`, now with optional `text` and `turnIds`) re-checks the range, applies the owner's text (`edited: true`) and writes through the change engine, with `proposals.json` in the same journal batch. `summary` is on the `/api/changes` whitelist (`create`, `update`, `delete`); the old `POST /api/summary`, `POST /api/summary/generate` and `generate-stream` are gone (nothing used them). Frontend: [summary.js](../src/utils/summary.js) (when a draft or merge is due, which turns, the pause), `useSummary`, `useSummaryDraft`, the summary editor, the banner, the Settings Summary section.
+
+Deviations from V2_PLAN §6 (the plan is updated): chapters also carry `rev` (the change engine needs a revision for `baseRev`); a chapter's `updatedAt` moves only when its text changes, so moving its end back keeps it; a delete in the log carries `index` (its place in the list) so undo restores the order; Accept needs the ids of the story's turns (the server cannot read the transcript, `progress.json` lags); the decline pause is counted on the client as turns created after the proposal's `decidedAt`, and world runs leave summary proposals alone; a summary proposal's `turnId` is its last turn.
+
+Limits: the draft and merge triggers run on the client, the server checks every range again; contiguity of chapters is checked at draft and Accept time against the client's turn ids, not by `/api/changes` (it cannot see turn order); the run's epoch check (`isStale`) is defence in depth, since a Load also cancels the run; no real model was used, so draft quality is untested.
+
+Tests not run: the Android/real-Ollama browser check (gate 4). Gates run from a clean install in the story worktree: root 480 tests, node 382 tests, build compiled.
+
+Review R1 fixes (owner rulings 2026-12-17; per-finding report `/tmp/rpgpt-v2/s09-fix-report-r1.md`): S1 a world update that starts while a draft runs cancels the draft first (its socket to Ollama closes at once; the draft is refused while a world run exists, as before); one wins in a race, never two Ollama calls. S2 Send cancels a running draft and the auto trigger starts it again after the reply (the old pinned test was changed; V2_PLAN §6 has a Priority row). S3 Changes disables Undo of a moved chapter end when the turn it would restore is gone, and erase or retry awaits the chapter write and does nothing when it fails. N7 `/api/changes` refuses two chapters with the same `fromTurnId` or `toTurnId`. N9 a merge answer longer than its input is retried once, then 502. Limits added: overlap and order of chapters are still checked only at draft and Accept time; the Undo block in Changes looks at the turns on screen, so a saved transcript that lags behind is not consulted.
+
+Review R2 fixes (report `/tmp/rpgpt-v2/s09-fix-report-r2.md`): S4 Summarize now and Merge older chapters are off while a reply streams or a retry runs, and both handlers refuse with a toast. N10 a draft cancelled by a world update is asked for again (the auto key is reset on `cancelled`). N12 two tests for the S3 guards (Send during the chapter write; two Erase clicks in one tick). N13 the 400 for two chapters on one turn says deleting one repairs it. N14 a merge answer that stays longer than its input says so. The V2_PLAN Priority row no longer claims Ollama never gets two calls (two world runs with different run ids can). The `worldFixesR2` waits were raised from 3 s to 30 s (load flake; the asserts are unchanged). Limits added (N11): every Send cancels a running draft, so a player who always sends before a draft ends (a real draft takes tens of seconds) never gets a chapter and the context builder keeps cutting old turns; with a `summaryModel` different from the story model, each turn costs a model swap and back while a draft is pending.
 
 ### V2-S10: Optional semantic memory search
 Depends on: V2-S5 · Branch: `feature/v2-s10-semantic-memory` · Spec: STORIES.md V2-S10

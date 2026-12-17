@@ -159,7 +159,7 @@ describe("review flow", () => {
     expect(raw(ApiPaths.Api_Proposals_Accept)).toHaveLength(0);
 
     await clickButton("Accept change: Location");
-    expect(raw(ApiPaths.Api_Proposals_Accept)).toEqual([{ id: "pr_loc00001" }]);
+    expect(raw(ApiPaths.Api_Proposals_Accept)).toEqual([{ id: "pr_loc00001", turnIds: [USER.id, REPLY.id] }]);
     // The location changed in the world panel; the other proposal is still pending and was not touched.
     await screen.findByText("Location: Market");
     expect(await screen.findByText("1 pending change")).toBeTruthy();

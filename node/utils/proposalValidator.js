@@ -59,7 +59,7 @@ export const validateProposals = (items) => {
                 if (!own(fields, k)) return `Invalid proposals: '${p.id}' has an unknown field '${k}'.`;
                 if (!fields[k](v)) return `Invalid proposals: '${p.id}' has an invalid '${k}'.`;
             }
-            const allowed = { gamestate: ["time", "location", "enter", "leave"], quests: ["quest_state", "add_objective", "objective_state"], plotpoints: [] }[p.change.file];
+            const allowed = { gamestate: ["time", "location", "enter", "leave"], quests: ["quest_state", "add_objective", "objective_state"], plotpoints: [], summary: [] }[p.change.file];
             if (own(p, "delta") ? !allowed.includes(p.delta.kind) : p.change.file === "gamestate") return `Invalid proposals: '${p.id}' has a delta that does not fit its change.`;
             if (p.baseRev !== (p.change.op === "create" || p.change.file === "gamestate" ? null : p.change.baseRev)) return `Invalid proposals: '${p.id}' has a baseRev that does not match its change.`;
         }
