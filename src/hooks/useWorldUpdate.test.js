@@ -1,5 +1,5 @@
 import { renderHook, act } from "@testing-library/react";
-import { useWorldUpdate } from "./useWorldUpdate";
+import { useWorldUpdate, SkippedMax } from "./useWorldUpdate";
 import { ApiPaths, WorldLimits } from "../utils/constants";
 import api from "../utils/api";
 
@@ -71,4 +71,18 @@ test("a cancelled answer after a skip refetches nothing", async () => {
   await act(async () => { result.current.skip(); });
   await act(async () => { pending[0]({ ok: true, status: 200, body: { ok: true, data: { status: "cancelled" } } }); });
   expect(onProposals).not.toHaveBeenCalled();
+});
+
+test("the skipped set is capped: the oldest skipped runs are forgotten, the newest still refetch", async () => {
+  const turns = [turn("t_u1", "user", "go"), turn("t_a1", "assistant", "ok")];
+  const { result, onProposals } = setup(turns);
+  const runs = SkippedMax + 5;
+  for (let i = 0; i < runs; i++) {
+    await act(async () => { result.current.start("t_a1"); });
+    await act(async () => { result.current.skip(); });
+  }
+  await act(async () => { pending[0](okResult); });
+  expect(onProposals).not.toHaveBeenCalled();
+  await act(async () => { pending[runs - 1](okResult); });
+  expect(onProposals).toHaveBeenCalledTimes(1);
 });

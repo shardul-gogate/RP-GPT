@@ -256,7 +256,11 @@ export default function GameMaster() {
     }
     const removed = removeLastTurn();
     if (!removed) return;
+    const gen = generationRef.current;
     const undone = await removed.discarded;
+    // During the wait the owner may have sent, retried again, erased or loaded a game: then this retry is out of date and does nothing.
+    // A send, retry and load bump generationRef; an erase changes the last turn.
+    if (gen !== generationRef.current || turnsRef.current[turnsRef.current.length - 1]?.id !== history[history.length - 1]?.id) return;
     let worldNow = {};
     if (undone) {
       // The undo changed the world; the screen's copies are one render behind, so read the files again.

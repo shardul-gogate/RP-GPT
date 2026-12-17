@@ -582,3 +582,82 @@ describe("review inbox", () => {
     expect(screen.queryByRole("dialog", { name: "Review" })).toBeNull();
   });
 });
+
+// R2-S1: Retry waits for the undo answer. During that wait the other actions are live; the retry must then do nothing.
+describe("retry wait window", () => {
+  const hold = () => {
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    api.get.mockImplementation((url) => (url === ApiPaths.Api_Changes ? gate.then(() => server[url]) : Promise.resolve(server[url])));
+    return async () => { await act(async () => { release(); }); await new Promise((r) => setTimeout(r, 50)); };
+  };
+  const retryClick = () => act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+  const progressPosts = () => api.post.mock.calls.filter(([u]) => u === ApiPaths.Api_Progress).map(([, b]) => b.turns.map((t) => t.text));
+
+  test("Stop Generating and the Update world button are not on screen during the wait", async () => {
+    await renderGame();
+    const done = hold();
+    await retryClick();
+    expect(screen.queryByTitle("Stop Generating")).toBeNull();
+    expect(screen.queryByText("Update world")).toBeNull();
+    await done();
+  });
+
+  test("Send during the wait keeps the new message and its reply; the retry starts nothing", async () => {
+    await renderGame();
+    const done = hold();
+    await retryClick();
+    await send("my new action");
+    await done();
+    expect(api.postStream).toHaveBeenCalledTimes(1);
+    expect(api.postStream.mock.calls[0][1].messages.slice(-1)[0].content).toMatch(/my new action/);
+    expect(screen.getByText("my new action")).toBeTruthy();
+    expect(screen.getByText("Reply text.")).toBeTruthy();
+  });
+
+  test("a second Retry during the wait starts one reply, not two", async () => {
+    await renderGame();
+    const done = hold();
+    await retryClick();
+    await retryClick();
+    await done();
+    expect(api.postStream).toHaveBeenCalledTimes(1);
+  });
+
+  test("Erase during the wait is kept: no reply starts and the player's turn is gone", async () => {
+    await renderGame();
+    const done = hold();
+    await retryClick();
+    await act(async () => { fireEvent.click(screen.getByTitle("Delete Last Message")); });
+    await done();
+    expect(api.postStream).not.toHaveBeenCalled();
+    expect(screen.queryByText("I knock")).toBeNull();
+  });
+
+  test("Load Game during the wait: the loaded story stays and the old one is not saved over it", async () => {
+    await renderGame();
+    server[ApiPaths.Api_Progress] = { schemaVersion: 2, turns: [{ ...USER, id: "t_other001", text: "OTHER GAME" }] };
+    const done = hold();
+    await retryClick();
+    fireEvent.click(screen.getByTitle("Load"));
+    const button = await screen.findByLabelText("Load save1");
+    await act(async () => { fireEvent.click(button); });
+    await done();
+    expect(api.postStream).not.toHaveBeenCalled();
+    expect(screen.getByText("OTHER GAME")).toBeTruthy();
+    expect(screen.queryByText("I knock")).toBeNull();
+    expect(progressPosts()).toEqual([]);
+  });
+
+  test("Load Game of a save that ends on the same player turn still cancels the retry", async () => {
+    await renderGame();
+    server[ApiPaths.Api_Progress] = { schemaVersion: 2, turns: [USER] };
+    const done = hold();
+    await retryClick();
+    fireEvent.click(screen.getByTitle("Load"));
+    const button = await screen.findByLabelText("Load save1");
+    await act(async () => { fireEvent.click(button); });
+    await done();
+    expect(api.postStream).not.toHaveBeenCalled();
+  });
+});

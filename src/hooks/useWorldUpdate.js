@@ -4,6 +4,8 @@ import { newId } from "../utils/ids";
 import { quietPost } from "./useProposals";
 
 const TurnIdsMax = 1000;
+// The skipped-token set only grows while requests never answer; keep the newest few.
+export const SkippedMax = 20;
 
 // One world update (extraction call) at a time, for the last reply (V2_PLAN §1.3, §5). It only proposes: the server writes proposals.json, nothing else.
 // getTurns: () => the transcript now. onProposals: runs when a run finished, so the proposal list is refetched.
@@ -57,6 +59,7 @@ export function useWorldUpdate({ getTurns, onProposals }) {
     const current = runRef.current;
     if (current?.status !== "running") return;
     skippedRef.current.add(tokenRef.current);
+    if (skippedRef.current.size > SkippedMax) skippedRef.current.delete(skippedRef.current.values().next().value);
     tokenRef.current++;
     setRun({ ...current, status: "skipped" });
     quietPost(ApiPaths.Api_World_Cancel, { runId: current.runId });

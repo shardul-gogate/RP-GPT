@@ -24,11 +24,14 @@ export function useProposals({ turnIds, onAccepted }) {
   const busyRef = useRef(false);
   const setProposals = (list) => { listRef.current = list; setProposalsState(list); };
 
+  // Each refetch gets a number; an older answer arriving after a newer one is dropped.
+  const seqRef = useRef(0);
   const refetch = useCallback(() => {
+    const seq = ++seqRef.current;
     setStatus((s) => (s === "ready" ? s : "loading"));
     return api.get(ApiPaths.Api_Proposals, { silent: true })
-      .then((data) => { setProposals(Array.isArray(data) ? data : []); setStatus("ready"); })
-      .catch(() => setStatus("error"));
+      .then((data) => { if (seq === seqRef.current) { setProposals(Array.isArray(data) ? data : []); setStatus("ready"); } })
+      .catch(() => { if (seq === seqRef.current) setStatus("error"); });
   }, []);
 
   // Marks a proposal (and its group) out of date on the server, then refetches.

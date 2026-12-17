@@ -81,3 +81,15 @@ test("a lost answer says it is checking, not that it failed", async () => {
   await act(async () => { await result.current.accept("pr_one00001"); });
   expect(toast.error).toHaveBeenCalledWith("Could not confirm the change; checking.");
 });
+
+test("an older refetch answer that arrives after a newer one is dropped", async () => {
+  const waits = [];
+  api.get.mockImplementation(() => new Promise((resolve) => waits.push(resolve)));
+  const hook = renderHook(() => useProposals({ turnIds: () => new Set(["t_a"]), onAccepted: jest.fn() }));
+  let first, second;
+  await act(async () => { first = hook.result.current.refetch(); second = hook.result.current.refetch(); });
+  await act(async () => { waits[1]([]); await second; });
+  await act(async () => { waits[0]([p("pr_old00001", "t_a")]); await first; });
+  expect(hook.result.current.proposals).toEqual([]);
+  expect(hook.result.current.status).toBe("ready");
+});
