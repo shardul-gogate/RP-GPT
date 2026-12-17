@@ -117,27 +117,6 @@ test("Load during a running generation stops it and ignores late chunks", async 
   expect(screen.getByText(/loaded story/).textContent.trim()).toBe("loaded story");
 });
 
-test("a summary that finishes after a Load is dropped", async () => {
-  let resolveSummary;
-  api.post.mockImplementation((url) => {
-    if (url === ApiPaths.Api_Generate_Summary) return new Promise((r) => { resolveSummary = r; });
-    return Promise.resolve(undefined);
-  });
-  render(<GameMaster />);
-  await screen.findByText(/old story/);
-  await screen.findByText("Day: Old day");
-
-  fireEvent.click(screen.getByTitle("Summarize"));
-  fireEvent.click(screen.getByText("Generate"));
-  fireEvent.click(screen.getByTitle("Close"));
-  await loadGame();
-  await act(async () => {});
-  await act(async () => { resolveSummary("stale chapter"); });
-
-  fireEvent.click(screen.getByTitle("Summarize"));
-  expect(screen.getByPlaceholderText("Current Chapter Summary").value).toBe("");
-});
-
 describe("Ollama banner", () => {
   test("shows when the health check says unreachable, and clears on Retry once it is back", async () => {
     server[ApiPaths.Api_Ollama_Health] = { reachable: false, url: "http://localhost:11434" };
@@ -337,9 +316,10 @@ describe("world (V2-S4)", () => {
 
 describe("turns (V2-S2a)", () => {
   const four = () => prog(mkTurn(1, "u1"), mkTurn(2, "a1", "assistant"), mkTurn(3, "u2"), mkTurn(4, "a2", "assistant"));
-  const chap = (id, from, to, extra = {}) => ({ id, fromTurnId: `t_old0000${from}`, toTurnId: `t_old0000${to}`, text: `chapter ${id}`, updatedAt: T0, ...extra });
+  const chap = (id, from, to, extra = {}) => ({ id, fromTurnId: `t_old0000${from}`, toTurnId: `t_old0000${to}`, text: `chapter ${id}`, updatedAt: T0, source: "user", edited: false, rev: 1, ...extra });
   const progressPosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Progress);
   const summaryPosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Summary);
+  const changePosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Changes);
   const click = (title) => fireEvent.click(screen.getByTitle(title));
   const finishReply = async (reply = "new reply") => {
     api.postStream.mockImplementation(async (_u, _p, onChunk) => {
@@ -445,57 +425,45 @@ describe("turns (V2-S2a)", () => {
     for (const i of [0, 2, 3]) expect(turns[i]).toEqual(four().turns[i]);
   });
 
-  test("editing a turn inside a chapter marks that chapter, and changes nothing else; a turn outside does not", async () => {
-    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 2), chap("c_aaaaaaa2", 3, 3)];
-    render(<GameMaster />);
-    await screen.findByText(/a2/);
-    click("Summarize");
-    expect(within(document.querySelector(".large-modal")).queryByRole("status")).toBeNull();
-    fireEvent.click(screen.getByTitle("Close"));
-    await edit("a1", "a1 edited");
-    click("Summarize");
-    expect((await within(document.querySelector(".large-modal")).findByRole("status")).textContent).toMatch(/Chapter 1\b/);
-    expect(within(document.querySelector(".large-modal")).getByRole("status").textContent).not.toMatch(/Chapter 2/);
-    expect(summaryPosts()).toHaveLength(0);
-    expect(progressPosts()).toHaveLength(0);
-  });
-
-  test("a converted save (one time for turns and chapters) shows no chapter as edited", async () => {
-    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 2), chap("c_aaaaaaa2", 3, 4)];
-    render(<GameMaster />);
-    await screen.findByText(/a2/);
-    click("Summarize");
-    expect(screen.getByPlaceholderText("Current Summary").value).toContain("Chapter 2 - chapter c_aaaaaaa2");
-    expect(within(document.querySelector(".large-modal")).queryByRole("status")).toBeNull();
-  });
-
-  test("saving a chapter covers the turns after the last chapter, by id, with an updatedAt", async () => {
-    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 2)];
-    api.post.mockImplementation((url) => Promise.resolve(url === ApiPaths.Api_Generate_Summary ? "Next chapter" : undefined));
-    render(<GameMaster />);
-    await screen.findByText(/a2/);
-    click("Summarize");
-    await act(async () => { fireEvent.click(screen.getByText("Generate")); });
-    expect(api.post.mock.calls.find(([u]) => u === ApiPaths.Api_Generate_Summary)[1].prompt).toBe("u2 a2");
-    await screen.findByDisplayValue("Next chapter");
-    fireEvent.click(screen.getByText("Save"));
-    const saved = summaryPosts()[0][1];
-    expect(saved).toHaveLength(2);
-    expect(saved[0]).toEqual(chap("c_aaaaaaa1", 1, 2));
-    expect(saved[1]).toMatchObject({ fromTurnId: "t_old00003", toTurnId: "t_old00004", text: "Next chapter" });
-    expect(saved[1].id).toMatch(/^c_[a-z0-9]{8}$/);
-    expect(Date.parse(saved[1].updatedAt)).not.toBeNaN();
-  });
-
-  test("erasing the last turn moves the chapter's end back and keeps the chapter's updatedAt", async () => {
+  test("erasing the last turn of a chapter asks first; then the chapter ends one turn earlier through the change log and keeps its updatedAt", async () => {
     const original = chap("c_aaaaaaa1", 1, 4, { updatedAt: "2026-12-16T10:30:00.000Z" });
     server[ApiPaths.Api_Summary] = [original];
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     render(<GameMaster />);
     await screen.findByText(/a2/);
     click("Delete Last Message");
-    expect(summaryPosts()).toHaveLength(1);
-    expect(summaryPosts()[0][1]).toEqual([{ ...original, toTurnId: "t_old00003" }]);
+    expect(confirm.mock.calls[0][0]).toMatch(/chapter 1/);
+    expect(changePosts()).toHaveLength(1);
+    expect(changePosts()[0][1]).toEqual({ source: "user", changes: [{ file: "summary", op: "update", target: "c_aaaaaaa1", baseRev: 1, value: { ...original, toTurnId: "t_old00003" } }] });
+    expect(summaryPosts()).toHaveLength(0);
     expect(screen.queryByText(/a2/)).toBeNull();
+    confirm.mockRestore();
+  });
+
+  test("a refused erase into a chapter changes nothing: the turn stays, no write", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 4)];
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    click("Delete Last Message");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/a2/)).toBeTruthy();
+    expect(changePosts()).toHaveLength(0);
+    confirm.mockRestore();
+  });
+
+  test("a refused retry into a chapter asks nothing of the model: no reply is started, the turn stays", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 4)];
+    finishReply();
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Regenerate Last Message"); });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.postStream).not.toHaveBeenCalled();
+    expect(screen.getByText(/a2/)).toBeTruthy();
+    expect(changePosts()).toHaveLength(0);
+    confirm.mockRestore();
   });
 
   test("the only turn of a chapter cannot be erased", async () => {

@@ -122,6 +122,19 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             <span role="alert">The world model differs from the story model. Ollama may have to unload and reload models between a reply and its world update, which can slow the next reply.</span>
           )}
         </fieldset>
+        <fieldset className="settings-section">
+          <legend>Summary</legend>
+          <label className='settings-ollama'>
+            <span>Summarize when the recent story passes this share of the context budget (recentShare): </span>
+            <input type="text" inputMode="decimal" value={fields.recentShare} aria-invalid={errors.recentShare ? true : undefined} aria-describedby={errors.recentShare ? 'err-recentShare' : undefined} onChange={(e) => setField('recentShare', e.target.value)} />
+          </label>
+          {errors.recentShare && <span id="err-recentShare" role="alert">{errors.recentShare}</span>}
+          <label className='settings-ollama'>
+            <span>Merge old chapters when the summary passes this share (summaryShare): </span>
+            <input type="text" inputMode="decimal" value={fields.summaryShare} aria-invalid={errors.summaryShare ? true : undefined} aria-describedby={errors.summaryShare ? 'err-summaryShare' : undefined} onChange={(e) => setField('summaryShare', e.target.value)} />
+          </label>
+          {errors.summaryShare && <span id="err-summaryShare" role="alert">{errors.summaryShare}</span>}
+        </fieldset>
         <textarea
           className='settings-system-instructions'
           rows={10}

@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { ApiPaths } from "../utils/constants";
 import api from "../utils/api";
 import { groupProposals, acceptableGroups } from "../utils/proposals";
+import { worldProposalsOnly } from "../utils/summary";
 
 // A POST that never throws and never toasts: { ok, status, body }. Network failures are status 0.
 export const quietPost = async (url, data) => {
@@ -41,14 +42,15 @@ export function useProposals({ turnIds, onAccepted }) {
   };
 
   // Accepts one proposal or its whole group. Resolves "accepted" | "stale" | "gone" | "failed".
-  const acceptGroup = async (group) => {
+  // extra: { text } for a summary the owner edited. The ids of the story's turns always go along: a summary must still fit them (the server checks).
+  const acceptGroup = async (group, extra = {}) => {
     const first = group.members[0];
     // The turn it came from must still be in the story; a retried or erased turn made its proposals meaningless.
     if (group.members.some((m) => !turnIds().has(m.turnId))) {
       await markStale(group.members.map((m) => m.id));
       return "stale";
     }
-    const result = await quietPost(ApiPaths.Api_Proposals_Accept, { id: first.id });
+    const result = await quietPost(ApiPaths.Api_Proposals_Accept, { id: first.id, turnIds: [...turnIds()], ...extra });
     if (result.ok) {
       await refetch();
       onAccepted?.();
@@ -80,16 +82,17 @@ export function useProposals({ turnIds, onAccepted }) {
     try { return await fn(); } finally { busyRef.current = false; setBusy(false); }
   };
 
-  const accept = (id) => exclusive(async () => {
+  const accept = (id, extra) => exclusive(async () => {
     const group = groupProposals(listRef.current).find((g) => g.members.some((m) => m.id === id));
     if (!group || group.status !== "pending") return "gone";
-    return acceptGroup(group);
+    return acceptGroup(group, extra);
   });
 
   // Every pending group that is not out of date, one after another. Stops at the first failure.
   const acceptAll = () => exclusive(async () => {
     const counts = { accepted: 0, stale: 0 };
-    for (const group of acceptableGroups(listRef.current)) {
+    // Summary proposals are accepted one by one in the summary editor (the owner may edit them), never by Accept all.
+    for (const group of acceptableGroups(worldProposalsOnly(listRef.current))) {
       const outcome = await acceptGroup(group);
       if (outcome === "failed") break;
       if (outcome === "accepted") counts.accepted++;
@@ -111,7 +114,7 @@ export function useProposals({ turnIds, onAccepted }) {
   // The list is read again first: a run that finished on the server but whose answer was dropped left proposals this screen has not seen.
   const discardTurn = async (turnId) => {
     await refetch();
-    const ids = listRef.current.filter((p) => p.turnId === turnId && p.status !== "declined").map((p) => p.id);
+    const ids = worldProposalsOnly(listRef.current).filter((p) => p.turnId === turnId && p.status !== "declined").map((p) => p.id);
     if (ids.length === 0) return;
     await quietPost(ApiPaths.Api_Proposals_Remove, { ids });
     await refetch();

@@ -23,13 +23,15 @@ import { useOllama } from "./hooks/useOllama";
 import { useOllamaStatus } from "./hooks/useOllamaStatus";
 import OllamaBanner from "./components/OllamaBanner";
 import { useSettings } from "./hooks/useSettings";
-import { buildSummary, buildSummaryPrompt } from "./utils/prompt";
 import { buildContext } from "./utils/context";
 import PromptPreviewModal from "./components/PromptPreviewModal";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
 import LoadingIndicator from "./components/LoadingIndicator";
 import SummaryModal from "./components/SummaryModal";
+import SummaryBanner from "./components/SummaryBanner";
+import { useSummaryDraft } from "./hooks/useSummaryDraft";
+import { worldProposalsOnly, planDraft, pickMergeRun, nextAutoSummary, pendingSummary } from "./utils/summary";
 import ReviewModal from "./components/ReviewModal";
 import ProposalCards from "./components/ProposalCards";
 import { PendingChip, WorldUpdateChip } from "./components/WorldChips";
@@ -37,7 +39,7 @@ import { useProposals } from "./hooks/useProposals";
 import { useWorldUpdate } from "./hooks/useWorldUpdate";
 import { pendingCount, appliedEntriesOfTurn } from "./utils/proposals";
 import toast from "react-hot-toast";
-import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack, nextChapter, chapterEditedAfterSummary } from "./utils/turns";
+import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack } from "./utils/turns";
 
 export default function GameMaster() {
   const [prompt, setPrompt] = useState("");
@@ -49,11 +51,9 @@ export default function GameMaster() {
     turnsRef.current = next;
     setTurnsState(next);
   }, []);
-  const [latestSummary, setLatestSummary] = useState("");
 
   // Bumped when a load starts; results of older generations/summaries are dropped.
   const generationRef = useRef(0);
-  const summaryRunRef = useRef(0);
   // True from the moment Retry removes a reply until it has started the new one (or given up): Retry and Continue do nothing meanwhile.
   const retryingRef = useRef(false);
 
@@ -87,10 +87,13 @@ export default function GameMaster() {
       refetchPlotPoints();
       refetchQuests();
       refetchChanges();
+      refetchSummary();
     },
   });
   useEffect(() => { refetchProposals(); }, [refetchProposals]);
   const world = useWorldUpdate({ getTurns, onProposals: refetchProposals });
+  // The summary draft or merge (V2-S9): one at a time, on summaryModel, never while a world update runs (the server checks too).
+  const summaryDraft = useSummaryDraft({ getTurns, onProposals: refetchProposals });
   const ollamaStatus = useOllamaStatus();
   // A failed generation re-checks Ollama, so the banner appears if it is the cause.
   const { models, generateChat, loading, stopGeneration } = useOllama({
@@ -102,14 +105,13 @@ export default function GameMaster() {
   const worldMode = settings?.worldUpdates ?? "manual";
   const worldModeRef = useRef(worldMode);
   worldModeRef.current = worldMode;
-  const { summary, saveSummary, generateSummary, refetch: refetchSummary } = useSummary();
+  const { summary, editChapter, moveEnds, refetch: refetchSummary } = useSummary({ onChanged: () => refetchChanges() });
   // The last render's copies, for code that runs after an await (Retry builds its prompt after the undo wait).
   const latest = useRef({});
   latest.current = { settings, summary, plotPoints, gameState, quests };
   // shortcut: the six refetches run in parallel and each swallows its own failure (api toasts it),
   // so one failing GET leaves that resource stale. Upgrade if partial refresh needs a visible state.
   const { saveFullGame, loadGame, listGames, renameGame, deleteGame } = useFullSave(() => {
-    setLatestSummary("");
     refetchGameState();
     refetchPlotPoints();
     refetchQuests();
@@ -124,7 +126,9 @@ export default function GameMaster() {
   const loadGameSafely = (gameName) => {
     const retrying = retryingRef.current;
     generationRef.current++;
-    summaryRunRef.current++;
+    // A running summary draft is cancelled too; the server drops a result that arrives after the load.
+    summaryDraft.cancel();
+    autoSummaryKey.current = "";
     // A running world update is cancelled too; the server drops a result that arrives after the load.
     world.reset();
     if (loading) stopGeneration();
@@ -168,7 +172,7 @@ export default function GameMaster() {
   // Takes the last turn out of the transcript by its id. A chapter that ended on it ends one turn earlier (its updatedAt does not change).
   // Returns { chapters, discarded } or null (and changes nothing) when that turn is the only turn of a chapter.
   // chapters: the chapters as they are afterwards. discarded: a promise that settles when the proposals and the undo offer are done; it resolves true when something was undone.
-  // shortcut: V2-S9 asks the owner first when the removed turn lies inside a chapter; until then the chapter is moved back silently.
+  // When the turn ends a summary chapter the owner is asked first; the chapter then ends one turn earlier (undoable in Changes) and its text is kept.
   const removeLastTurn = () => {
     const last = turnsRef.current[turnsRef.current.length - 1];
     if (!last) return { chapters: summary, discarded: Promise.resolve(false) };
@@ -177,7 +181,12 @@ export default function GameMaster() {
       toast.error("This turn is the only turn of a summary chapter, so it cannot be removed.");
       return null;
     }
-    if (moved.some((c, i) => c !== summary[i])) saveSummary(moved);
+    const shortened = moved.flatMap((c, i) => (c !== summary[i] ? [i + 1] : []));
+    if (shortened.length > 0) {
+      if (!window.confirm(`This turn is the last turn of summary chapter ${shortened.join(", ")}. Removing it ends the chapter one turn earlier. The chapter text is kept, and you can undo this in Changes. Continue?`)) return null;
+      // No turnId on the change: a retry offers to undo the changes that came from the removed reply, and this one must stay.
+      moveEnds(moved);
+    }
     setTurns((prev) => removeTurn(prev, last.id));
     return { chapters: moved, discarded: discardTurnWork(last) };
   };
@@ -301,28 +310,50 @@ export default function GameMaster() {
     startReply(turnsRef.current);
   };
 
-  const handleSaveSummary = () => {
-    const chapter = nextChapter(turns, summary, latestSummary);
-    if (!chapter) {
-      toast.error("There is nothing new to summarize.");
+  // ---- the summary (V2-S9) ----
+  const pendingSum = pendingSummary(proposals, turns, summary);
+  const handleSummarizeNow = () => {
+    const plan = planDraft(turns, summary, settings ?? {}, { auto: false });
+    if (!plan) {
+      toast.error("There is nothing to summarize yet: the last turns always stay as they are.");
       return;
     }
-    saveSummary([...summary, chapter])
-    setLatestSummary("")
-  }
+    summaryDraft.start("draft", plan, { manual: true });
+  };
+  const handleMergeChapters = () => {
+    if (!pickMergeRun(summary)) {
+      toast.error("There are not enough old chapters to merge.");
+      return;
+    }
+    summaryDraft.start("merge", null, { manual: true });
+  };
+  const handleRetrySummary = () => (summaryDraft.run?.kind === "merge" ? handleMergeChapters() : handleSummarizeNow());
+  const handleAcceptSummary = (text) => acceptProposal(pendingSum.members[0].id, text === undefined ? undefined : { text });
+  const handleDeclineSummary = () => declineProposal(pendingSum.members[0].id);
 
-  const handleGenerateSummary = () => {
-    const id = ++summaryRunRef.current;
-    generateSummary(buildSummaryPrompt(summary, turns), settings, (data) => {
-      if (id === summaryRunRef.current) setLatestSummary(data);
-    })
-  }
+  // After every change that can make a draft or merge due (a finished reply, an accepted or declined summary, a Load, a setting) look again.
+  // A key stops the same attempt from repeating: a failed draft is tried again only after the story or the chapters changed.
+  const autoSummaryKey = useRef("");
+  const worldStatus = world.run?.status;
+  const draftStatus = summaryDraft.run?.status;
+  const startSummary = summaryDraft.start;
+  useEffect(() => {
+    if (loading || retryingRef.current || !settings || proposalsStatus !== "ready") return;
+    if (worldStatus === "running" || draftStatus === "running") return;
+    const next = nextAutoSummary({ turns, chapters: summary, settings, proposals });
+    if (!next) return;
+    const key = `${next.kind}:${next.plan?.toTurnId ?? ""}:${turns.length}:${summary.map((c) => `${c.id}.${c.rev}`).join(",")}:${worldStatus}`;
+    if (autoSummaryKey.current === key) return;
+    autoSummaryKey.current = key;
+    startSummary(next.kind, next.plan);
+  }, [turns, summary, settings, proposals, proposalsStatus, loading, worldStatus, draftStatus, startSummary]);
 
-  const proposalCtx = { plotPoints, quests, proposals };
+  const worldProposals = worldProposalsOnly(proposals);
+  const proposalCtx = { plotPoints, quests, proposals: worldProposals };
   const lastTurn = turns[turns.length - 1];
   // Under a reply: its proposals, and (under the last reply, when nothing is being written) the world update chip.
   const renderTurnExtras = (turn) => {
-    const own = proposals.filter((p) => p.turnId === turn.id);
+    const own = worldProposals.filter((p) => p.turnId === turn.id);
     const showChip = turn.role === "assistant" && turn === lastTurn && !loading && turn.text.trim() !== "";
     if (own.length === 0 && !showChip) return null;
     return (
@@ -359,7 +390,8 @@ export default function GameMaster() {
           />
         </div>
         <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
-        <PendingChip count={pendingCount(proposals)} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
+        <SummaryBanner pending={pendingSum} run={summaryDraft.run} onOpen={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} onRetry={handleRetrySummary} />
+        <PendingChip count={pendingCount(worldProposals)} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
         {
           loading ?
           <LoadingIndicator onStop={stopGeneration} />
@@ -418,7 +450,7 @@ export default function GameMaster() {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.REVIEW &&
         <ReviewModal
           closeModal={closeLargeModal}
-          proposals={proposals}
+          proposals={worldProposals}
           status={proposalsStatus}
           refetch={refetchProposals}
           busy={proposalsBusy}
@@ -434,6 +466,7 @@ export default function GameMaster() {
         <PromptPreviewModal
           closeModal={closeLargeModal}
           streaming={loading && turns[turns.length - 1]?.role === "assistant"}
+          pendingSummary={pendingSum}
           context={contextFor(prompt ? [...turns, { id: "t_preview", role: "user", text: prompt }] : turns)}
         />
       }
@@ -449,11 +482,17 @@ export default function GameMaster() {
       {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.SUMMARIZE &&
         <SummaryModal
-          summary={buildSummary(summary)}
-          editedChapters={summary.flatMap((c, i) => (chapterEditedAfterSummary(turns, c) ? [i + 1] : []))}
-          latestSummary={latestSummary}
-          saveSummary={handleSaveSummary}
-          generateNewSummary={handleGenerateSummary}
+          chapters={summary}
+          turns={turns}
+          pending={pendingSum}
+          run={summaryDraft.run}
+          busy={proposalsBusy}
+          onSummarizeNow={handleSummarizeNow}
+          onMerge={handleMergeChapters}
+          onAccept={handleAcceptSummary}
+          onDecline={handleDeclineSummary}
+          onEditChapter={editChapter}
+          onStop={summaryDraft.cancel}
           closeModal={closeLargeModal}
         />
       }
