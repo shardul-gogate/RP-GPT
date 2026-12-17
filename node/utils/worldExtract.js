@@ -3,8 +3,11 @@
 import { WorldLimits as W } from "./constants.js";
 import { redact } from "./ollamaClient.js";
 
-const str = { type: "string" };
-const strs = { type: "array", items: str, maxItems: 8 };
+// Length limits match what the validator accepts (PlotPointLimits, QuestLimits), so Ollama's grammar keeps the model inside them and fewer ops are dropped.
+const text = (maxLength) => ({ type: "string", maxLength });
+const str = text(600); // long text fields: goal, appearance, description, plot ...
+const short = text(80); // names, ids, refs and time words
+const strs = { type: "array", items: text(40), maxItems: 8 };
 // One flat op shape, not a oneOf: small models follow it better. Fields that do not apply to an op are left blank or left out; buildProposals ignores them.
 export const extractionSchema = {
     type: "object",
@@ -16,11 +19,11 @@ export const extractionSchema = {
                 type: "object",
                 properties: {
                     op: { type: "string", enum: W.ops },
-                    id: str, ref: str, type: { type: "string", enum: ["character", "location", "story_byte"] },
-                    name: str, aliases: strs, age: str, skills: strs, traits: strs, appearance: str, goal: str, description: str, ambience: str, plot: str,
-                    locationId: str, characterId: str, characterIds: strs,
-                    timeOfDay: str, day: str, year: str,
-                    questId: str, objectiveId: str, text: str, objectives: strs,
+                    id: short, ref: short, type: { type: "string", enum: ["character", "location", "story_byte"] },
+                    name: short, aliases: strs, age: short, skills: strs, traits: strs, appearance: str, goal: str, description: str, ambience: str, plot: str,
+                    locationId: short, characterId: short, characterIds: strs,
+                    timeOfDay: short, day: short, year: short,
+                    questId: short, objectiveId: short, text: text(200), objectives: strs,
                     state: { type: "string", enum: ["Inactive", "Active", "Completed", "Failed", "pending", "done", "failed"] },
                 },
                 required: ["op"],
@@ -93,31 +96,45 @@ const parseOutput = (text) => {
 const mapError = (err) => {
     const message = redact(err?.message ?? err);
     if (err?.status_code === 400 && /format/i.test(message)) return new ExtractionError("format_unsupported", "Ollama refused the structured output request. It needs Ollama 0.5 or later (and a model that supports it).");
-    return new ExtractionError("ollama_error", `Could not reach the model: ${message}`);
+    if (err?.status_code === 404) return new ExtractionError("model_missing", `The model is not installed on Ollama: ${message}`);
+    return new ExtractionError("ollama_error", `The model call failed: ${message}`);
 };
 
-// handle: { cancelled, stream } owned by the caller; the caller sets cancelled and aborts the stream to cancel. Returns { output, attempts }.
-// Invalid output (not JSON, or no ops list) is retried once with the same messages; a second failure throws ExtractionError("invalid_output").
-// A connection or Ollama error is not retried. A cancelled run throws ExtractionError("cancelled").
+// handle: { cancelled, timedOut, signal, abort } owned by the caller (routes/world.js builds it with startRun). To cancel, the caller sets
+// handle.cancelled and fires handle.signal; this function then stops waiting at once (even before Ollama has answered with its first byte)
+// and handle.abort stops the call itself. A plain { cancelled: false } works for a caller that never cancels (the scoring kit).
+// Returns { output, attempts }. Invalid output (not JSON, or no ops list) is retried once with the same messages; a second failure throws
+// ExtractionError("invalid_output"). A connection or Ollama error is not retried. A cancelled run throws ExtractionError("cancelled"), a run
+// that the caller timed out (handle.timedOut) throws ExtractionError("timeout").
 export const runExtraction = async ({ client, model, messages, options, handle }) => {
+    let stream = null;
+    handle.abort = () => { stream?.abort(); client.abort?.(); };
+    const stopped = () => (handle.timedOut ? new ExtractionError("timeout", "The model took too long to answer (over 3 minutes).") : new ExtractionError("cancelled", "Cancelled."));
+    const gone = handle.signal ? handle.signal.then(() => { throw stopped(); }) : null;
+    gone?.catch(() => {}); // only used inside a race; never an unhandled rejection
+    const wait = (p) => (gone ? Promise.race([p, gone]) : p);
     for (let attempt = 1; attempt <= 2; attempt++) {
-        if (handle.cancelled) throw new ExtractionError("cancelled", "Cancelled.");
+        if (handle.cancelled) throw stopped();
         let text = "";
         try {
-            const stream = await client.chat({ model, messages, format: extractionSchema, stream: true, think: false, options });
-            handle.stream = stream;
+            const pending = client.chat({ model, messages, format: extractionSchema, stream: true, think: false, options });
+            pending.then((late) => { if (handle.cancelled) late?.abort?.(); }, () => {}); // a call we stopped waiting for may still answer or fail later
+            stream = await wait(pending);
             if (handle.cancelled) stream.abort();
-            for await (const chunk of stream) {
-                text += chunk?.message?.content ?? "";
-                if (text.length > W.outputMaxBytes) { stream.abort(); break; }
-            }
+            await wait((async () => {
+                for await (const chunk of stream) {
+                    text += chunk?.message?.content ?? "";
+                    if (text.length > W.outputMaxBytes) { stream.abort(); break; }
+                }
+            })());
         } catch (err) {
-            if (handle.cancelled) throw new ExtractionError("cancelled", "Cancelled.");
+            if (handle.cancelled) throw stopped();
+            if (err instanceof ExtractionError) throw err;
             throw mapError(err);
         } finally {
-            handle.stream = null;
+            stream = null;
         }
-        if (handle.cancelled) throw new ExtractionError("cancelled", "Cancelled.");
+        if (handle.cancelled) throw stopped();
         const output = parseOutput(text);
         if (output) return { output, attempts: attempt };
     }

@@ -42,3 +42,6 @@ export const redact = (text) => {
 
 // One client for every route, so OLLAMA_URL is honoured everywhere (the package default only reads OLLAMA_HOST).
 export default new Ollama(clientConfig(Ollama_Host_URL));
+
+// A client of its own for one world update (V2_PLAN §1.3): abort() on it stops that call only, never a story stream or another update.
+export const createWorldClient = () => new Ollama(clientConfig(Ollama_Host_URL));
