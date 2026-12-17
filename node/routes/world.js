@@ -77,9 +77,10 @@ const withGroups = (list, ids) => {
     const groups = new Set(hit.map((p) => p.groupId).filter((g) => g !== ""));
     return list.filter((p) => ids.includes(p.id) || (p.groupId !== "" && groups.has(p.groupId)));
 };
-// A request the files already show as applied (its groupId is in the log, or every change is a create whose id exists): Accept only removes the proposal.
+// A request the files already show as applied (every change has a log entry of its group with the same file, op and target, or every change is a create whose id exists): Accept only removes the proposal.
 const alreadyApplied = (body, state) => {
-    if (body.groupId && state.changelog.some((e) => e.groupId === body.groupId)) return true;
+    const inLog = (c) => state.changelog.some((e) => e.groupId === body.groupId && e.file === c.file && e.op === c.op && e.target === c.target);
+    if (body.groupId && body.changes.every(inLog)) return true;
     const exists = (c) => (c.file === "quests" ? state.quests : state.plotpoints).some((x) => x.id === c.value?.id);
     return body.changes.every((c) => c.op === "create") && body.changes.every(exists);
 };

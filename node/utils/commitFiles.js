@@ -1,7 +1,7 @@
 // Writes several live files as one batch (V2_PLAN §5 Guarantee). Call it only while holding the write lock (withWriteLock).
 // 1. Every new file is written to a temp file beside its target, and the old file is copied to a backup.
 // 2. A journal lists the batch. From here a crash is finished, not undone: recoverJournal renames the leftover temp files into place.
-// 3. The temp files are renamed over the targets in the given order (give the log last). If a rename fails, the journal is removed and the files already replaced are
+// 3. The temp files are renamed over the targets in the given order (give the log last of the game files; proposals.json may follow it, the journal rolls the whole batch either way). If a rename fails, the journal is removed and the files already replaced are
 //    restored from their backups, so a failure part way leaves every file as it was. A crash during that restore is
 //    finished by recoverJournal, which restores the backups of replaced files.
 // 4. The backups and the journal are removed.

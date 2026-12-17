@@ -198,3 +198,18 @@ test("S-B: leftover proposals.json temp and backup files of an unfinished batch 
   await recoverJournal(LiveDir);
   assert.deepEqual(leftovers(), []);
 });
+
+// ---- N3-4 ----
+
+test("N3-4: a user change that reuses a proposal's groupId is refused, not silently accepted", async () => {
+  const list = await extractOps({ op: "create", type: "location", ref: "new1", name: "Salt Quay" }, { op: "set_location", locationId: "new1" });
+  const groupId = list[0].groupId;
+  assert.ok(groupId);
+  // the change engine refuses a reused groupId, so the log is written directly (a hand-edited or imported log)
+  putLive("changelog.json", [{ id: "c_user0001", turnId: "", groupId, at: "2026-01-01T00:00:00.000Z", source: "user", file: "gamestate", target: "gamestate", op: "set", before: {}, after: {}, status: "applied" }]);
+  // the log entries do not match the proposal's targets, so Accept is not a silent no-op: the engine refuses the reused id and the proposals stay
+  const r = await accept(list[0].id);
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.equal(readLive("proposals.json").length, list.length);
+  assert.ok(!readLive("plotpoints.json").some((p) => p.name === "Salt Quay"));
+});
