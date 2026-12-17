@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 6 of 12.** Current story: V2-S5 (merged, `In review`); next V2-S6. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4 and V2-S5 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 6 of 12.** Current story: V2-S6 (in progress; V2-S5 is merged, `In review`); next V2-S7. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4 and V2-S5 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -36,7 +36,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S2a | Turn ids and roles | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes. Real `live/` rewritten (empty transcript); backup `/tmp/rpgpt-live-backup-v2s2a` |
 | V2-S2b | Chat API | M | In review | | 2026-12-16 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
 | V2-S5 | Context builder and prompt preview | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
-| V2-S6 | Change log and undo | L | Todo | | | | |
+| V2-S6 | Change log and undo | L | In progress | | 2026-12-17 | | |
 | V2-S7 | Proposal engine and scoring kit | L | Todo | | | | |
 | V2-S8 | Review screen | L | Todo | | | | |
 | V2-S9 | Auto summary | L | Todo | | | | |
