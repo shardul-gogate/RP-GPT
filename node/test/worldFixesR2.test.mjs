@@ -159,6 +159,13 @@ test("S-B: a group that is already in the change log is accepted: the proposals 
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(readLive("proposals.json"), []);
   assert.deepEqual(readLive("changelog.json"), log);
+  // the log alone decides, even when the created item is gone from the file
+  const created = list.find((p) => p.change.op === "create").change.target;
+  putLive("plotpoints.json", readLive("plotpoints.json").filter((p) => p.id !== created));
+  putLive("proposals.json", list);
+  assert.equal((await accept(list[0].id)).status, 200);
+  assert.ok(!readLive("plotpoints.json").some((p) => p.id === created));
+  assert.deepEqual(readLive("changelog.json"), log);
 });
 
 test("S-B: a create whose item already exists is accepted: the proposal goes, no duplicate is made", async () => {
@@ -183,4 +190,11 @@ test("N-1: accepting an entrance of a character the owner archived since is stal
   assert.equal(r.status, 409);
   assert.equal(r.body.code, "stale");
   assert.deepEqual(readLive("proposals.json").map((p) => p.status), ["stale"]);
+});
+
+test("S-B: leftover proposals.json temp and backup files of an unfinished batch are removed at startup", async () => {
+  const id = "ba9876543210";
+  for (const ext of ["tmp", "bak"]) fs.writeFileSync(path.join(LiveDir, `proposals.json.${id}.${ext}`), "[]");
+  await recoverJournal(LiveDir);
+  assert.deepEqual(leftovers(), []);
 });
