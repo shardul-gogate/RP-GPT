@@ -1,0 +1,38 @@
+// One screenshot per story and viewport. Generic: a new story is covered with no new test code.
+// Needs `npm run build-storybook` first (`npm run test:visual` does it) and a Chromium from `npx playwright install chromium`.
+const fs = require("fs");
+const path = require("path");
+const { test, expect, chromium } = require("@playwright/test");
+
+const indexPath = path.join(__dirname, "..", "storybook-static", "index.json");
+const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 667 } };
+
+const browserMissing = !fs.existsSync(chromium.executablePath());
+const stories = fs.existsSync(indexPath)
+  ? Object.values(JSON.parse(fs.readFileSync(indexPath, "utf8")).entries).filter((e) => e.type === "story")
+  : [];
+
+if (stories.length === 0) {
+  test("storybook-static/index.json exists", () => {
+    throw new Error("No storybook-static/index.json. Run `npm run build-storybook` first, or use `npm run test:visual`.");
+  });
+}
+
+test.describe("stories", () => {
+  test.skip(browserMissing, "Chromium is not installed. Run `npx playwright install chromium`, then `npm run test:visual:update` to make the baselines.");
+
+  for (const story of stories) {
+    for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+      test(`${story.id} @ ${name}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        // Nothing leaves the machine: every request that is not the local Storybook is refused (Google Fonts, for one).
+        await page.route("**/*", (route) => (/^(http:\/\/127\.0\.0\.1:|data:|blob:)/.test(route.request().url()) ? route.continue() : route.abort()));
+        await page.goto(`/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`);
+        await page.waitForSelector("#storybook-root > *, #storybook-root:not(:empty)");
+        expect(await page.evaluate(() => document.body.classList.contains("sb-show-errordisplay")), "the story threw an error").toBe(false);
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page).toHaveScreenshot(`${story.id}--${name}.png`);
+      });
+    }
+  }
+});
