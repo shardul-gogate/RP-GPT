@@ -150,6 +150,9 @@ export const planChanges = (state, body, { now, newId }) => {
             if (revOf(ch.file, current) !== ch.baseRev) return { status: "stale", message: `'${ch.target}' changed since you loaded it (revision ${revOf(ch.file, current)}, you sent ${ch.baseRev}).` };
             return { status: "ok" };
         });
+        for (const [i, ch] of parsed.list.entries()) {
+            if (ch.file === "plotpoints" && ch.op === "update" && results[i].status === "ok" && ch.value.type !== find(state, ch.file, ch.target).type) return fail(400, `Invalid changes: '${ch.target}' cannot change its type.`);
+        }
         results.forEach((r, i) => { if (r.status === "stale" && parsed.list[i].groupId) staleGroups.add(parsed.list[i].groupId); });
         results.forEach((r, i) => { if (r.status === "ok" && staleGroups.has(parsed.list[i].groupId)) { r.status = "skipped"; r.message = "Another change of its group is out of date, so none of the group was written."; } });
         const work = { plotpoints: clone(state.plotpoints), gamestate: clone(state.gamestate), quests: clone(state.quests) };
