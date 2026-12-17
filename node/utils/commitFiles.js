@@ -14,6 +14,7 @@ export const io = {
     writeFile: (...a) => fs.promises.writeFile(...a),
     rename: (...a) => fs.promises.rename(...a),
     copyFile: (...a) => fs.promises.copyFile(...a),
+    restore: (...a) => fs.promises.rename(...a), // rollback of a failed forward rename
 };
 
 export const JournalName = "changes.journal";
@@ -24,6 +25,8 @@ const tmpName = (name, id) => `${name}.${id}.tmp`;
 const bakName = (name, id) => `${name}.${id}.bak`;
 const rmQuiet = (p) => fs.promises.rm(p, { force: true }).catch(() => {});
 
+// shortcut: the temp files and the journal are not fsynced, so a crash of the process is safe but a power loss could roll an empty temp
+// file into place. Upgrade (fsync each file and the folder) if this app ever runs where power loss matters.
 // files: an object { "plotpoints.json": data, ... } in write order. Every name must be in BatchFiles.
 export const commitFiles = async (liveDir, files) => {
     const names = Object.keys(files);
@@ -51,8 +54,10 @@ export const commitFiles = async (liveDir, files) => {
             replaced.push(name);
         }
     } catch (err) {
-        // Restore what was replaced; the restores use plain fs (the failure being tested is in the forward path).
-        for (const name of replaced.reverse()) await fs.promises.rename(path.join(liveDir, bakName(name, id)), path.join(liveDir, name)).catch(() => {});
+        // The journal goes first: a crash while restoring must not make recoverJournal roll the remaining temp files forward over
+        // restored files. (A second crash here can still leave a mix of old and new files; shortcut: double fault, not handled.)
+        await rmQuiet(journalPath);
+        for (const name of replaced.reverse()) await io.restore(path.join(liveDir, bakName(name, id)), path.join(liveDir, name)).catch(() => {});
         await cleanup();
         throw err;
     }

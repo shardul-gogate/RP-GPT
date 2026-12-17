@@ -121,7 +121,7 @@ const validateWork = (work, touched) => {
 };
 
 // Keeps the newest entries within the caps: oldest first out, a group goes out whole, the entries of this request stay.
-const trimLog = (log, keepNewest) => {
+export const trimLog = (log, keepNewest) => {
     const over = (arr) => arr.length > C.logEntriesMax || logBytes(arr) > C.logBytesMax;
     if (!over(log)) return log;
     let lo = 0;
@@ -142,6 +142,11 @@ export const planChanges = (state, body, { now, newId }) => {
     try {
         const parsed = parseRequest(body);
         if (parsed.status) return parsed;
+        // A group id belongs to one request: a reused id would join unrelated changes into one undo unit.
+        // Only ids still in the log count; once a group has been trimmed out of the log its id can be used again (nothing to merge with).
+        const logged = new Set(state.changelog.map((e) => e.groupId));
+        const reused = parsed.list.find((ch) => ch.groupId !== "" && logged.has(ch.groupId));
+        if (reused) return fail(400, `Invalid changes: the groupId '${reused.groupId}' was already used by an earlier request.`);
         const source = body.source ?? "user";
         const staleGroups = new Set();
         const results = parsed.list.map((ch) => {
@@ -234,7 +239,7 @@ export const planUndo = (state, body, { now }) => {
             const e = log[i];
             const current = e.file === "gamestate" ? work.gamestate : work[e.file].find((x) => x.id === e.target);
             if (e.op !== "delete" && !current) return fail(409, `Cannot undo: ${entryLine(e)} no longer exists.`, { code: "missing" });
-            if (e.op === "delete" && current) return fail(409, `Cannot undo: ${entryLine(e)} exists again.`, { code: "changed" });
+            if (e.op === "delete" && current) return fail(409, `Cannot undo: ${entryLine(e)} exists again.`, { code: "exists" });
             if (e.op !== "delete" && !isDeepStrictEqual(stable(e.file, current), stable(e.file, e.after))) changedLater.push({ id: e.id, line: entryLine(e) });
             undoOne(work, e, current, now, cleared);
             touched.add(e.file);
@@ -254,7 +259,8 @@ export const planUndo = (state, body, { now }) => {
         }
         const files = {};
         for (const file of ["plotpoints", "gamestate", "quests"]) if (touched.has(file)) files[FileName[file]] = work[file];
-        files["changelog.json"] = nextLog;
+        // Undo adds undoneAt and cleared to entries, so the log can grow: trim it like a write does (oldest first, a group whole).
+        files["changelog.json"] = trimLog(nextLog, 0);
         return { status: 200, files, undone: all.map((i) => log[i].id), cleared: cleared.map(({ file, target, field }) => ({ file, target, field })) };
     } catch (err) {
         console.error("planUndo failed:", err);

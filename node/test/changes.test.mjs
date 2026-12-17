@@ -152,6 +152,26 @@ test("a group and an ungrouped change in one request: a stale group does not sto
   assert.equal(item("pp_char0002").name, "Tom");
 });
 
+test("a groupId already in the log is refused with 400; once its entries are trimmed out of the log it can be used again", async () => {
+  reset();
+  assert.equal((await post({ groupId: "g_reuse001", changes: [pp({ op: "create", value: character("pp_char0003") })] })).status, 200);
+  const before = snapshot();
+  for (const body of [
+    { groupId: "g_reuse001", changes: [pp({ op: "create", value: character("pp_char0004") })] },
+    { changes: [pp({ op: "create", value: character("pp_char0004"), groupId: "g_reuse001" })] },
+  ]) {
+    const r = await post(body);
+    assert.equal(r.status, 400);
+    assert.match(r.body.message, /already used/);
+  }
+  assert.deepEqual(snapshot(), before);
+  // the same id twice inside one request is one group, as before
+  assert.equal((await post({ groupId: "g_reuse002", changes: [pp({ op: "create", value: character("pp_char0005") }), pp({ op: "create", value: character("pp_char0006") })] })).status, 200);
+  // trimmed out of the log: nothing left to merge with, so the id is free again
+  putLive("changelog.json", []);
+  assert.equal((await post({ groupId: "g_reuse001", changes: [pp({ op: "create", value: character("pp_char0007") })] })).status, 200);
+});
+
 test("group entries share the groupId; undo of any member reverts the whole group in one batch", async () => {
   reset();
   assert.equal((await post({ groupId: "g_group003", changes: [
@@ -241,6 +261,16 @@ test("undoing a create archives the item and clears links to it in the same writ
   assert.equal(readLive("gamestate.json").currentLocationId, "");
 });
 
+test("undoing a character create removes its id from a Story Byte's characterIds and records it in cleared", async () => {
+  reset([loc, mira, tom], {});
+  await post({ changes: [pp({ op: "create", value: character("pp_char0003", { name: "Guest" }) })] });
+  await post({ changes: [pp({ op: "create", value: storyByte("pp_byte0001", { characterIds: ["pp_char0003", "pp_char0001"] }) })] });
+  assert.equal((await undo({ entryId: log()[0].id })).status, 200);
+  assert.deepEqual(item("pp_byte0001").characterIds, ["pp_char0001"]);
+  assert.equal(item("pp_byte0001").rev, 2);
+  assert.deepEqual(log()[0].cleared, [{ file: "plotpoints", target: "pp_byte0001", field: "characterIds" }]);
+});
+
 test("undoing a lone create clears the game state pointer and Story Byte links, and records what it cleared", async () => {
   reset([loc, mira, tom, storyByte("pp_byte0001", { locationId: "pp_loca0001", characterIds: ["pp_char0001"] })], {});
   const place = location("pp_loca0002", { name: "Tavern" });
@@ -318,6 +348,17 @@ test("undo errors: unknown entry 404, already undone 409, bad body 400", async (
   assert.deepEqual(snapshot(), before);
 });
 
+test("undo of a quest delete when the quest exists again gives its own code 'exists', and force does not help", async () => {
+  reset([loc], {}, [quest("q_quest001")]);
+  await post({ changes: [qs({ op: "delete", target: "q_quest001", baseRev: 1 })] });
+  putLive("quests.json", [quest("q_quest001", { name: "Back" })]);
+  const before = snapshot();
+  const r = await undo({ entryId: log()[0].id, force: true });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.code, "exists");
+  assert.deepEqual(snapshot(), before);
+});
+
 test("undo of a create whose item was deleted or never there is refused, nothing written", async () => {
   reset([loc], {}, [quest("q_quest001")]);
   await post({ changes: [qs({ op: "update", target: "q_quest001", baseRev: 1, value: quest("q_quest001", { name: "N" }) })] });
@@ -346,6 +387,22 @@ test("a write that fails part way leaves all files unchanged (injected failures 
   }
   reset();
   assert.equal((await post(body)).status, 200, "the route works again after a failure");
+});
+
+test("a failed batch removes the journal before it restores the replaced files", async () => {
+  reset();
+  const seen = [];
+  const realRename = io.rename;
+  const realRestore = io.restore;
+  let n = 0;
+  io.rename = async (...a) => { if (++n === 2) throw new Error("injected"); return realRename(...a); };
+  io.restore = async (...a) => { seen.push(fs.existsSync(path.join(LiveDir, JournalName))); return realRestore(...a); };
+  try {
+    const body = { changes: [pp({ op: "update", target: "pp_char0001", baseRev: 1, value: { ...mira, name: "Never" } }), gs(1, { day: "Never" })] };
+    assert.equal((await quiet(() => post(body))).status, 500);
+  } finally { io.rename = realRename; io.restore = realRestore; }
+  assert.deepEqual(seen, [false]);
+  assert.deepEqual(strays(), []);
 });
 
 test("an undo that fails part way leaves all files unchanged", async () => {
@@ -399,7 +456,7 @@ test("hostile requests get 400 and nothing is written", async () => {
   const v = { ...mira, name: "x" };
   const bad = [
     undefined, null, [], "x", 5, {}, { changes: [] }, { changes: {} }, { changes: [null] }, { changes: ["x"] },
-    { changes: Array.from({ length: 51 }, () => gs(1, { day: "x" })) },
+    { changes: Array.from({ length: 51 }, (_, i) => pp({ op: "create", value: character(`pp_many${String(i).padStart(4, "0")}`) })) }, // 51 distinct creates: only the size cap applies
     { changes: [{ file: "progress", op: "set", baseRev: 1, value: {} }] },
     { changes: [{ file: "constructor", op: "set" }] },
     { changes: [{ file: "__proto__", op: "set" }] },
@@ -424,7 +481,7 @@ test("hostile requests get 400 and nothing is written", async () => {
     { changes: [pp({ op: "create", baseRev: 1, value: character("pp_char0078") })] },
     { changes: [pp({ op: "create", value: storyByte("pp_byte0001", { locationId: "pp_nothere1" }) })] },
     { changes: [{ ...pp({ op: "create", value: character("pp_char0079") }), extra: true }] },
-    { changes: [pp({ op: "create", value: character("pp_char0080") }), pp({ op: "create", value: character("pp_char0080") })] }, // twice
+    { changes: [pp({ op: "update", target: "pp_char0001", baseRev: 1, value: { ...mira, name: "A" } }), pp({ op: "update", target: "pp_char0001", baseRev: 1, value: { ...mira, name: "B" } })] }, // one existing item twice
     { changes: [gs(1, { revision: 9 })] },
     { changes: [gs(1, { day: 5 })] },
     { changes: [gs(1, { currentLocationId: "pp_char0001" })] },
@@ -475,6 +532,58 @@ test("the log is capped at 1000 entries or 2 MB; a group is trimmed whole; the n
   // the validator enforces both caps on a stored or loaded log
   assert.match(validateChangeLog(Array.from({ length: 1001 }, (_, i) => entry(i))), /more than 1000/);
   assert.match(validateChangeLog(Array.from({ length: 22 }, (_, i) => big(i))), /larger than/);
+});
+
+// A log of filler entries followed by `last`, padded so that it is exactly `slack` bytes under the cap.
+const nearCap = (last, slack) => {
+  const filler = (i, pad) => ({ id: `c_fill${String(i).padStart(4, "0")}`, turnId: "", groupId: "", at: "2026-12-17T10:00:00.000Z", source: "user", file: "gamestate", target: "gamestate", op: "set", before: { t: "x".repeat(pad) }, after: { t: "y" }, status: "applied" });
+  const build = (pad) => [...Array.from({ length: 10 }, (_, i) => filler(i, i === 0 ? pad : 1000)), ...last];
+  const base = Buffer.byteLength(JSON.stringify(build(0), null, 2));
+  return build(ChangeLimits.logBytesMax - slack - base);
+};
+const bytes = (a) => Buffer.byteLength(JSON.stringify(a, null, 2));
+
+test("an undo on a log that is almost at the byte cap keeps the log within the cap (pure planner)", () => {
+  const now = "2026-12-17T10:00:00.000Z";
+  const before = gameState();
+  const after = { ...before, day: "Next", revision: 2 };
+  const last = { id: "c_last0001", turnId: "", groupId: "", at: now, source: "user", file: "gamestate", target: "gamestate", op: "set", before, after, status: "applied" };
+  const full = nearCap([last], 10);
+  assert.equal(bytes(full), ChangeLimits.logBytesMax - 10);
+  const r = planUndo({ plotpoints: [loc], gamestate: after, quests: [], changelog: full }, { entryId: "c_last0001" }, { now });
+  assert.equal(r.status, 200, JSON.stringify(r));
+  const kept = r.files["changelog.json"];
+  assert.ok(bytes(kept) <= ChangeLimits.logBytesMax, `${bytes(kept)} bytes`);
+  assert.equal(validateChangeLog(kept), null);
+  assert.equal(kept.at(-1).status, "undone");
+  assert.ok(kept.length < full.length, "the oldest entries went out");
+});
+
+test("near the byte cap: undo, then Save, then Load Game all work and the log stays valid", async () => {
+  reset();
+  await post({ changes: [gs(1, { day: "Next" })] });
+  putLive("changelog.json", nearCap(log(), 10));
+  assert.ok(bytes(log()) <= ChangeLimits.logBytesMax);
+  assert.equal((await undo({ entryId: log().at(-1).id })).status, 200);
+  assert.ok(bytes(log()) <= ChangeLimits.logBytesMax, `${bytes(log())} bytes after undo`);
+  assert.equal(validateChangeLog(log()), null);
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "nearcap" })).status, 200);
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "nearcap" })).status, 200);
+  assert.equal(validateChangeLog(log()), null);
+});
+
+test("Save trims a live log that is over the cap, so the save can be loaded", async () => {
+  reset();
+  await post({ changes: [gs(1, { day: "Next" })] });
+  const over = nearCap(log(), -5000); // 5000 bytes over the cap, as an older version could leave it
+  putLive("changelog.json", over);
+  assert.ok(bytes(over) > ChangeLimits.logBytesMax);
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "overcap" })).status, 200);
+  const saved = JSON.parse(fs.readFileSync(path.join(DataDir, "saved_games", "overcap", "changelog.json"), "utf8"));
+  assert.equal(validateChangeLog(saved), null);
+  assert.equal(saved.at(-1).id, over.at(-1).id);
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "overcap" })).status, 200);
+  assert.equal(validateChangeLog(log()), null);
 });
 
 test("the change log validator checks every field and never throws", () => {
