@@ -32,6 +32,8 @@ test.describe("stories", () => {
         await page.waitForFunction(() => document.body.classList.contains("sb-show-main") || document.body.classList.contains("sb-show-errordisplay"));
         expect(await page.evaluate(() => document.body.classList.contains("sb-show-errordisplay")), "the story threw an error").toBe(false);
         await page.evaluate(() => document.fonts.ready);
+        // No horizontal scrolling at phone width (V2_UI §3).
+        if (name === "phone") expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "the page scrolls sideways").toBe(true);
         await expect(page).toHaveScreenshot(`${story.id}--${name}.png`);
       });
     }
