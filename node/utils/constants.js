@@ -18,6 +18,7 @@ const FilePath_Progress = path.join(LiveDir, "progress.json");
 const FilePath_OllamaSettings = path.join(LiveDir, "ollamasettings.json");
 const FilePath_Summary = path.join(LiveDir, "summary.json");
 const FilePath_ChangeLog = path.join(LiveDir, "changelog.json");
+const FilePath_Proposals = path.join(LiveDir, "proposals.json");
 
 const Api_Base = "/api/";
 const Api_PlotPoints = Api_Base + "plotpoints";
@@ -31,6 +32,11 @@ const Api_LoadGame = Api_Base + "loadgame";
 const Api_SavedGames = Api_Base + "savedgames";
 const Api_SavedGames_Rename = Api_SavedGames + "/rename";
 const Api_SavedGames_Delete = Api_SavedGames + "/delete";
+const Api_World_Extract = Api_Base + "world/extract";
+const Api_World_Cancel = Api_Base + "world/cancel";
+const Api_Proposals = Api_Base + "proposals";
+const Api_Proposals_Status = Api_Proposals + "/status";
+const Api_Proposals_Remove = Api_Proposals + "/remove";
 const Api_Ollama_Models = Api_Base + "ollama/models";
 const Api_Ollama_Health = Api_Base + "ollama/health";
 const Api_Ollama_Generate_Stream = Api_Base + "ollama/generate-stream";
@@ -55,6 +61,13 @@ export const ContextLimits = { "budgetWordsMin": 200, "budgetWordsMax": 200000, 
 // logEntriesMax and logBytesMax cap changelog.json; changesMax caps one request. files lists the whitelist and the operations each accepts.
 export const ChangeLimits = { "logEntriesMax": 1000, "logBytesMax": 2097152, "changesMax": 50, "idMax": 100, "files": { "plotpoints": ["create", "update", "archive"], "gamestate": ["set"], "quests": ["create", "update", "delete"] } };
 
+// AI proposal engine (V2_PLAN §5). Keep in sync by hand with WorldLimits in src/utils/constants.js (a backend test compares them).
+// opsMax and createsMax are per extraction (one turn); inputListMax bounds what is read from one list of model output; droppedListMax bounds the dropped list;
+// declinedKeepTurns is how long a declined proposal blocks the same change; proposalsMax caps proposals.json; replyMax and playerMax cap the texts sent to extract.
+export const WorldLimits = { "opsMax": 8, "createsMax": 3, "inputListMax": 50, "droppedListMax": 40, "declinedKeepTurns": 5, "proposalsMax": 500, "replyMax": 20000, "playerMax": 5000, "outputMaxBytes": 200000, "modelMax": 200, "cardsMax": 12,
+    "worldUpdates": ["off", "manual", "review"], "statuses": ["pending", "declined", "stale"],
+    "ops": ["set_game_state", "set_location", "character_enters", "character_leaves", "create", "update", "create_quest", "set_quest_state", "add_objective", "set_objective_state"] };
+
 // Roles of a story turn (V2_PLAN §2). Keep in sync by hand with TurnRoles in src/utils/constants.js (a backend test compares them).
 export const TurnRoles = ["user", "assistant"];
 
@@ -66,7 +79,8 @@ export const FilePaths = {
     FilePath_Progress,
     FilePath_OllamaSettings,
     FilePath_Summary,
-    FilePath_ChangeLog
+    FilePath_ChangeLog,
+    FilePath_Proposals
 }
 export const ApiPaths = {
     Api_PlotPoints,
@@ -80,6 +94,11 @@ export const ApiPaths = {
     Api_SavedGames,
     Api_SavedGames_Rename,
     Api_SavedGames_Delete,
+    Api_World_Extract,
+    Api_World_Cancel,
+    Api_Proposals,
+    Api_Proposals_Status,
+    Api_Proposals_Remove,
     Api_Ollama_Models,
     Api_Ollama_Health,
     Api_Ollama_Generate_Stream,

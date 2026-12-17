@@ -1,6 +1,8 @@
 {
   "ollamaModel": "mistral-small3.2:latest",
   "summaryModel": "llama3.1:latest",
+  "worldModel": "",
+  "worldUpdates": "manual",
   "replyLength": "normal",
   "minRecentTurns": 3,
   "mentionTurns": 3,

@@ -1,8 +1,9 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
-import { ContextLimits } from "./constants.js";
+import { ContextLimits, WorldLimits } from "./constants.js";
 import { validateChangeLog } from "./changeLogValidator.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
+import { validateProposals } from "./proposalValidator.js";
 
 // replyLength and the context settings (V2-S5) are optional: an absent one means its default (the seed has them; an older file may not).
 export const ReplyLengths = ["normal", "short"];
@@ -14,6 +15,12 @@ const validateSettings = (body) => {
     if (body.minRecentTurns !== undefined && !isInt(body.minRecentTurns, L.minRecentTurnsMin, L.minRecentTurnsMax)) return `Invalid settings: 'minRecentTurns' must be a whole number from ${L.minRecentTurnsMin} to ${L.minRecentTurnsMax}.`;
     if (body.mentionTurns !== undefined && !isInt(body.mentionTurns, 0, L.mentionTurnsMax)) return `Invalid settings: 'mentionTurns' must be a whole number from 0 to ${L.mentionTurnsMax}.`;
     if (body.cutOrder !== undefined && !(Array.isArray(body.cutOrder) && body.cutOrder.length === L.layers.length && L.layers.every((l) => body.cutOrder.includes(l)))) return `Invalid settings: 'cutOrder' must list each of ${L.layers.join(", ")} once.`;
+    // The world settings (V2-S7) are optional too: worldUpdates absent means manual; a blank or absent worldModel or summaryModel means the story model.
+    if (body.worldUpdates !== undefined && !WorldLimits.worldUpdates.includes(body.worldUpdates)) return `Invalid settings: 'worldUpdates' must be one of ${WorldLimits.worldUpdates.join(", ")}.`;
+    for (const k of ["worldModel", "summaryModel"]) {
+        const v = body[k];
+        if (v !== undefined && !(typeof v === "string" && v.length <= WorldLimits.modelMax && !/[\x00-\x1f\x7f]/.test(v))) return `Invalid settings: '${k}' must be text of at most ${WorldLimits.modelMax} characters (blank means the story model).`;
+    }
     return null;
 };
 
@@ -40,6 +47,7 @@ const resourceShapes = {
     progress: { array: false, nonEmpty: true, deep: validateProgress, hint: " Old transcripts need the one-off exec/convert-turns-chapters.mjs." },
     summary: { array: true, objects: true, deep: validateSummary },
     changelog: { array: true, ids: true, deep: validateChangeLog },
+    proposals: { array: true, ids: true, deep: validateProposals },
     gamestate: { array: false, nonEmpty: true, deep: validateGameState },
     settings: { array: false, nonEmpty: true, required: ["ollamaModel"], deep: validateSettings },
 };
@@ -78,4 +86,5 @@ export const resourceForFile = {
     "ollamasettings.json": "settings",
     "summary.json": "summary",
     "changelog.json": "changelog",
+    "proposals.json": "proposals",
 };
