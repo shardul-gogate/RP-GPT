@@ -32,3 +32,6 @@ export const startApp = async (deps) => {
 };
 
 export const cleanup = () => fs.rmSync(tmpDataDir, { recursive: true, force: true });
+
+// Puts a live file in a known state directly (the resource POST routes are gone; writes go through /api/changes, which the tests of that route use).
+export const putLive = (file, data) => fs.writeFileSync(path.join(LiveDir, file), JSON.stringify(data, null, 2));

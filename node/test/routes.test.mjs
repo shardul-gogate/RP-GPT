@@ -1,4 +1,4 @@
-import { startApp, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
+import { startApp, putLive, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -26,12 +26,16 @@ for (const [url, file, payload] of resources) {
     assert.deepEqual(body.data, JSON.parse(fs.readFileSync(path.join(SeedDir, file), "utf8")));
   });
 
-  test(`${url}: POST overwrites the file wholesale, GET returns it`, async () => {
+  // These three are written only through /api/changes (changes.test.mjs); their own POST routes are gone.
+  const viaChanges = ["/api/plotpoints", "/api/quests", "/api/gamestate"].includes(url);
+  if (viaChanges) test(`${url}: has no POST route any more`, async () => {
+    assert.equal((await app.raw("POST", url, JSON.stringify(payload), { "Content-Type": "application/json" })).status, 404);
+  });
+  else test(`${url}: POST overwrites the file wholesale, GET returns it`, async () => {
     const post = await app.call("POST", url, payload);
     assert.equal(post.status, 200);
     assert.equal(post.body.ok, true);
-    // The game state route stores revision + 1 (V2-S4).
-    const stored = url === "/api/gamestate" ? { ...payload, revision: payload.revision + 1 } : payload;
+    const stored = payload;
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(LiveDir, file), "utf8")), stored);
     assert.deepEqual((await app.call("GET", url)).body.data, stored);
   });
@@ -50,12 +54,12 @@ for (const [url, file, payload] of resources) {
 }
 
 test("fullsave then loadgame round-trips all game files", async () => {
-  await app.call("POST", "/api/quests", [quest("q_item0001", { name: "saved" })]);
+  putLive("quests.json", [quest("q_item0001", { name: "saved" })]);
   await app.call("POST", "/api/progress", progress(turn("t_saved001", { text: "saved msg" })));
   assert.equal((await app.call("POST", "/api/fullsave", { gameName: "g1" })).body.ok, true);
   assert.ok(fs.existsSync(path.join(DataDir, "saved_games", "g1", "quests.json")));
 
-  await app.call("POST", "/api/quests", [quest("q_item0001", { name: "changed" })]);
+  putLive("quests.json", [quest("q_item0001", { name: "changed" })]);
   await app.call("POST", "/api/progress", progress(turn("t_chang001", { text: "changed msg" })));
   const load = await app.call("POST", "/api/loadgame", { gameName: "g1" });
   assert.equal(load.body.ok, true);
@@ -76,7 +80,7 @@ test("fullsave and loadgame reject bad names with 400 and write nothing outside"
 });
 
 test("loadgame of an unknown save gives 404 and leaves live data unchanged", async () => {
-  await app.call("POST", "/api/quests", [quest("q_item0001", { name: "keep" })]);
+  putLive("quests.json", [quest("q_item0001", { name: "keep" })]);
   const o = console.error; console.error = () => {};
   try {
     const { status, body } = await app.call("POST", "/api/loadgame", { gameName: "missing" });
@@ -97,7 +101,7 @@ test("loadgame loads a pre-S7 save (files directly in the save folder) into live
 
 test("fullsave reads from live/, not from a legacy file in the data root", async () => {
   fs.writeFileSync(path.join(DataDir, "quests.json"), '["legacy-decoy"]');
-  await app.call("POST", "/api/quests", [quest("q_item0001", { name: "live-value" })]);
+  putLive("quests.json", [quest("q_item0001", { name: "live-value" })]);
   assert.equal((await app.call("POST", "/api/fullsave", { gameName: "from-live" })).body.ok, true);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DataDir, "saved_games", "from-live", "quests.json"), "utf8")), [quest("q_item0001", { name: "live-value" })]);
   fs.rmSync(path.join(DataDir, "quests.json"));

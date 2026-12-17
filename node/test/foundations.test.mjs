@@ -1,5 +1,5 @@
 // V2-S1: safe writes, body checks, per-request Stop, all-or-nothing Load Game.
-import { startApp, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
+import { startApp, putLive, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -59,17 +59,6 @@ test("writeFile: a good write replaces the file and leaves no temp file", async 
 });
 
 const bad = [
-  ["/api/plotpoints", "plotpoints.json", { id: "x" }],
-  ["/api/plotpoints", "plotpoints.json", [{ description: "no id" }]],
-  ["/api/plotpoints", "plotpoints.json", [{ id: "" }]],
-  ["/api/plotpoints", "plotpoints.json", [{ id: 5 }]],
-  ["/api/plotpoints", "plotpoints.json", [storyByte("pp_dddddddd"), storyByte("pp_dddddddd")]],
-  ["/api/plotpoints", "plotpoints.json", ["text"]],
-  ["/api/quests", "quests.json", [{ id: "d" }, { id: "d" }]],
-  ["/api/quests", "quests.json", [{ name: "no id" }]],
-  ["/api/quests", "quests.json", {}],
-  ["/api/gamestate", "gamestate.json", []],
-  ["/api/gamestate", "gamestate.json", {}],
   ["/api/settings", "ollamasettings.json", {}],
   ["/api/settings", "ollamasettings.json", []],
   ["/api/settings", "ollamasettings.json", { x: 1 }],
@@ -94,7 +83,7 @@ test("invalid bodies get a JSON 400 and the file is unchanged", async () => {
 });
 
 test("malformed JSON, a bare string, a bare number, null and no body give a JSON 400 and leave files unchanged", async () => {
-  for (const url of ["/api/plotpoints", "/api/quests", "/api/gamestate", "/api/progress", "/api/settings", "/api/summary"]) {
+  for (const url of ["/api/progress", "/api/settings", "/api/summary"]) {
     const file = { "/api/gamestate": "gamestate.json", "/api/settings": "ollamasettings.json" }[url] ?? url.slice(5) + ".json";
     const before = readLive(file);
     for (const body of ["{bad", '"text"', "5", "null", undefined]) {
@@ -108,8 +97,6 @@ test("malformed JSON, a bare string, a bare number, null and no body give a JSON
 });
 
 test("valid bodies are still saved", async () => {
-  assert.equal((await app.call("POST", "/api/plotpoints", [storyByte("pp_aaaaaaaa")])).status, 200);
-  assert.equal((await app.call("POST", "/api/gamestate", gameState({ day: "x" }))).status, 200);
   assert.equal((await app.call("POST", "/api/progress", progress())).status, 200);
 });
 
@@ -155,7 +142,7 @@ test("Stop of an unknown id is a harmless 200; a missing or bad id is a 400; a r
 });
 
 // --- Load Game: all or nothing ---
-const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json"];
+const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json", "changelog.json"];
 const snapshot = () => Object.fromEntries(GameFiles.map((f) => [f, readLive(f)]));
 const goodFile = { "gamestate.json": JSON.stringify(gameState()), "ollamasettings.json": '{"ollamaModel":"m"}', "progress.json": JSON.stringify(progress()), "quests.json": JSON.stringify([quest("q_saved001", { name: "saved" })]) };
 const makeSave = (name, overrides = {}, omit = []) => {
@@ -166,7 +153,7 @@ const makeSave = (name, overrides = {}, omit = []) => {
 };
 
 test("a load that fails part way leaves all live files unchanged", async () => {
-  await app.call("POST", "/api/quests", [quest("q_live0001", { name: "live" })]);
+  putLive("quests.json", [quest("q_live0001", { name: "live" })]);
   makeSave("good");
   const before = snapshot();
   const real = fs.promises.rename;

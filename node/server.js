@@ -1,8 +1,11 @@
 import { createApp } from "./app.js";
 import { ensureDataFiles } from "./utils/fileHelpers.js";
-import { DataDir, SeedDir } from "./utils/constants.js";
+import { recoverJournal } from "./utils/commitFiles.js";
+import { DataDir, SeedDir, LiveDir } from "./utils/constants.js";
 
 ensureDataFiles(DataDir, SeedDir);
+// A batch that was cut off by a crash is finished (or its leftovers are deleted) before the server answers.
+await recoverJournal(LiveDir);
 
 const app = createApp();
 

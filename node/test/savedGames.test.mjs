@@ -1,4 +1,4 @@
-import { startApp, DataDir, cleanup } from "./helpers.mjs";
+import { startApp, putLive, DataDir, cleanup } from "./helpers.mjs";
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -134,10 +134,10 @@ test("delete and rename of a symlink do not follow or remove it", async () => {
 });
 
 test("a renamed save can still be loaded", async () => {
-  await app.call("POST", "/api/quests", [quest("q_item0001", { name: "kept" })]);
+  putLive("quests.json", [quest("q_item0001", { name: "kept" })]);
   await app.call("POST", "/api/fullsave", { gameName: "a" });
   await app.call("POST", "/api/savedgames/rename", { gameName: "a", newName: "b" });
-  await app.call("POST", "/api/quests", [quest("q_item0001", { name: "changed" })]);
+  putLive("quests.json", [quest("q_item0001", { name: "changed" })]);
   assert.equal((await app.call("POST", "/api/loadgame", { gameName: "b" })).body.ok, true);
   assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [quest("q_item0001", { name: "kept" })]);
 });

@@ -7,6 +7,7 @@ import registerProgress from "./routes/progress.js";
 import registerFullSave from "./routes/fullSave.js";
 import registerOllama from "./routes/ollama.js";
 import registerSettings from "./routes/settings.js";
+import registerChanges from "./routes/changes.js";
 import registerSummary from "./routes/summary.js";
 import { jsonErrorHandler } from "./utils/errorHandler.js";
 
@@ -26,6 +27,7 @@ export const createApp = (deps = {}) => {
     registerProgress(app);
     registerFullSave(app);
     registerSettings(app);
+    registerChanges(app);
     registerSummary(app);
     app.use(jsonErrorHandler);
     return app;

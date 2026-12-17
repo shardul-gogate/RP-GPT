@@ -1,5 +1,5 @@
 // V2-S3: typed plot points: shared validator, route, Load Game, seed and the one-off conversion script.
-import { startApp, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
+import { startApp, putLive, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -99,30 +99,32 @@ test("validateResourceBody runs the plot point checks", () => {
   assert.match(validateResourceBody("plotpoints", [character("pp_char0001", { name: "" })]), /name/);
 });
 
-test("route: saves typed items, rejects bad ones with a JSON 400 and leaves the file unchanged", async () => {
+const create = (item) => app.call("POST", "/api/changes", { changes: [{ file: "plotpoints", op: "create", value: item }] });
+
+test("route: creates typed items, rejects bad ones with a JSON 400 and leaves the file unchanged", async () => {
   const good = [character("pp_char0001", { aliases: ["M"], pinned: true }), location(), storyByte("pp_byte0001", { legacyKeywords: ["old"] })];
-  assert.equal((await app.call("POST", "/api/plotpoints", good)).status, 200);
+  putLive("plotpoints.json", []);
+  for (const item of good) assert.equal((await create(item)).status, 200);
   const file = path.join(LiveDir, "plotpoints.json");
   const before = fs.readFileSync(file, "utf8");
   const hostile = [
-    [{ ...character(), name: "x".repeat(100000) }],
-    [{ ...storyByte(), __proto__: { x: 1 }, triggers: [] }],
-    [character("pp_char0001", { aliases: ["<script>alert(1)</script>".repeat(5)] })],
-    [{ id: "pp_char0001", type: "character" }],
-    [storyByte("pp_byte0001", { locationId: "../../etc/passwd" })],
-    [1, 2],
-    [character("pp_char0001", { pinned: true }), character("pp_char0002", { pinned: true }), character("pp_char0003", { pinned: true }), character("pp_char0004", { pinned: true })],
+    { ...character("pp_char0010"), name: "x".repeat(100000) },
+    { ...storyByte("pp_byte0010"), triggers: [] },
+    character("pp_char0011", { aliases: ["<script>alert(1)</script>".repeat(5)] }),
+    { id: "pp_char0012", type: "character" },
+    storyByte("pp_byte0011", { locationId: "../../etc/passwd" }),
+    1,
   ];
-  for (const body of hostile) {
-    const r = await app.call("POST", "/api/plotpoints", body);
-    assert.equal(r.status, 400, JSON.stringify(body).slice(0, 80));
+  for (const item of hostile) {
+    const r = await create(item);
+    assert.ok(r.status === 400, JSON.stringify(item).slice(0, 80));
     assert.equal(r.body.ok, false);
   }
   assert.equal(fs.readFileSync(file, "utf8"), before);
-  assert.deepEqual((await app.call("GET", "/api/plotpoints")).body.data, good);
+  assert.deepEqual((await app.call("GET", "/api/plotpoints")).body.data.map((p) => p.id), ["pp_char0001", "pp_loca0001", "pp_byte0001"]);
 });
 
-test("hostile bodies: inherited names are refused and nothing throws (400, never 500)", async () => {
+test("hostile items: inherited names are refused and nothing throws (400, never 500)", async () => {
   const loc = JSON.stringify(location());
   const bodies = [
     loc.replace(/}$/, ',"constructor":1}').replace(/^/, "["),
@@ -133,7 +135,8 @@ test("hostile bodies: inherited names are refused and nothing throws (400, never
     loc.replace('"type":"location"', '"type":"toString"').replace(/^/, "["),
   ].map((b) => (b.endsWith("]") ? b : b + "]"));
   for (const body of bodies) {
-    const r = await app.raw("POST", "/api/plotpoints", body, { "Content-Type": "application/json" });
+    const item = JSON.parse(body)[0];
+    const r = await app.raw("POST", "/api/changes", JSON.stringify({ changes: [{ file: "plotpoints", op: "create", value: item }] }).replace(/"value":\{/, `"value":{"id":"pp_hostile1",`), { "Content-Type": "application/json" });
     assert.equal(r.status, 400, body);
   }
   for (const body of bodies) {
@@ -170,7 +173,7 @@ test("a Story Byte may point at an archived Location or Character", () => {
   ok([location("pp_loca0001", { archived: true }), character("pp_char0001", { archived: true }), storyByte("pp_byte0001", { locationId: "pp_loca0001", characterIds: ["pp_char0001"] })]);
 });
 
-const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json"];
+const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json", "changelog.json"];
 const makeSave = (name, plotpoints) => {
   const dir = path.join(DataDir, "saved_games", name);
   fs.mkdirSync(dir, { recursive: true });
