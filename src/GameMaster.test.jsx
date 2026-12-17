@@ -649,3 +649,36 @@ describe("context builder (V2-S5)", () => {
     expect(await screen.findByText("Type a message to see the prompt.")).toBeTruthy();
   });
 });
+
+describe("change log (V2-S6)", () => {
+  const entry = (id, extra = {}) => ({
+    id, turnId: "", groupId: "", at: T0, source: "user", file: "gamestate", target: "gamestate", op: "set",
+    before: gs({ day: "a" }), after: gs({ day: "b", revision: 2 }), status: "applied", ...extra,
+  });
+
+  test("the Changes panel lists the log from the server and shows 'turn removed' once the turn is erased", async () => {
+    server[ApiPaths.Api_Changes] = [entry("c_aaaaaaaa", { turnId: "t_old00001", source: "ai" })];
+    render(<GameMaster />);
+    await screen.findByText(/old story/);
+    fireEvent.click(screen.getByTitle("Changes"));
+    expect(await screen.findByText("set Game state: day")).toBeTruthy();
+    expect(screen.queryByText("turn removed")).toBeNull();
+    fireEvent.click(screen.getAllByTitle("Close")[0]);
+    fireEvent.click(screen.getByTitle("Delete Last Message"));
+    fireEvent.click(screen.getByTitle("Changes"));
+    expect(await screen.findByText("turn removed")).toBeTruthy();
+  });
+
+  test("Undo posts the entry id and then refetches plot points, quests and the game state", async () => {
+    server[ApiPaths.Api_Changes] = [entry("c_aaaaaaaa")];
+    api.postRaw.mockResolvedValue({ ok: true, status: 200, body: {} });
+    render(<GameMaster />);
+    await screen.findByText("Day: Old day");
+    fireEvent.click(screen.getByTitle("Changes"));
+    const before = [ApiPaths.Api_GameState, ApiPaths.Api_PlotPoints, ApiPaths.Api_Quests].map(getCalls);
+    const undoButton = await screen.findByLabelText("Undo: set Game state: day");
+    await act(async () => { fireEvent.click(undoButton); });
+    expect(api.postRaw).toHaveBeenCalledWith(ApiPaths.Api_Changes_Undo, { entryId: "c_aaaaaaaa" });
+    [ApiPaths.Api_GameState, ApiPaths.Api_PlotPoints, ApiPaths.Api_Quests].forEach((p, i) => expect(getCalls(p)).toBe(before[i] + 1));
+  });
+});
