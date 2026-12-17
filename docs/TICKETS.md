@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 8 of 12.** Current story: V2-S7 (merged, `In review`); next V2-S8. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6 and V2-S7 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 8 of 12.** Current story: V2-S8 (`In progress`, branch built and awaiting review, not merged); V2-S7 is merged (`In review`); next V2-S9. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6 and V2-S7 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S5 | Context builder and prompt preview | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
 | V2-S6 | Change log and undo | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run; the Changes panel is covered by component tests only. Set `Done` once it passes |
 | V2-S7 | Proposal engine and scoring kit | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: the scoring kit has not been run on real models and gate 4 (manual browser check with real Ollama) has not been run. Backend only. Set `Done` once both are done |
-| V2-S8 | Review screen | L | Todo | | | | |
+| V2-S8 | Review screen | L | In progress | | 2026-12-17 | | Built on `feature/v2-s08-review-screen`, not merged. Frontend only (no backend change, no data rewrite). Gate 4 (browser and real Ollama) not run; component tests only |
 | V2-S9 | Auto summary | L | Todo | | | | |
 | V2-S10 | Optional semantic memory search | M | Todo | | | | Optional |
 | V2-S11 | UI/UX design and screenshot tooling | L | Todo | | | | Last story by owner ruling (2026-12-16): functionality first, UI/UX last |
@@ -243,25 +243,29 @@ Review round 2 fixes (S-A, S-B, N-1 to N-4): each run has its own `AbortControll
 
 ### V2-S8: Review screen
 Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md V2-S8
-- [ ] Nothing is written before a change is accepted
-- [ ] Accepted changes appear in the editors, the next prompt and the change log without a reload
-- [ ] The AI can propose a location change and characters entering or leaving, one at a time
-- [ ] A linked group (create a location and move there) is accepted or declined as one
-- [ ] `off` makes no extra call; `manual` runs only on the button; `review` runs after each reply
-- [ ] Sending a message cancels a running update and shows the chip; a failure never blocks the next message
-- [ ] Accept all applies every pending change that is not out of date
-- [ ] AI-created items show an "AI" badge
-- [ ] A declined change is not proposed again for 5 turns (stub test)
-- [ ] A failed run shows a chip with Retry
-- [ ] A 409 on Accept marks the proposal "out of date" and offers Decline; a linked group with one stale member goes out of date as a whole and writes nothing
-- [ ] Load Game drops proposals and cancels runs; a late result from a cancelled run is dropped, and Accept checks that the turn id exists
-- [ ] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
-- [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline keeps it as declined for 5 turns, like any decline
-- [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
+- [x] Nothing is written before a change is accepted
+- [x] Accepted changes appear in the editors, the next prompt and the change log without a reload
+- [x] The AI can propose a location change and characters entering or leaving, one at a time
+- [x] A linked group (create a location and move there) is accepted or declined as one
+- [x] `off` makes no extra call; `manual` runs only on the button; `review` runs after each reply
+- [x] Sending a message cancels a running update and shows the chip; a failure never blocks the next message
+- [x] Accept all applies every pending change that is not out of date
+- [x] AI-created items show an "AI" badge
+- [x] A declined change is not proposed again for 5 turns (stub test)
+- [x] A failed run shows a chip with Retry
+- [x] A 409 on Accept marks the proposal "out of date" and offers Decline; a linked group with one stale member goes out of date as a whole and writes nothing
+- [x] Load Game drops proposals and cancels runs; a late result from a cancelled run is dropped, and Accept checks that the turn id exists
+- [x] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
+- [x] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline keeps it as declined for 5 turns, like any decline
+- [x] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
 - [ ] Accept mints a new `groupId` on every send and on any retry after the server may have written (a reused id gets 400, even one whose group was undone)
-- [ ] A root test with a stub client covers the flow
-- [ ] The review inbox, proposal cards, state chips, pending chip and Settings form do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
+- [x] A root test with a stub client covers the flow
+- [x] The review inbox, proposal cards, state chips, pending chip and Settings form do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass
+
+Notes: frontend only; no backend change and no data rewrite (the settings file gains no new required field: the form writes the V2-S5 and V2-S7 optional ones). Plain screens: [ProposalCards](../src/components/ProposalCards.jsx) under the reply, the pending chip beside the input, the `REVIEW` modal (top bar button "Review" or the chip), state chips under the last reply, and the Settings sections Story, Context and World updates. Tests: [GameMaster.review.test.jsx](../src/GameMaster.review.test.jsx) (26 flow tests with a stub server and a fake Ollama stream, no real model), [proposals.test.js](../src/utils/proposals.test.js), [settingsForm.test.js](../src/utils/settingsForm.test.js) and the Settings modal tests. Existing GameMaster tests that looked for any `role="status"` were scoped to their modal, because the world chips are statuses too (V2_UI §9).
+
+Open items: (1) "Accept mints a new `groupId`" is left unticked. The server owns group ids (made at extraction, kept by Accept), so the client does not mint any; a repeated Accept after a lost answer gets 404 because the proposal is removed in the same batch as the changes, and the client then refetches. This line is not in STORIES.md, which wins; the owner decides whether to drop it or to move id minting to the client. (2) "Accepting" has disabled buttons, no spinner. (3) The card text for a time, location, enter or leave change is built on the client from the proposal's `delta`; a proposal whose turn is no longer in the transcript is out of date on Accept, and the Review inbox shows its turn as "turn removed". (4) `useSettings` still resets `summaryModel` to the first model when the stored one is not installed (V2-S2b behaviour, not changed). (5) Gate 4 and a real-Ollama run were not done.
 
 ### V2-S9: Auto summary
 Depends on: V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8 · Branch: `feature/v2-s09-auto-summary` · Spec: STORIES.md V2-S9
