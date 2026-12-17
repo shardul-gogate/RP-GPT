@@ -131,7 +131,7 @@ test("hostile draft bodies get 400 and make no model call", async () => {
   const good = draftBody(1, 3);
   const bads = [
     null, [], "x", {}, { ...good, runId: "" }, { ...good, runId: "x".repeat(101) }, { ...good, kind: "other" }, { ...good, kind: undefined },
-    { ...good, turnIds: "t" }, { ...good, turnIds: [5] }, { ...good, turnIds: Array(1001).fill(ids[0]) },
+    { ...good, turnIds: "t" }, { ...good, turnIds: [5] }, { ...good, turnIds: Array(20001).fill(ids[0]) },
     { ...good, fromTurnId: "x" }, { ...good, toTurnId: 5 }, { ...good, turns: [] }, { ...good, turns: "x" }, { ...good, turns: [null] },
     { ...good, turns: [{ id: ids[0], role: "system", text: "x" }] }, { ...good, turns: [{ id: ids[0], role: "user", text: 5 }] },
     { ...good, turns: good.turns.slice(1) }, { ...good, turns: [...good.turns].reverse() }, { ...good, toTurnId: ids[3] },
@@ -408,7 +408,7 @@ test("Accept takes the owner's edit of the draft: the text is saved and the chap
 
 test("Accept refuses bad text and bad turn ids with 400 and keeps the proposal", async () => {
   const p = (await draft(draftBody(1, 4))).body.data.proposals[0];
-  for (const bad of [{ text: "" }, { text: "  " }, { text: 5 }, { text: "x".repeat(SummaryLimits.textMax + 1) }, { turnIds: "x" }, { turnIds: [5] }, { turnIds: Array(1001).fill(ids[0]) }]) {
+  for (const bad of [{ text: "" }, { text: "  " }, { text: 5 }, { text: "x".repeat(SummaryLimits.textMax + 1) }, { turnIds: "x" }, { turnIds: [5] }, { turnIds: Array(20001).fill(ids[0]) }]) {
     assert.equal((await accept(p.id, bad)).status, 400, JSON.stringify(bad).slice(0, 60));
   }
   const noTurns = await post(app, "/api/proposals/accept", { id: p.id });

@@ -31,6 +31,10 @@ describe("planDraft", () => {
     expect(kept).toBeGreaterThan(300 - 100 - 100);
     expect(plan.turns).toHaveLength(8); // reaching 300 would take 9 turns, but the draft would end on the player's turn, so it stops one turn earlier
   });
+  test("it stops once the rest is at or under half of recentShare, not at the floor", () => {
+    // 1000 words, 600 is the trigger, 300 the aim: 7 turns would do (700 words), and the range ends on a reply, so turn 6.
+    expect(planDraft(mk(10, 100), [], settings({ minRecentTurns: 1 }), { auto: true }).toTurnId).toBe(id(6));
+  });
   test("after the draft the next turn does not trigger another", () => {
     const turns = mk(12, 100);
     const plan = planDraft(turns, [], settings(), { auto: true });

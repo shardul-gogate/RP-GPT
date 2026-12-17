@@ -22,7 +22,8 @@ import {
 const Chars = "abcdefghijklmnopqrstuvwxyz0123456789";
 const newId = (prefix) => prefix + Array.from(crypto.randomBytes(8), (b) => Chars[b % Chars.length]).join("");
 const TurnIdPattern = /^t_[A-Za-z0-9]{8}$/;
-const TurnIdsMax = 1000;
+// The whole transcript's ids (the range check needs every turn before the draft); 20000 turns is far beyond a real story.
+const TurnIdsMax = 20000;
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const validRunId = (id) => typeof id === "string" && id.length > 0 && id.length <= 100;
 const fail = (res, status, message, code) => res.status(status).json({ ok: false, message, code });

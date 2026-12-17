@@ -22,6 +22,8 @@ const Chars = "abcdefghijklmnopqrstuvwxyz0123456789";
 const newId = (prefix) => prefix + Array.from(crypto.randomBytes(8), (b) => Chars[b % Chars.length]).join("");
 const TurnIdPattern = /^t_[A-Za-z0-9]{8}$/;
 const TurnIdsMax = 1000;
+// Accept of a summary needs the whole transcript's ids (V2-S9).
+const AcceptTurnIdsMax = 20000;
 // One world update may take this long in all (prompt reading, model load, answer) before it is stopped with a 502 "timeout".
 export const RunTimeoutMs = 180000;
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -231,7 +233,7 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
         if (typeof id !== "string" || id.length === 0 || id.length > 100) return fail(res, 400, "'id' must be a proposal id.");
         // text: the owner's edit of a summary draft. turnIds: the ids of the story's turns (a summary must still fit them).
         if (text !== undefined && !(typeof text === "string" && text.trim() !== "" && text.length <= SummaryLimits.textMax)) return fail(res, 400, `'text' must be text of 1 to ${SummaryLimits.textMax} characters.`);
-        if (turnIds !== undefined && !(Array.isArray(turnIds) && turnIds.length <= TurnIdsMax && turnIds.every((x) => typeof x === "string" && TurnIdPattern.test(x)))) return fail(res, 400, `'turnIds' must be a list of at most ${TurnIdsMax} turn ids.`);
+        if (turnIds !== undefined && !(Array.isArray(turnIds) && turnIds.length <= AcceptTurnIdsMax && turnIds.every((x) => typeof x === "string" && TurnIdPattern.test(x)))) return fail(res, 400, `'turnIds' must be a list of at most ${AcceptTurnIdsMax} turn ids.`);
         try {
             const out = await withWriteLock(async () => {
                 const list = await readFileNow(FilePaths.FilePath_Proposals);
