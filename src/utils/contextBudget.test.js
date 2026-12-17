@@ -256,10 +256,10 @@ describe("what the preview reads", () => {
     for (const x of [r, r2]) expect(x.budget.totalWords).toBe(x.messages.reduce((n, m) => n + countWords(m.content), 0));
   });
   test("a big story at a small budget is cut in linear time (3000 Story Bytes, 3000 words)", () => {
-    const bytes = Array.from({ length: 3000 }, (_, i) => byte(`event ${i} happened`, { createdAt: `2026-12-16T10:${String(i % 60).padStart(2, "0")}:00.000Z` }));
+    const bytes = Array.from({ length: 3000 }, (_, i) => byte(`event ${i} ${words(20)}`, { createdAt: `2026-12-16T10:${String(i % 60).padStart(2, "0")}:00.000Z` }));
     const t0 = Date.now();
     const r = build({ settings: { systemInstructions: "RULES", contextBudgetWords: 3000 }, turns: T(["go"]), plotPoints: bytes });
-    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(Date.now() - t0).toBeLessThan(750);
     expect(r.budget.totalWords).toBeLessThanOrEqual(3000);
     expect(sec(r, "memory").cut.length).toBeGreaterThan(0);
   });
