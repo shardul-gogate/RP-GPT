@@ -79,6 +79,8 @@ export const buildExtractionMessages = ({ plotpoints, gamestate, quests }, { pla
     return [{ role: "system", content: Rules }, { role: "user", content: lines.join("\n") }];
 };
 
+const span = (ms) => (ms >= 60000 ? `${+(ms / 60000).toFixed(1)} minutes` : `${+(ms / 1000).toFixed(1)} seconds`);
+
 export class ExtractionError extends Error {
     constructor(code, message) { super(message); this.code = code; }
 }
@@ -109,7 +111,7 @@ const mapError = (err) => {
 export const runExtraction = async ({ client, model, messages, options, handle }) => {
     let stream = null;
     handle.abort = () => { stream?.abort(); client.abort?.(); };
-    const stopped = () => (handle.timedOut ? new ExtractionError("timeout", "The model took too long to answer (over 3 minutes).") : new ExtractionError("cancelled", "Cancelled."));
+    const stopped = () => (handle.timedOut ? new ExtractionError("timeout", `The model took too long to answer (over ${span(handle.timeoutMs)}).`) : new ExtractionError("cancelled", "Cancelled."));
     const gone = handle.signal ? handle.signal.then(() => { throw stopped(); }) : null;
     gone?.catch(() => {}); // only used inside a race; never an unhandled rejection
     const wait = (p) => (gone ? Promise.race([p, gone]) : p);

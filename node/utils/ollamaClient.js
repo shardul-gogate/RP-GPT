@@ -44,4 +44,9 @@ export const redact = (text) => {
 export default new Ollama(clientConfig(Ollama_Host_URL));
 
 // A client of its own for one world update (V2_PLAN §1.3): abort() on it stops that call only, never a story stream or another update.
-export const createWorldClient = () => new Ollama(clientConfig(Ollama_Host_URL));
+// The signal is the run's own: the ollama package only registers a request for abort() after the response headers arrive, so a signal on fetch is the
+// only way to close the socket while Ollama is still reading the prompt. A caller's own init.signal is kept (both end the call).
+export const createWorldClient = (signal, url = Ollama_Host_URL) => new Ollama({
+  ...clientConfig(url),
+  ...(signal ? { fetch: (u, init) => fetch(u, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }) } : {}),
+});

@@ -11,7 +11,8 @@ export const startRun = (runId) => {
     if (runs.has(runId)) return null;
     let fire;
     const signal = new Promise((resolve) => { fire = resolve; });
-    const handle = { runId, cancelled: false, timedOut: false, abort: () => {}, signal, fire, epoch };
+    const controller = new AbortController(); // aborts the run's own HTTP request (createWorldClient), even before Ollama's first byte
+    const handle = { runId, cancelled: false, timedOut: false, timeoutMs: 0, abort: () => {}, signal, fire, controller, epoch };
     runs.set(runId, handle);
     return handle;
 };
@@ -21,6 +22,7 @@ export const isStale = (handle) => handle.cancelled || handle.epoch !== epoch;
 export const cancel = (handle) => {
     if (handle.cancelled) return;
     handle.cancelled = true;
+    try { handle.controller.abort(); } catch { /* ignore */ }
     try { handle.abort(); } catch { /* an abort that fails must not keep the run alive */ }
     handle.fire();
 };

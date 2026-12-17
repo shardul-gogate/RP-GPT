@@ -77,10 +77,16 @@ const withGroups = (list, ids) => {
     const groups = new Set(hit.map((p) => p.groupId).filter((g) => g !== ""));
     return list.filter((p) => ids.includes(p.id) || (p.groupId !== "" && groups.has(p.groupId)));
 };
+// A request the files already show as applied (its groupId is in the log, or every change is a create whose id exists): Accept only removes the proposal.
+const alreadyApplied = (body, state) => {
+    if (body.groupId && state.changelog.some((e) => e.groupId === body.groupId)) return true;
+    const exists = (c) => (c.file === "quests" ? state.quests : state.plotpoints).some((x) => x.id === c.value?.id);
+    return body.changes.every((c) => c.op === "create") && body.changes.every(exists);
+};
 const validIds = (ids) => Array.isArray(ids) && ids.length > 0 && ids.length <= W.proposalsMax && ids.every((x) => typeof x === "string" && x.length <= 100);
 
 // client: tests give a fake. Without one, every run gets an Ollama client of its own, so cancelling a run aborts that call and nothing else.
-export default function register(app, { client, timeoutMs = RunTimeoutMs } = {}) {
+export default function register(app, { client, timeoutMs = RunTimeoutMs, ollamaUrl } = {}) {
     app.post(ApiPaths.Api_World_Extract, async (req, res) => {
         const body = req.body;
         if (!isObject(body)) return fail(res, 400, "Expected a JSON object.");
@@ -111,11 +117,12 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs } = {})
             if ((settings.worldUpdates ?? "manual") === "off") return fail(res, 409, "World updates are off in Settings.", "off");
             // A client that leaves (closed tab, aborted fetch) ends its run; a finished response is left alone.
             res.on("close", () => { if (!res.writableFinished) cancel(handle); });
+            handle.timeoutMs = timeoutMs;
             timer = setTimeout(() => { handle.timedOut = true; cancel(handle); }, timeoutMs);
 
             const model = (typeof settings.worldModel === "string" && settings.worldModel.trim()) || settings.ollamaModel;
             const messages = buildExtractionMessages(loaded, { playerText, replyText });
-            const { output, attempts } = await runExtraction({ client: client ?? createWorldClient(), model, messages, options: worldOptions(settings), handle });
+            const { output, attempts } = await runExtraction({ client: client ?? createWorldClient(handle.controller.signal, ollamaUrl), model, messages, options: worldOptions(settings), handle });
 
             const result = await withWriteLock(async () => {
                 // Dropped when the run was cancelled, or when a Load Game happened since it started (the world it read is gone).
@@ -237,18 +244,22 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs } = {})
                     return built;
                 }
                 let entries = [];
-                if (built.body) {
-                    const planned = planChanges(state, built.body, { now: new Date().toISOString(), newId: makeChangeId });
-                    if (planned.status !== 200) {
-                        // A change that is out of date in the engine's own check (an item changed) makes the proposal stale; the engine wrote nothing for it.
-                        if (planned.status === 409 && !planned.files) await markStale();
-                        return { ...planned, code: planned.status === 409 ? "stale" : planned.code };
-                    }
-                    await commitFiles(LiveDir, planned.files);
-                    entries = planned.entries;
-                }
                 const gone = new Set(built.members);
-                await writeFileNow(FilePaths.FilePath_Proposals, list.filter((p) => !gone.has(p.id)));
+                const remaining = list.filter((p) => !gone.has(p.id));
+                if (built.body && !alreadyApplied(built.body, state)) {
+                    const planned = planChanges(state, built.body, { now: new Date().toISOString(), newId: makeChangeId });
+                    // A change that is out of date in the engine's own check (an item changed, or the owner archived its target) makes the proposal stale; the engine wrote nothing for it.
+                    const archived = planned.status === 400 && /^Invalid gamestate: .*archived/.test(planned.message ?? "");
+                    if (planned.status !== 200) {
+                        if ((planned.status === 409 && !planned.files) || archived) await markStale();
+                        return { ...planned, status: archived ? 409 : planned.status, code: planned.status === 409 || archived ? "stale" : planned.code };
+                    }
+                    // The proposals file goes in the same batch, last: the journal then rolls the removal forward with the changes, or neither happens.
+                    await commitFiles(LiveDir, { ...planned.files, "proposals.json": remaining });
+                    entries = planned.entries;
+                } else {
+                    await writeFileNow(FilePaths.FilePath_Proposals, remaining);
+                }
                 return { status: 200, entries, ids: built.members };
             });
             if (out.status !== 200) return res.status(out.status).json({ ok: false, message: out.message, code: out.code, results: out.results });
