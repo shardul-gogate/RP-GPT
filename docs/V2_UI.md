@@ -116,7 +116,7 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 - **Escape** closes the top-most layer first (a confirm, then the modal), as in `SavedGamesModal`. **Enter** confirms a single-line field (name, rename), as there.
 - Status that changes without a user action is announced: the Ollama banner uses `role="alert"`; the pending chip, the state chips and the summary banner use `role="status"` (polite).
 - Colour is never the only signal: out-of-date, declined, failed and AI each have a text label.
-- Focus is always visible. Touch targets are at least 44 px on phone width (the alias chip remove buttons too). Only the last four turns of the story are tab stops (role button, Enter or Space edits); every turn edits on a click.
+- Focus is always visible. Touch targets are at least 44 px on phone width (the alias chip remove buttons too). The story is one tab stop (roving tabindex): the arrow keys, Home and End move between turns, Enter or Space edits the focused turn, and every turn also edits on a click.
 
 ## 10. Empty, loading and error states
 
