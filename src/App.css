@@ -1,15 +1,41 @@
+/* RP-GPT styles (V2-S11). Colours, sizes and spacing are tokens in :root; every pair of text and background is
+   checked against WCAG AA (4.5:1) by src/utils/contrast.test.js. One breakpoint: 700px (phone), see the end of the file. */
 :root {
+    /* colours */
     --background-color: #242424;
+    --surface-color: #2e2e2e;
     --text-color: #f1f1f1;
     --hover-background-color: #373737;
     --primary-accent-color: #ff8c00;
+    --on-primary-color: #1a1a1a;
     --secondary-accent-color: #90d5ff;
+    --focus-color: #90d5ff;
+    --muted-text-color: #b9b9b9;
     --disabled-text-color: #484848;
+    --disabled-control-color: #8c8c8c;
+    --border-color: #6e6e6e;
     --white: white;
     --success-color: #2e7d32;
+    --success-text-color: #8fdc94;
     --error-color: #d32f2f;
+    --error-text-color: #ff9a9a;
+    --error-background-color: #3d2323;
+    --warning-text-color: #ffd37a;
+    --warning-background-color: #3b3220;
     --shadow-color: #202020;
+    /* type and space */
     --line-height: 1.4;
+    --font-size-small: 14px;
+    --font-size-body: 18px;
+    --font-size-large: 21px;
+    --font-size-story: 27px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 18px;
+    --radius-small: 6px;
+    --radius: 12px;
+    --touch-target: 44px;
 }
 
 @import url('https://fonts.googleapis.com/css2?family=Almendra:wght@400;700&display=swap');
@@ -19,20 +45,166 @@ body {
     font-family: 'Grenze';
     background-color: var(--background-color);
     color: var(--text-color);
+    font-size: var(--font-size-body);
 }
 
+/* ---- shared controls ---- */
+:focus-visible {
+    outline: 3px solid var(--focus-color);
+    outline-offset: 2px;
+}
+
+button, input, select, textarea {
+    font-family: inherit;
+    font-size: var(--font-size-body);
+    color: var(--text-color);
+}
+
+button {
+    min-height: 36px;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-small);
+    background-color: var(--hover-background-color);
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    background-color: var(--disabled-text-color);
+}
+
+button:disabled {
+    color: var(--disabled-control-color);
+    background-color: transparent;
+    border-color: var(--disabled-text-color);
+    cursor: not-allowed;
+}
+
+/* the main action of a form or card */
+button.primary, .settings-save-button, .small-modal-buttons button, .saved-games-new button, .saved-game button, .saved-games-confirm button {
+    background-color: var(--primary-accent-color);
+    border-color: var(--primary-accent-color);
+    color: var(--on-primary-color);
+    font-weight: bold;
+}
+
+button.primary:hover:not(:disabled), .settings-save-button:hover:not(:disabled), .small-modal-buttons button:hover:not(:disabled),
+.saved-games-new button:hover:not(:disabled), .saved-game button:hover:not(:disabled), .saved-games-confirm button:hover:not(:disabled) {
+    background-color: var(--primary-accent-color);
+    opacity: 0.88;
+}
+
+button.primary:disabled, .settings-save-button:disabled, .saved-games-new button:disabled {
+    background-color: transparent;
+    color: var(--disabled-control-color);
+    border-color: var(--disabled-text-color);
+    opacity: 1;
+}
+
+button.danger {
+    border-color: var(--error-text-color);
+    color: var(--error-text-color);
+    background-color: transparent;
+}
+
+input[type="text"], input[type="number"], select, textarea {
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2);
+    box-sizing: border-box;
+    border: 1px solid var(--primary-accent-color);
+    border-radius: 4px;
+    background-color: var(--hover-background-color);
+}
+
+input:disabled, select:disabled, textarea:disabled {
+    border-color: var(--disabled-text-color);
+    color: var(--disabled-control-color);
+}
+
+input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--primary-accent-color);
+}
+
+label {
+    overflow-wrap: anywhere;
+}
+
+fieldset {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-small);
+    margin: 0;
+}
+
+legend {
+    padding: 0 var(--space-2);
+    font-weight: bold;
+}
+
+.state-note {
+    color: var(--muted-text-color);
+}
+
+.state-error, [role="alert"].state-error {
+    color: var(--error-text-color);
+}
+
+.state-loading::before, .spinner {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: var(--space-2);
+    border: 3px solid var(--secondary-accent-color);
+    border-color: var(--secondary-accent-color) transparent var(--secondary-accent-color) transparent;
+    border-radius: 50%;
+    box-sizing: border-box;
+    vertical-align: -2px;
+    animation: spin 1s linear infinite;
+}
+
+.field-note {
+    color: var(--muted-text-color);
+    font-size: var(--font-size-small);
+}
+
+.notice {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-small);
+    background-color: var(--surface-color);
+}
+
+.notice-error {
+    border-color: var(--error-text-color);
+    background-color: var(--error-background-color);
+    color: var(--error-text-color);
+}
+
+.notice-warning {
+    border-color: var(--warning-text-color);
+    background-color: var(--warning-background-color);
+    color: var(--warning-text-color);
+}
+
+/* ---- the page ---- */
 .game-master {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     padding: 18px 180px;
     box-sizing: border-box;
+    gap: var(--space-2);
 }
 
 .top-app-bar {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-shrink: 0;
     font-size: 45px;
     font-weight: bold;
 }
@@ -41,7 +213,6 @@ body {
     flex: 3;
 }
 
-
 .top-app-bar-button-row {
     display: flex;
     justify-content: space-evenly;
@@ -49,6 +220,8 @@ body {
 }
 
 .top-app-bar-icon-button {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
   padding: 12px 12px;
   border: none;
   background: transparent;
@@ -60,12 +233,29 @@ body {
     background-color: var(--hover-background-color);
 }
 
+.story-row {
+    flex: 5;
+    display: flex;
+    min-height: 0;
+    gap: var(--space-3);
+}
+
 .canvas {
     flex: 5;
+    min-width: 0;
     overflow-y: auto;
     line-height: var(--line-height);
     white-space: pre-wrap;
-    font-size: 27px;
+    font-size: var(--font-size-story);
+}
+
+.canvas-empty {
+    color: var(--muted-text-color);
+    margin: 0;
+}
+
+.canvas-message {
+    cursor: pointer;
 }
 
 .canvas-message:hover {
@@ -73,6 +263,10 @@ body {
     text-decoration-style: dashed;
     text-decoration-color: var(--primary-accent-color);
     text-decoration-thickness: 2px;
+}
+
+.canvas-message[data-role="user"] {
+    color: var(--secondary-accent-color);
 }
 
 .canvas::-webkit-scrollbar {
@@ -86,6 +280,16 @@ body {
     height: 36px;
 }
 
+.turn-extras {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 var(--space-3);
+    font-size: var(--font-size-body);
+    white-space: normal;
+}
+
 .canvas-message-edit-area, .user-input-area {
     border: 2px solid var(--primary-accent-color);
     border-radius: 12px;
@@ -93,10 +297,16 @@ body {
     flex-direction: column;
     align-items: end;
     padding: 6px 6px;
+    flex-shrink: 0;
+}
+
+.canvas-message-edit-area:focus-within, .user-input-area:focus-within {
+    border-color: var(--focus-color);
+    box-shadow: 0 0 0 2px var(--focus-color);
 }
 
 .canvas-message-edit, .user-input {
-    font-size: 27px;
+    font-size: var(--font-size-story);
     line-height: var(--line-height);
     min-height: 24px;
     overflow-y: auto;
@@ -109,10 +319,10 @@ body {
     border: none;
 }
 
-.canvas-message-edit:focus, .user-input:focus {
+.canvas-message-edit:focus, .user-input:focus,
+.canvas-message-edit:focus-visible, .user-input:focus-visible {
     outline: none;
 }
-
 
 .canvas-message-edit {
     max-height: 360px;
@@ -132,21 +342,11 @@ body {
     align-items: center;
     display: flex;
     width: 100%;
-    font-size: 21px;
+    font-size: var(--font-size-large);
 }
 
 .game-state span {
     padding: 0px 18px;
-}
-
-.game-state-input {
-    color: var(--text-color);
-    font-family: 'Grenze';
-    font-size: 21px;
-    width: 30%;
-    outline: none;
-    background: var(--hover-background-color);
-    border: none;
 }
 
 .canvas-input-icons, .user-input-icons {
@@ -165,6 +365,8 @@ body {
 }
 
 .user-input-icon-button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
     background: transparent;
     padding: 12px 12px;
     border: none;
@@ -182,6 +384,125 @@ body {
     cursor: not-allowed;
 }
 
+/* ---- the strip above the input: pending changes, location and time, summary ---- */
+.chip-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+}
+
+.chip-strip:empty {
+    display: none;
+}
+
+.world-chip {
+    min-height: 32px;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--secondary-accent-color);
+    border-radius: 16px;
+    background-color: var(--surface-color);
+    color: var(--secondary-accent-color);
+}
+
+.summary-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-small);
+    background-color: var(--surface-color);
+    font-size: var(--font-size-small);
+}
+
+.summary-banner-failed {
+    border-color: var(--error-text-color);
+    color: var(--error-text-color);
+}
+
+/* the world update chip under a reply: its parts are plain spans with a button inside */
+.turn-extras > span[role="status"] {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    color: var(--muted-text-color);
+    font-size: var(--font-size-small);
+}
+
+/* ---- world panel ---- */
+.world-panel {
+    width: 280px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--space-3);
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background-color: var(--surface-color);
+    font-size: var(--font-size-body);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.world-panel > button {
+    align-self: flex-start;
+}
+
+.game-state-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    font-size: var(--font-size-large);
+}
+
+.game-state-form label, .game-state-form fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.game-state-form .check-row, .game-state-form fieldset label {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* ---- ollama banner ---- */
+.ollama-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-shrink: 0; /* the canvas gives up the space, so the page never scrolls */
+    padding: 8px 14px;
+    border: 2px solid var(--primary-accent-color);
+    border-radius: 12px;
+    background-color: var(--warning-background-color);
+    font-size: 20px;
+}
+
+.ollama-banner-retry {
+    padding: 4px 14px;
+    border: 2px solid var(--primary-accent-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.ollama-banner-retry:hover:not(:disabled) {
+    background-color: var(--hover-background-color);
+}
+
+/* ---- modals ---- */
 .notification-toast {
     position: fixed;
     bottom: 20px;
@@ -192,7 +513,6 @@ body {
     font-weight: bold;
     z-index: 1000;
     box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-    animation: slideIn 0.3s ease-out;
 }
 
 .notification-toast.success {
@@ -216,11 +536,13 @@ body {
   z-index: 1000;
 }
 
-.small-modal {
+.small-modal, .confirm-dialog {
   background-color: var(--background-color);
   padding: 18px;
   border-radius: 12px;
   width: 360px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
   box-shadow: 0 4px 6px rgba(0,0,0,0.3);
   display: flex;
   flex-direction: column;
@@ -232,89 +554,82 @@ body {
   margin-bottom: 0;
 }
 
-.small-modal input {
-  font-size: 15px;
-  padding: 6px;
-  border-radius: 4px;
-  border: 1px solid var(--primary-accent-color);
-  background-color: var(--hover-background-color);
-  color: var(--text-color);
+.confirm-dialog {
+  border: 1px solid var(--border-color);
 }
 
-.small-modal-buttons {
+.confirm-dialog p {
+  margin: 0;
+}
+
+.confirm-dialog-buttons, .small-modal-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 18px;
 }
 
-.small-modal-buttons button {
-  padding: 6px 18px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  background-color: var(--primary-accent-color);
-  color: var(--text-color);
-  font-weight: bold;
-  font-size: 15px;
-  font-family: "Grenze";
-}
-
-.small-modal-buttons button:hover {
-  opacity: 0.9;
-}
-
 .large-modal {
-    overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: var(--space-3);
     background-color: var(--background-color);
+    border: 1px solid var(--border-color);
     width: 85%;
     height: 85%;
     border-radius: 18px;
     padding: 18px 18px;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 
 .close-large-modal {
     display: flex;
-    justify-content: end
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
 }
 
-.close-large-modal span {
-    margin-right: auto;
-    margin-left: auto;
+.modal-title {
+    margin: 0;
     color: var(--text-color);
     font-size: 33px;
 }
 
-.large-modal input {
-  font-size: 21px;
-  padding: 6px;
-  border-radius: 4px;
-  border: 1px solid var(--primary-accent-color);
-  background-color: var(--hover-background-color);
-  color: var(--text-color);
+.modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--space-1);
 }
 
-.large-modal input:disabled {
-  border-color: var(--hover-background-color);
+.modal-body > * {
+    flex-shrink: 0;
+}
+
+.modal-body > .cards-grid {
+    flex-shrink: 1;
+    min-height: 0;
 }
 
 .cards-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    overflow-y: scroll;
+    align-content: start;
+    overflow-y: auto;
     overflow-wrap: anywhere;
     gap: 18px;
     box-sizing: border-box;
 }
 
-.cards-grid::-webkit-scrollbar {
+.cards-grid::-webkit-scrollbar, .modal-body::-webkit-scrollbar {
     background-color: transparent;
     width: 12px;
 }
 
-.cards-grid::-webkit-scrollbar-thumb {
+.cards-grid::-webkit-scrollbar-thumb, .modal-body::-webkit-scrollbar-thumb {
     background-color: var(--primary-accent-color);
     border-radius: 12px;
     height: 36px;
@@ -328,19 +643,16 @@ body {
     border-radius: 12px;
     background-color: var(--hover-background-color);
     color: var(--text-color);
-    z-index: 200;
     box-shadow: var(--shadow-color) 3px 3px;
+    min-width: 0;
+}
+
+.plot-point-form, .quest-card.quest-edit {
+    grid-column: span 2;
 }
 
 .card-description {
-    font-size: 21px;
-}
-
-.card-icon-button-row {
-    display: flex;
-    width: 100%;
-    justify-content: end;
-    gap: 12px;
+    font-size: var(--font-size-large);
 }
 
 .card-icon-button {
@@ -357,83 +669,71 @@ body {
 }
 
 .plot-point-triggers {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    overflow-y: scroll;
-    gap: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
     margin-top: auto;
 }
 
-.plot-point-triggers::-webkit-scrollbar {
-    display: none;
-}
-
 .plot-point-trigger {
-    text-align: center;
-    text-overflow: ellipsis;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: 100%;
     overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
     background-color: var(--text-color);
     border-radius: 12px;
-    padding: 1px 6px;
-    color: var(--hover-background-color);
-    font-size: 15px;
+    padding: 1px 6px 1px 10px;
+    color: var(--background-color);
+    font-size: var(--font-size-small);
+}
+
+.plot-point-trigger button {
+    min-height: 24px;
+    min-width: 24px;
+    padding: 0 var(--space-1);
+    margin-left: var(--space-1);
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--background-color);
+    font-size: var(--font-size-small);
+    font-weight: bold;
+}
+
+.plot-point-trigger button:hover:not(:disabled) {
+    background-color: var(--border-color);
+    color: var(--white);
 }
 
 .plot-point-card textarea, .quest-card textarea {
-    font-size: 21px;
+    font-size: var(--font-size-large);
     line-height: var(--line-height);
-    min-height: 24px;
+    min-height: 72px;
     overflow-y: auto;
-    font-family: 'Grenze';
-    background: transparent;
-    color: var(--text-color);
-    padding: 6px 6px;
     width: 100%;
-    resize: none;
-    border: none;
-    outline: 1px solid var(--primary-accent-color);
-}
-
-.plot-point-card textarea:focus {
-    outline: 1px solid var(--primary-accent-color);
+    resize: vertical;
 }
 
 .plot-point-card input, .quest-card input {
-  font-size: 15px;
-  padding: 6px;
-  border-radius: 4px;
-  border: 1px solid var(--primary-accent-color);
-  background-color: var(--hover-background-color);
-  color: var(--text-color);
-  font-family: "Grenze";
-}
-
-.quest-card input {
-    font-size: 21px;
+    font-size: var(--font-size-body);
 }
 
 .quest-name {
-    font-size: 21px;
+    font-size: var(--font-size-large);
     font-weight: bold;
     text-align: center;
     text-decoration: underline;
 }
 
-.quest-status {
-    margin-right: auto;
-    color: var(--white);
-    background-color: var(--hover-background-color);
-    font-family: "Grenze";
-    font-size: 15px;
+.quest-finished, .quest-completed {
+    color: var(--success-text-color);
 }
 
-.quest-finished {
-    color: var(--success-color);
-}
-
-.quest-inactive {
-    color: var(--error-color);
+.quest-inactive, .quest-failed {
+    color: var(--error-text-color);
 }
 
 .quest-active {
@@ -443,122 +743,204 @@ body {
 .quest-objectives-list {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: var(--space-3);
 }
 
 .quest-objective {
     display: flex;
-    gap: 18px;
+    gap: var(--space-2);
 }
 
 .quest-objective .name-input {
-    font-size: 15px;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+}
+
+/* plot point editors */
+.plot-point-toolbar, .plot-point-badges, .plot-point-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.plot-point-toolbar {
+    color: var(--text-color);
+}
+
+.plot-point-actions {
+    margin-top: auto;
+}
+
+.plot-point-badge {
+    display: inline-block;
+    border: 1px solid var(--primary-accent-color);
+    border-radius: 12px;
+    padding: 0 8px;
+    font-size: var(--font-size-small);
+    color: var(--text-color);
+}
+
+.plot-point-form label, .plot-point-form fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.plot-point-form input[type="checkbox"] {
+    flex: none;
+}
+
+.plot-point-form .check-row, .plot-point-form label:has(> input[type="checkbox"]) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.list-field-add {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.list-field-add input {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ---- settings ---- */
+.settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
 }
 
 .settings-ollama {
     display: flex;
     gap: 18px;
     justify-content: center;
+    align-items: center;
     align-self: center;
-    width: 50%;
+    width: 60%;
 }
 
 .settings-ollama span {
-    font-size: 21px;
+    font-size: var(--font-size-body);
     text-align: end;
     flex: 1;
 }
 
-.settings-ollama select {
+.settings-ollama select, .settings-ollama input {
     flex: 1;
-    color: var(--white);
-    background-color: var(--hover-background-color);
-    font-family: "Grenze";
-    font-size: 15px;
+    min-width: 0;
 }
 
-.settings-ollama input {
-    flex: 1;
-    font-size: 15px;
-    padding: 6px;
-    border-radius: 4px;
-    border: 1px solid var(--primary-accent-color);
-    background-color: var(--hover-background-color);
-    color: var(--text-color);
+.settings-section [role="alert"] {
+    align-self: center;
+    width: 60%;
+    box-sizing: border-box;
+    color: var(--error-text-color);
+}
+
+.settings-section > span[role="alert"] {
+    font-size: var(--font-size-small);
+}
+
+.settings-section input[aria-invalid="true"] {
+    border-color: var(--error-text-color);
+    border-width: 2px;
 }
 
 .summary-label span {
-    font-size: 21px;
+    font-size: var(--font-size-large);
     margin-right: 18px;
-}
-
-.summary-label button {
-    margin-left: 18px;
-    width: 10%;
 }
 
 .summary-label {
     display: flex;
     justify-content: center;
-}
-
-.settings-instructions-div {
-    display: flex;
-    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-3);
 }
 
 .settings-system-instructions {
     width: 80%;
     min-height: 210px;
     align-self: center;
-    font-size: 21px;
+    font-size: var(--font-size-large);
     line-height: var(--line-height);
-    font-family: 'Grenze';
     background: transparent;
-    color: var(--text-color);
     padding: 6px 6px;
-    resize: none;
-    border: none;
-    outline: 1px solid var(--primary-accent-color);
-}
-
-.settings-system-instructions:focus {
-    outline: 1px solid var(--primary-accent-color);
-}
-
-.settings-system-instructions:disabled {
-    outline: none;
+    box-sizing: border-box;
+    resize: vertical;
 }
 
 .settings-save-button {
   padding: 6px 18px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  background-color: var(--primary-accent-color);
-  color: var(--text-color);
-  font-size: 15px;
-  font-family: "Grenze";
-  width: 5%;
   align-self: center;
+  min-width: 96px;
 }
 
-.settings-save-button:hover {
-    opacity: 0.9;
+/* ---- the summary editor ---- */
+.summary-chapter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background-color: var(--surface-color);
+    list-style: none;
 }
 
+.summary-chapter .settings-system-instructions {
+    width: 100%;
+    min-height: 96px;
+}
+
+.summary-chapter .settings-save-button {
+    align-self: flex-start;
+}
+
+[aria-label="Chapters"] {
+    padding: 0;
+    margin: 0;
+}
+
+[aria-label="Pending summary"] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 2px solid var(--primary-accent-color);
+    border-radius: var(--radius);
+}
+
+[aria-label="Pending summary"] h3 {
+    margin: 0;
+}
+
+[aria-label="Pending summary"] .settings-system-instructions {
+    width: 100%;
+}
+
+/* ---- loading indicator while a reply is written ---- */
 .loading-indicator {
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 180px;
+    height: 100px;
     width: 100%;
+    flex-shrink: 0;
     position: relative;
     background: none;
     border: none;
     padding: 0;
     cursor: pointer;
+}
+
+.loading-indicator:hover:not(:disabled) {
+    background: none;
 }
 
 .loading-indicator-stop-icon {
@@ -574,7 +956,7 @@ body {
     height: 0;
     margin: 8px;
     box-sizing: border-box;
-    border: 48px solid var(--secondary-accent-color);
+    border: 32px solid var(--secondary-accent-color);
     border-color: var(--secondary-accent-color) transparent var(--secondary-accent-color) transparent;
     animation: loading-indicator 1.2s infinite;
 }
@@ -592,6 +974,12 @@ body {
         transform: rotate(720deg);
     }
 }
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ---- saved games ---- */
 .saved-games-list {
   display: flex;
   flex-direction: column;
@@ -622,92 +1010,299 @@ body {
 
 .saved-game-name {
   flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .saved-game-name small {
   display: block;
-  opacity: 0.7;
+  color: var(--muted-text-color);
 }
 
 .saved-game button, .saved-games-new button, .saved-games-confirm button {
   padding: 4px 10px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  background-color: var(--primary-accent-color);
-  color: var(--text-color);
-  font-weight: bold;
-  font-family: "Grenze";
 }
 
-.saved-games-new button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.ollama-banner {
+/* ---- proposals (review inbox and under a reply) ---- */
+.proposal-list {
     display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: 640px;
+}
+
+.proposal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background-color: var(--surface-color);
+    font-size: var(--font-size-body);
+}
+
+.proposal-group {
+    border: 2px solid var(--secondary-accent-color);
+}
+
+.proposal-stale {
+    border-style: dashed;
+    color: var(--muted-text-color);
+}
+
+.proposal-declined {
+    padding: var(--space-1) var(--space-3);
+    color: var(--muted-text-color);
+    font-style: italic;
+}
+
+.proposal-labels, .proposal-buttons {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    flex-shrink: 0; /* the canvas gives up the space, so the page never scrolls */
-    margin-bottom: 12px;
-    padding: 8px 14px;
-    border: 2px solid var(--primary-accent-color);
-    border-radius: 12px;
-    font-size: 20px;
+    gap: var(--space-2);
 }
 
-.ollama-banner-retry {
-    padding: 4px 14px;
-    border: 2px solid var(--primary-accent-color);
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-color);
-    font-family: inherit;
-    font-size: inherit;
-    cursor: pointer;
-}
-
-.ollama-banner-retry:hover:not(:disabled) {
-    background-color: var(--hover-background-color);
-}
-
-/* Plot point editors (V2-S3): plain layout; polish is V2-S11. */
-.plot-point-toolbar, .plot-point-badges, .plot-point-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.plot-point-toolbar { color: var(--text-color); }
-.plot-point-badge { border: 1px solid var(--primary-accent-color); border-radius: 12px; padding: 0 8px; font-size: 14px; }
-.plot-point-form label, .plot-point-form fieldset { display: flex; flex-direction: column; gap: 4px; }
-.plot-point-form input[type="checkbox"] { width: auto; }
-.plot-point-trigger button { margin-left: 6px; }
-
-/* V2-S4: plain world panel and location/time chip; styling polish comes with V2-S11 */
-.story-row {
-    flex: 5;
-    display: flex;
-    min-height: 0;
-    gap: 12px;
-}
-
-.world-panel {
-    width: 280px;
-    flex: none;
+.proposal-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    font-size: 18px;
-    overflow-y: auto;
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
 }
 
-.world-chip {
-    align-self: flex-start;
-    margin: 6px 0;
+.proposal-kinds {
+    color: var(--muted-text-color);
+    font-size: var(--font-size-small);
 }
 
-.game-state-form {
+.proposal-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 var(--space-2);
+    font-size: var(--font-size-small);
+}
+
+.proposal-rows li {
+    padding: 2px 0;
+}
+
+/* ---- change log ---- */
+.change-log {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    font-size: 21px;
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.change-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background-color: var(--surface-color);
+    overflow-wrap: anywhere;
+}
+
+.change-row ul {
+    margin: 0;
+    padding-left: var(--space-4);
+}
+
+.change-row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--muted-text-color);
+    font-size: var(--font-size-small);
+}
+
+.change-row [role="note"] {
+    color: var(--warning-text-color);
+    font-size: var(--font-size-small);
+}
+
+/* ---- prompt preview ---- */
+.prompt-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.prompt-preview section {
+    padding: var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background-color: var(--surface-color);
+}
+
+.prompt-preview h3 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-body);
+}
+
+.prompt-preview ul {
+    margin: 0 0 var(--space-2);
+    padding-left: var(--space-4);
+    font-size: var(--font-size-small);
+}
+
+.prompt-preview pre {
+    margin: 0;
+    padding: var(--space-2);
+    border-radius: 4px;
+    background-color: var(--background-color);
+    font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+    font-size: var(--font-size-small);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.prompt-preview p {
+    margin: 0;
+}
+
+/* ---- tablet: less side padding ---- */
+@media (max-width: 1100px) {
+    .game-master {
+        padding: 12px 24px;
+    }
+
+    .cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* ---- phone: one breakpoint, 700px (V2_UI §3) ---- */
+@media (max-width: 700px) {
+    .game-master {
+        padding: var(--space-2) var(--space-3);
+        gap: var(--space-2);
+    }
+
+    /* top bar: the title above a two-row grid of icons, each a 44px target */
+    .top-app-bar {
+        flex-direction: column;
+        align-items: stretch;
+        font-size: 28px;
+    }
+
+    .top-app-bar-button-row {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        justify-items: stretch;
+    }
+
+    .top-app-bar-icon-button {
+        padding: var(--space-2);
+        font-size: 12px;
+    }
+
+    .canvas, .canvas-message-edit, .user-input {
+        font-size: 20px;
+    }
+
+    .user-input-icons {
+        width: 100%;
+        justify-content: space-between;
+        gap: 0;
+    }
+
+    .game-state span {
+        padding: 0;
+    }
+
+    /* the world panel gives way to the location and time chip */
+    .world-panel {
+        display: none;
+    }
+
+    button, .world-chip {
+        min-height: var(--touch-target);
+    }
+
+    .plot-point-trigger button {
+        min-height: 32px;
+        min-width: 32px;
+    }
+
+    /* large modals: full screen, one column */
+    .large-modal {
+        width: 100%;
+        height: 100%;
+        border-radius: 0;
+        border: none;
+        padding: var(--space-3);
+    }
+
+    .modal-title {
+        font-size: 24px;
+    }
+
+    .cards-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .plot-point-form, .quest-card.quest-edit {
+        grid-column: auto;
+    }
+
+    .settings-ollama {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-1);
+        width: 100%;
+    }
+
+    .settings-ollama span {
+        text-align: start;
+    }
+
+    .settings-section [role="alert"] {
+        width: 100%;
+    }
+
+    .settings-system-instructions {
+        width: 100%;
+    }
+
+    .quest-objective {
+        flex-wrap: wrap;
+    }
+
+    .proposal-buttons button {
+        flex: 1;
+    }
+
+    .small-modal, .confirm-dialog {
+        width: calc(100vw - 32px);
+    }
+
+    .saved-game {
+        flex-wrap: wrap;
+    }
+
+    .ollama-banner {
+        flex-direction: column;
+        align-items: stretch;
+        font-size: 16px;
+    }
+}
+
+/* people who ask for less motion get none */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }

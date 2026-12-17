@@ -39,9 +39,11 @@ export function CardIconButton({ icon, onClick }) {
 
     return (
         <button
+            type='button'
             className='card-icon-button'
             onClick={onClick}
             title={getToolTip()}
+            aria-label={getToolTip()}
         >
             <FontAwesomeIcon icon={getIcon()} size='1x' />
         </button>

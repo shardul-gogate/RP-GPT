@@ -35,7 +35,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
 
   return (
     <ModalShell label="Settings" onClose={closeModal}>
-      <div className='settings-ollama'>
+      <label className='settings-ollama'>
         <span>Select Model: </span>
         <select value={ollamaModel} onChange={(e) => setOllamaModel(e.target.value)}>
           {
@@ -44,7 +44,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             ))
           }
         </select>
-      </div>
+      </label>
       <fieldset className="settings-section">
         <legend>Story</legend>
         <label className='settings-ollama'>
@@ -104,7 +104,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
       </fieldset>
       <fieldset className="settings-section">
         <legend>Summary</legend>
-        <div className='settings-ollama'>
+        <label className='settings-ollama'>
           <span>Select Summary Model: </span>
           <select value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
             <option value="">Same as the story model</option>
@@ -114,7 +114,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
               ))
             }
           </select>
-        </div>
+        </label>
         <label className='settings-ollama'>
           <span>Summarize when the recent story passes this share of the context budget (recentShare): </span>
           <input type="text" inputMode="decimal" value={fields.recentShare} aria-invalid={errors.recentShare ? true : undefined} aria-describedby={errors.recentShare ? 'err-recentShare' : undefined} onChange={(e) => setField('recentShare', e.target.value)} />
@@ -132,6 +132,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
         value={systemInstructions}
         onChange={(e) => setSystemInstructions(e.target.value)}
         placeholder='System Instructions'
+          aria-label='System instructions'
       />
       <textarea
         className='settings-system-instructions'
@@ -139,8 +140,9 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
         value={summaryInstructions}
         onChange={(e) => setSummaryInstructions(e.target.value)}
         placeholder='Summary Instructions'
+          aria-label='Summary instructions'
       />
-      <div className='settings-ollama'>
+      <label className='settings-ollama'>
         <span>temperature: </span>
         <input
           type="number"
@@ -149,8 +151,8 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             { ...options, temperature: parseFloat(e.target.value) }
           )}
         />
-      </div>
-      <div className='settings-ollama'>
+      </label>
+      <label className='settings-ollama'>
         <span>top-p: </span>
         <input
           type="number"
@@ -159,8 +161,8 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             { ...options, top_p: parseFloat(e.target.value) }
           )}
         />
-      </div>
-      <div className='settings-ollama'>
+      </label>
+      <label className='settings-ollama'>
         <span>top-k: </span>
         <input
           type="number"
@@ -169,8 +171,8 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             { ...options, top_k: parseInt(e.target.value) }
           )}
         />
-      </div>
-      <div className='settings-ollama'>
+      </label>
+      <label className='settings-ollama'>
         <span>num_predict: </span>
         <input
           type="number"
@@ -179,8 +181,8 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             { ...options, num_predict: parseInt(e.target.value) }
           )}
         />
-      </div>
-      <div className='settings-ollama'>
+      </label>
+      <label className='settings-ollama'>
         <span>repeat_penalty: </span>
         <input
           type="number"
@@ -189,8 +191,8 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             { ...options, repeat_penalty: parseFloat(e.target.value) }
           )}
         />
-      </div>
-      <div className='settings-ollama'>
+      </label>
+      <label className='settings-ollama'>
         <span>repeat_last_n: </span>
         <input
           type="number"
@@ -199,8 +201,8 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             { ...options, repeat_last_n: parseInt(e.target.value) }
           )}
         />
-      </div>
-      <div className='settings-ollama'>
+      </label>
+      <label className='settings-ollama'>
         <span>num_ctx: </span>
         <input
           type="number"
@@ -209,7 +211,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             { ...options, num_ctx: parseInt(e.target.value) }
           )}
         />
-      </div>
+      </label>
       <button className='settings-save-button' onClick={handleSave} disabled={invalid}>Save</button>
     </ModalShell>
   );

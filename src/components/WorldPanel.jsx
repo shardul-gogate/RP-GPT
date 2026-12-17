@@ -12,10 +12,10 @@ export function WorldPanel ({ gameState, status = "ready", refreshFailed = false
   return (
     <aside className="world-panel" aria-label="World">
       <button onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>{collapsed ? "Show world" : "Hide world"}</button>
-      {!collapsed && status === "loading" && <span>Loading the world…</span>}
+      {!collapsed && status === "loading" && <span className="state-note state-loading">Loading the world…</span>}
       {!collapsed && status === "error" && (
         <>
-          <span role="alert">Could not load the world</span>
+          <span role="alert" className="state-note state-error">Could not load the world</span>
           <button onClick={onRetry}>Retry</button>
         </>
       )}
@@ -27,7 +27,7 @@ export function WorldPanel ({ gameState, status = "ready", refreshFailed = false
           <span>Location: {nameOf(plotPoints, gameState.currentLocationId) || "No location yet"}</span>
           <span>Present: {present.length ? present.join(", ") : "Nobody"}</span>
           <span>Active quests: {active.length ? active.map((q) => q.name).join(", ") : "None"}</span>
-          {refreshFailed && <span role="alert">Could not refresh the world</span>}
+          {refreshFailed && <span role="alert" className="state-note state-error">Could not refresh the world</span>}
           <button onClick={onEdit}>Edit</button>
         </>
       )}

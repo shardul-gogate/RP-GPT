@@ -38,7 +38,7 @@ export default function QuestsModal ({ closeModal, quests, saveQuest, deleteQues
         {editing?.isNew && (
           <EditQuestCard key={editing.quest.id} quest={editing.quest} onSave={handleSave} onCancel={() => setEditing(null)} />
         )}
-        {visible.length === 0 && !editing && <span>No quests. Add one.</span>}
+        {visible.length === 0 && !editing && <span className="state-note">No quests. Add one.</span>}
         {visible.map((quest) => (
           editing && !editing.isNew && editing.quest.id === quest.id ? (
             <EditQuestCard key={quest.id} quest={quest} onSave={handleSave} onCancel={() => setEditing(null)} />
@@ -91,7 +91,7 @@ function EditQuestCard ({ quest, onSave, onCancel }) {
   const valid = name.trim() !== "" && objectives.every((o) => o.text.trim() !== "")
 
   return (
-    <div className="quest-card">
+    <div className="quest-card quest-edit">
       <label>
         State
         <select aria-label="Quest state" value={state} onChange={(e) => setState(e.target.value)}>

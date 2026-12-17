@@ -90,7 +90,7 @@ export default function SummaryModal ({ chapters, turns, pending, run, busy = fa
         <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onSummarizeNow}>Summarize now</button>
         <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onMerge}>Merge older chapters</button>
       </div>
-      {chapters.length === 0 ? <p>No chapters yet.</p> : (
+      {chapters.length === 0 ? <p className="state-note">No chapters yet.</p> : (
         <ul aria-label="Chapters">
           {chapters.map((c, i) => <ChapterEditor key={`${c.id}:${c.rev}`} chapter={c} number={i + 1} turns={turns} onSave={onEditChapter} />)}
         </ul>

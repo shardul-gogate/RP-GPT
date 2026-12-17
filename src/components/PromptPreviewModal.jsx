@@ -7,19 +7,19 @@ export default function PromptPreviewModal ({ closeModal, context, streaming = f
   return (
     <ModalShell label="Prompt preview" title="Prompt Preview" onClose={closeModal}>
       {context.empty ? (
-        <p>Type a message to see the prompt.</p>
+        <p className="state-note">Type a message to see the prompt.</p>
       ) : (
         <div className="prompt-preview">
-          {streaming && <p>This prompt includes the reply being written.</p>}
+          {streaming && <p className="notice">This prompt includes the reply being written.</p>}
           {pendingSummary && (
-            <p role="status">
+            <p role="status" className="notice">
               {pendingSummary.kind === "draft" ? `Turns ${pendingSummary.from} to ${pendingSummary.to}` : `Chapters ${pendingSummary.from} to ${pendingSummary.to}`} are waiting for a summary to be accepted. They stay in the prompt until then.
             </p>
           )}
           {budget.estimatedTokens > budget.numCtx && (
-            <p role="status">Warning: about {budget.estimatedTokens} tokens is more than num_ctx ({budget.numCtx}). The model may lose the start of the prompt.</p>
+            <p role="status" className="notice notice-warning">Warning: about {budget.estimatedTokens} tokens is more than num_ctx ({budget.numCtx}). The model may lose the start of the prompt.</p>
           )}
-          {context.refused && <p role="alert" className="prompt-preview-refused">{context.refused}</p>}
+          {context.refused && <p role="alert" className="notice notice-error prompt-preview-refused">{context.refused}</p>}
           {context.sections.map((s) => (
             <section key={s.key} aria-label={s.label}>
               <h3>{s.label} ({s.words} words, {s.policy})</h3>

@@ -74,9 +74,9 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
         )}
 
         <div className="saved-games-list">
-          {saves === null && <p>Loading saves...</p>}
-          {listFailed && <p>Could not load saves.</p>}
-          {saves && saves.length === 0 && !listFailed && <p>No saved games yet.</p>}
+          {saves === null && <p className="state-note state-loading">Loading saves...</p>}
+          {listFailed && <p className="state-note state-error">Could not load saves.</p>}
+          {saves && saves.length === 0 && !listFailed && <p className="state-note">No saved games yet.</p>}
           {saves && saves.map((save) => (
             <div className="saved-game" key={save.name}>
               {renaming && renaming.name === save.name ? (

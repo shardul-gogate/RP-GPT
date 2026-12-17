@@ -36,14 +36,14 @@ export default function ChangesModal ({ closeModal, entries, status, refetch, un
           {Object.entries(FileLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </div>
-      {status === "loading" && <span>Loading changes…</span>}
+      {status === "loading" && <span className="state-note state-loading">Loading changes…</span>}
       {status === "error" && (
         <>
-          <span role="alert">Could not load the changes</span>
+          <span role="alert" className="state-note state-error">Could not load the changes</span>
           <button onClick={refetch}>Retry</button>
         </>
       )}
-      {status === "ready" && rows.length === 0 && <span>No changes yet.</span>}
+      {status === "ready" && rows.length === 0 && <span className="state-note">No changes yet.</span>}
       {status === "ready" && (
         <ul className="change-log" aria-label="Change log">
           {rows.map((row) => <ChangeLogRow key={row.entries[0].id} row={row} {...rowFlags(row, entries, turnIds)} busy={busy} onUndo={() => handleUndo(row)} />)}

@@ -30,7 +30,8 @@ export default function Canvas({ turns, onEditTurn, renderAfter }) {
   }, [turns])
 
   return (
-    <div className="canvas">
+    <div className="canvas" role="region" aria-label="Story">
+      {turns.length === 0 && <p className="canvas-empty">Describe your first action below.</p>}
       {
         turns.map((turn) => (
           editingId === turn.id ? (
@@ -47,7 +48,11 @@ export default function Canvas({ turns, onEditTurn, renderAfter }) {
                 className="canvas-message"
                 data-turn-id={turn.id}
                 data-role={turn.role}
+                role="button"
+                tabIndex={0}
+                title="Edit this turn"
                 onClick={() => handleStartEdit(turn.id, turn.text)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleStartEdit(turn.id, turn.text); } }}
               >
                 {turn.text}{' '}
               </span>

@@ -18,14 +18,14 @@ export default function ReviewModal({ closeModal, proposals, status, refetch, bu
         <span role="status">{count === 1 ? "1 pending change" : `${count} pending changes`}</span>
         <button disabled={busy || count === 0} onClick={onAcceptAll}>Accept all</button>
       </div>
-      {status === "loading" && <span>Loading proposals…</span>}
+      {status === "loading" && <span className="state-note state-loading">Loading proposals…</span>}
       {status === "error" && (
         <>
-          <span role="alert">Could not load the proposals</span>
+          <span role="alert" className="state-note state-error">Could not load the proposals</span>
           <button onClick={refetch}>Retry</button>
         </>
       )}
-      {status === "ready" && proposals.length === 0 && <span>Nothing to review.</span>}
+      {status === "ready" && proposals.length === 0 && <span className="state-note">Nothing to review.</span>}
       {status === "ready" && turnIds.map((turnId) => (
         <section key={turnId} aria-label={`From: ${turnPreview(turns, turnId)}`}>
           <h2>From: {turnPreview(turns, turnId)}</h2>

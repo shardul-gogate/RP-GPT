@@ -58,7 +58,7 @@ export default function PlotPointsModal ({ closeModal, plotPoints, savePlotPoint
         {editing?.isNew && (
           <EditPlotPointCard key={editing.item.id} plotPoint={editing.item} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
         )}
-        {visible.length === 0 && !editing && <span>No items. Add a Character, Location or Story Byte.</span>}
+        {visible.length === 0 && !editing && <span className="state-note">No items. Add a Character, Location or Story Byte.</span>}
         {visible.map((plotPoint) => (
           editing && !editing.isNew && editing.item.id === plotPoint.id ? (
             <EditPlotPointCard key={plotPoint.id} plotPoint={plotPoint} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />

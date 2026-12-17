@@ -10,6 +10,7 @@ import { usePlotPoints } from "./hooks/usePlotPoints";
 import { useFullSave } from "./hooks/useFullSave";
 import { useSummary } from "./hooks/useSummary";
 import TopAppBar from "./components/TopAppBar";
+import StoryLayout from "./components/StoryLayout";
 import { useSmallModal } from "./hooks/useSmallModal";
 import { useLargeModal } from "./hooks/useLargeModal";
 import SavedGamesModal from "./components/SavedGamesModal";
@@ -394,19 +395,23 @@ export default function GameMaster() {
 
   return (
     <>
-      <div className="game-master">
-        <OllamaBanner {...ollamaStatus} onRetry={ollamaStatus.recheck} />
-        <TopAppBar
-          saveHistory={() => saveHistory(turns)}
-          openSmallModal={openSmallModal}
-          openLargeModal={openLargeModal}
-        />
-        <div className="story-row">
+      <StoryLayout
+        banner={<OllamaBanner {...ollamaStatus} onRetry={ollamaStatus.recheck} />}
+        topBar={
+          <TopAppBar
+            saveHistory={() => saveHistory(turns)}
+            openSmallModal={openSmallModal}
+            openLargeModal={openLargeModal}
+          />
+        }
+        story={
           <Canvas
             turns={turns}
             onEditTurn={(id, newValue) => setTurns((prev) => editTurn(prev, id, newValue))}
             renderAfter={renderTurnExtras}
           />
+        }
+        side={
           <WorldPanel
             gameState={gameState}
             status={gameStateStatus}
@@ -416,11 +421,15 @@ export default function GameMaster() {
             quests={quests}
             onEdit={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)}
           />
-        </div>
-        <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
-        <SummaryBanner pending={pendingSum} run={summaryDraft.run} onOpen={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} onRetry={handleRetrySummary} />
-        <PendingChip count={pendingCount(worldProposals)} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
-        {
+        }
+        strip={
+          <>
+            <PendingChip count={pendingCount(worldProposals)} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
+            <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
+            <SummaryBanner pending={pendingSum} run={summaryDraft.run} onOpen={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} onRetry={handleRetrySummary} />
+          </>
+        }
+        input={
           loading ?
           <LoadingIndicator onStop={stopGeneration} />
           :
@@ -434,7 +443,7 @@ export default function GameMaster() {
             continueChat={handleContinue}
           />
         }
-      </div>
+      />
       {isSmallModalOpen && <SavedGamesModal smallModalTypeEnum={smallModalTypeEnum} listGames={listGames} renameGame={renameGame} deleteGame={deleteGame} onConfirm={handleSaveSmallModal} onCancel={handleCancelSmallModal} />}
       {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.PLOT_POINTS &&

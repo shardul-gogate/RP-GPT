@@ -20,6 +20,7 @@ export default function UserInput({ value, onChange, placeholder, onSend, eraseL
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
+        aria-label="Your action"
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
