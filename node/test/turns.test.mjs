@@ -1,5 +1,5 @@
 // V2-S2a: turn and chapter validators, the progress and summary routes, Load Game with turns, and the one-off conversion script.
-import { startApp, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
+import { startApp, putLive, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -61,7 +61,15 @@ test("chapter rules: ids, turn ids, text, time, old shape, duplicates", () => {
   bad([chapter("c_chap0001", { toTurnId: "" })], /invalid 'toTurnId'/);
   bad([chapter("c_chap0001", { text: null })], /invalid 'text'/);
   bad([chapter("c_chap0001", { updatedAt: "2026-12-16" })], /invalid 'updatedAt'/);
-  bad([chapter("c_chap0001", { edited: true })], /unknown field/);
+  bad([chapter("c_chap0001", { nope: true })], /unknown field/);
+  bad([chapter("c_chap0001", { source: "bot" })], /invalid 'source'/);
+  bad([chapter("c_chap0001", { edited: "yes" })], /invalid 'edited'/);
+  bad([chapter("c_chap0001", { rev: 0 })], /invalid 'rev'/);
+  bad([chapter("c_chap0001", { text: "x".repeat(8001) })], /invalid 'text'/);
+  bad([chapter("c_chap0001", { text: "   " })], /no text/);
+  const { rev: _r, ...noRev } = chapter();
+  bad([noRev], /convert-summary-chapters/);
+  for (const source of ["ai", "user", "merge"]) assert.equal(validateSummary([chapter("c_chap0001", { source, edited: true })]), null);
   bad([chapter(), chapter()], /duplicate chapter id/);
   bad([null], /must be an object/);
 });
@@ -89,14 +97,13 @@ test("progress route saves and returns turns; roles, ids and times survive a rou
 test("progress and summary routes refuse old and hostile bodies with 400 and keep the file", async () => {
   const good = progress(turn("t_keep0001"));
   await app.call("POST", "/api/progress", good);
-  await app.call("POST", "/api/summary", [chapter("c_keep0001", { fromTurnId: "t_keep0001", toTurnId: "t_keep0001" })]);
+  putLive("summary.json", [chapter("c_keep0001", { fromTurnId: "t_keep0001", toTurnId: "t_keep0001" })]);
   const before = [readLive("progress.json"), readLive("summary.json")];
   for (const body of [["old"], { schemaVersion: 2 }, { schemaVersion: 2, turns: [{ id: "t_turn0001" }] }, [], "x", 5, { schemaVersion: 2, turns: [turn("t_dup00001"), turn("t_dup00001")] }]) {
     assert.equal((await app.call("POST", "/api/progress", body)).status, 400, JSON.stringify(body));
   }
-  for (const body of [[{ text: "old", lastIndex: 0 }], [chapter("c_dup00001"), chapter("c_dup00001")], [chapter("c_chap0001", { toTurnId: 3 })], {}, "x"]) {
-    assert.equal((await app.call("POST", "/api/summary", body)).status, 400, JSON.stringify(body));
-  }
+  // The summary has no POST route any more: chapters are written through /api/changes.
+  assert.equal((await app.raw("POST", "/api/summary", JSON.stringify([chapter()]), { "Content-Type": "application/json" })).status, 404);
   const raw = await app.raw("POST", "/api/progress", '{"schemaVersion":2,"turns":[{"__proto__":{"id":"t_turn0001"}}]}', { "Content-Type": "application/json" });
   assert.equal(raw.status, 400);
   assert.deepEqual([readLive("progress.json"), readLive("summary.json")], before);

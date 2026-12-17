@@ -11,8 +11,9 @@ const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArr
 const own = (obj, key) => Object.hasOwn(obj, key);
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const TargetPattern = /^[A-Za-z0-9_-]{1,100}$/;
-const Resource = { plotpoints: "plotpoints", gamestate: "gamestate", quests: "quests" };
-const FileName = { plotpoints: "plotpoints.json", gamestate: "gamestate.json", quests: "quests.json" };
+const Resource = { plotpoints: "plotpoints", gamestate: "gamestate", quests: "quests", summary: "summary" };
+const FileName = { plotpoints: "plotpoints.json", gamestate: "gamestate.json", quests: "quests.json", summary: "summary.json" };
+const Files = ["plotpoints", "gamestate", "quests", "summary"];
 const GameStateKeys = ["timeOfDay", "day", "year", "currentLocationId", "presentCharacterIds"];
 const ResetMessage = "The stored game state is invalid, so it cannot be checked. Reset gamestate.json (delete node/data/live/gamestate.json and restart the server).";
 
@@ -20,7 +21,7 @@ const fail = (status, message, extra = {}) => ({ status, message, ...extra });
 
 // rev of an item, or the revision of the game state.
 const revOf = (file, current) => (file === "gamestate" ? current.revision : current.rev);
-const find = (state, file, target) => (file === "gamestate" ? state.gamestate : state[file].find((x) => x.id === target));
+const find = (state, file, target) => (file === "gamestate" ? state.gamestate : (state[file] ?? []).find((x) => x.id === target));
 // What an entry's `after` is compared to: the bookkeeping that every write changes is left out.
 const stable = (file, v) => {
     if (v === null || v === undefined) return null;
@@ -84,14 +85,15 @@ const applyOne = (work, ch, now) => {
     const list = work[file];
     const index = list.findIndex((x) => x.id === target);
     if (op === "create") {
-        const item = file === "plotpoints" ? { ...clone(value), rev: 1, createdAt: now, updatedAt: now } : { ...clone(value), rev: 1 };
+        const item = file === "plotpoints" ? { ...clone(value), rev: 1, createdAt: now, updatedAt: now } : file === "summary" ? { ...clone(value), rev: 1, updatedAt: now } : { ...clone(value), rev: 1 };
         list.push(item);
         return { before: null, after: clone(item) };
     }
     const before = clone(list[index]);
     if (op === "delete") {
         list.splice(index, 1);
-        return { before, after: null };
+        // A chapter's place in the list is its order in the story, so the log keeps it and undo puts it back there.
+        return { before, after: null, ...(file === "summary" ? { index } : {}) };
     }
     let item;
     if (op === "archive") {
@@ -102,6 +104,8 @@ const applyOne = (work, ch, now) => {
     }
     item.rev = before.rev + 1;
     if (file === "plotpoints") item.updatedAt = now;
+    // A chapter's updatedAt moves only when its text changes: moving its end back (an erased turn) keeps it, so the "edited after summary" mark stays true to the text.
+    if (file === "summary") item.updatedAt = item.text !== before.text ? now : before.updatedAt;
     list[index] = item;
     return { before, after: clone(item) };
 };
@@ -158,17 +162,22 @@ export const planChanges = (state, body, { now, newId }) => {
         });
         for (const [i, ch] of parsed.list.entries()) {
             if (ch.file === "plotpoints" && ch.op === "update" && results[i].status === "ok" && ch.value.type !== find(state, ch.file, ch.target).type) return fail(400, `Invalid changes: '${ch.target}' cannot change its type.`);
+            // A chapter keeps its source; only a merge may turn one into a "merge" chapter.
+            if (ch.file === "summary" && ch.op === "update" && results[i].status === "ok") {
+                const was = find(state, ch.file, ch.target);
+                if (ch.value.source !== was.source && ch.value.source !== "merge") return fail(400, `Invalid changes: chapter '${ch.target}' cannot change its source.`);
+            }
         }
         results.forEach((r, i) => { if (r.status === "stale" && parsed.list[i].groupId) staleGroups.add(parsed.list[i].groupId); });
         results.forEach((r, i) => { if (r.status === "ok" && staleGroups.has(parsed.list[i].groupId)) { r.status = "skipped"; r.message = "Another change of its group is out of date, so none of the group was written."; } });
-        const work = { plotpoints: clone(state.plotpoints), gamestate: clone(state.gamestate), quests: clone(state.quests) };
+        const work = { plotpoints: clone(state.plotpoints), gamestate: clone(state.gamestate), quests: clone(state.quests), summary: clone(state.summary ?? []) };
         const touched = new Set();
         const entries = [];
         parsed.list.forEach((ch, i) => {
             if (results[i].status !== "ok") return;
-            const { before, after } = applyOne(work, ch, now);
+            const { before, after, index } = applyOne(work, ch, now);
             touched.add(ch.file);
-            entries.push({ id: newId(), turnId: body.turnId ?? "", groupId: ch.groupId, at: now, source, file: ch.file, target: ch.target, op: ch.op, before, after, status: "applied" });
+            entries.push({ id: newId(), turnId: body.turnId ?? "", groupId: ch.groupId, at: now, source, file: ch.file, target: ch.target, op: ch.op, before, after, status: "applied", ...(index !== undefined ? { index } : {}) });
             results[i].status = "applied";
         });
         const stale = results.some((r) => r.status === "stale" || r.status === "skipped");
@@ -177,7 +186,7 @@ export const planChanges = (state, body, { now, newId }) => {
         if (invalid) return invalid;
         const changelog = trimLog([...state.changelog, ...entries], entries.length);
         const files = {};
-        for (const file of ["plotpoints", "gamestate", "quests"]) if (touched.has(file)) files[FileName[file]] = work[file];
+        for (const file of Files) if (touched.has(file)) files[FileName[file]] = work[file];
         files["changelog.json"] = changelog;
         if (stale) return fail(409, "Some changes are out of date and were not written. The others were written.", { results, files, entries });
         return { status: 200, files, entries, results };
@@ -230,7 +239,7 @@ export const planUndo = (state, body, { now }) => {
         if (newer.length > 0 && !body.withNewer) {
             return fail(409, "Newer changes touch the same items. Undo them as well?", { code: "newer", entries: newer.map((i) => ({ id: log[i].id, line: entryLine(log[i]) })) });
         }
-        const work = { plotpoints: clone(state.plotpoints), gamestate: clone(state.gamestate), quests: clone(state.quests) };
+        const work = { plotpoints: clone(state.plotpoints), gamestate: clone(state.gamestate), quests: clone(state.quests), summary: clone(state.summary ?? []) };
         const nextLog = clone(log);
         const touched = new Set();
         const cleared = [];
@@ -258,7 +267,7 @@ export const planUndo = (state, body, { now }) => {
             if (log[i].op === "create" && mine.length > 0) nextLog[i].cleared = mine.map(({ file, target, field }) => ({ file, target, field }));
         }
         const files = {};
-        for (const file of ["plotpoints", "gamestate", "quests"]) if (touched.has(file)) files[FileName[file]] = work[file];
+        for (const file of Files) if (touched.has(file)) files[FileName[file]] = work[file];
         // Undo adds undoneAt and cleared to entries, so the log can grow: trim it like a write does (oldest first, a group whole).
         files["changelog.json"] = trimLog(nextLog, 0);
         return { status: 200, files, undone: all.map((i) => log[i].id), cleared: cleared.map(({ file, target, field }) => ({ file, target, field })) };
@@ -276,10 +285,12 @@ const undoOne = (work, e, current, now, cleared) => {
     const list = work[e.file];
     const index = list.findIndex((x) => x.id === e.target);
     if (e.op === "delete") {
-        list.push({ ...clone(e.before), rev: e.before.rev + 1 });
+        const back = { ...clone(e.before), rev: e.before.rev + 1 };
+        // Undo goes newest first, so each chapter returns to the place it was deleted from.
+        if (e.file === "summary" && Number.isInteger(e.index)) list.splice(Math.min(e.index, list.length), 0, back); else list.push(back);
         return;
     }
-    if (e.op === "create" && e.file === "quests") {
+    if (e.op === "create" && (e.file === "quests" || e.file === "summary")) {
         list.splice(index, 1);
         return;
     }

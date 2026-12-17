@@ -7,15 +7,18 @@
 const runs = new Map();
 let epoch = 0;
 
-export const startRun = (runId) => {
+// kind: "world" (an extraction) or "summary" (a draft or merge, V2-S9). Both share the cancel path and the load epoch.
+export const startRun = (runId, kind = "world") => {
     if (runs.has(runId)) return null;
     let fire;
     const signal = new Promise((resolve) => { fire = resolve; });
     const controller = new AbortController(); // aborts the run's own HTTP request (createWorldClient), even before Ollama's first byte
-    const handle = { runId, cancelled: false, timedOut: false, timeoutMs: 0, abort: () => {}, signal, fire, controller, epoch };
+    const handle = { runId, kind, cancelled: false, timedOut: false, timeoutMs: 0, abort: () => {}, signal, fire, controller, epoch };
     runs.set(runId, handle);
     return handle;
 };
+// True while a run of that kind is still going (a cancelled run that has not ended counts: its call may still be on the model).
+export const anyRunning = (kind) => [...runs.values()].some((h) => h.kind === kind);
 export const endRun = (handle) => { if (runs.get(handle.runId) === handle) runs.delete(handle.runId); };
 export const isStale = (handle) => handle.cancelled || handle.epoch !== epoch;
 

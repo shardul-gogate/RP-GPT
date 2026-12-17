@@ -19,8 +19,8 @@ export const io = {
 };
 
 export const JournalName = "changes.journal";
-export const BatchFiles = ["plotpoints.json", "gamestate.json", "quests.json", "changelog.json", "proposals.json"];
-const LeftoverPattern = /^(plotpoints|gamestate|quests|changelog|proposals)\.json\.[0-9a-f]{12}\.(tmp|bak)$/;
+export const BatchFiles = ["plotpoints.json", "gamestate.json", "quests.json", "changelog.json", "proposals.json", "summary.json"];
+const LeftoverPattern = /^(plotpoints|gamestate|quests|changelog|proposals|summary)\.json\.[0-9a-f]{12}\.(tmp|bak)$/;
 
 const tmpName = (name, id) => `${name}.${id}.tmp`;
 const bakName = (name, id) => `${name}.${id}.bak`;

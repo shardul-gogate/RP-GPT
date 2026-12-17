@@ -1,7 +1,7 @@
 // One-off for V2-S2a (and for older copies of the repo): rewrites progress.json and summary.json in <dataDir>/live and <dataDir>/saved_games/*
 // to the turn format (V2_PLAN §2).
 //   progress: ["text", ...] -> { schemaVersion: 2, turns: [{ id: "t_...", role, text, createdAt, updatedAt }] }
-//   summary:  [{ text, lastIndex }] -> [{ id: "c_...", fromTurnId, toTurnId, text, updatedAt }]
+//   summary:  [{ text, lastIndex }] -> [{ id: "c_...", fromTurnId, toTurnId, text, updatedAt, source: "user", edited: false, rev: 1 }]  (the last three are V2-S9's)
 //             a chapter covers the turns after the previous chapter's lastIndex up to its own lastIndex (the same turns the old prompt skipped).
 // One conversion time is used for the whole run: the createdAt and updatedAt of every turn and the updatedAt of every chapter,
 // so no converted chapter is shown as "edited after summary".
@@ -49,7 +49,7 @@ export const convertFolder = (progress, summary, now) => {
       if (!Number.isInteger(old.lastIndex) || old.lastIndex < 0) throw new Error(`chapter ${n + 1} has no usable lastIndex`);
       const end = Math.min(old.lastIndex, turns.length - 1);
       if (end <= prevEnd) throw new Error(`chapter ${n + 1} (lastIndex ${old.lastIndex}) covers no turns after chapter ${n}`);
-      const chapter = { id: newId("c_", used), fromTurnId: turns[prevEnd + 1].id, toTurnId: turns[end].id, text: old.text, updatedAt: now };
+      const chapter = { id: newId("c_", used), fromTurnId: turns[prevEnd + 1].id, toTurnId: turns[end].id, text: old.text, updatedAt: now, source: "user", edited: false, rev: 1 };
       prevEnd = end;
       return chapter;
     });

@@ -42,23 +42,23 @@ test("a credentialed OLLAMA_URL works: health reachable, models listed, Basic au
   assert.ok(seen.length >= 2 && seen.every((s) => s.auth === expected));
 });
 
-test("error bodies of /models and generate-stream never echo credentials", async () => {
+test("error bodies of /models and chat-stream never echo credentials", async () => {
   const bad = await startApp({ ollama: { client: {
     list: async () => { throw new Error(`Request cannot be constructed from a URL that includes credentials: ${process.env.OLLAMA_URL}/api/tags`); },
-    generate: async () => { throw new Error(`bad ${process.env.OLLAMA_URL}/api/generate p@ss`); },
+    chat: async () => { throw new Error(`bad ${process.env.OLLAMA_URL}/api/generate p@ss`); },
   } } });
   try {
     const m = await bad.call("GET", "/api/ollama/models");
     assert.equal(m.status, 500);
     assert.ok(!leak(m.body), JSON.stringify(m.body));
-    const g = await bad.call("POST", "/api/ollama/generate-stream", { prompt: "x", model: "m", streamId: "s1" });
+    const g = await bad.call("POST", "/api/ollama/chat-stream", { messages: [{ role: "user", content: "x" }], model: "m", streamId: "s1" });
     assert.equal(g.status, 500);
     assert.ok(!leak(g.body), JSON.stringify(g.body));
   } finally { bad.close(); }
 });
 
-test("the real client's generate failure body is redacted too", async () => {
-  const g = await app.call("POST", "/api/ollama/generate-stream", { prompt: "x", model: "m", streamId: "s1" });
+test("the real client's chat failure body is redacted too", async () => {
+  const g = await app.call("POST", "/api/ollama/chat-stream", { messages: [{ role: "user", content: "x" }], model: "m", streamId: "s1" });
   assert.equal(g.status, 500);
   assert.ok(!leak(g.body));
 });

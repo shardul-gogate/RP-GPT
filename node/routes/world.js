@@ -4,11 +4,12 @@ import { readFile, readFileNow, writeFileNow, withWriteLock } from "../utils/fil
 import { commitFiles } from "../utils/commitFiles.js";
 import { planChanges } from "../utils/changeEngine.js";
 import { buildAcceptRequest } from "../utils/proposalAccept.js";
-import { FilePaths, ApiPaths, LiveDir, WorldLimits as W } from "../utils/constants.js";
+import { FilePaths, ApiPaths, LiveDir, WorldLimits as W, SummaryLimits } from "../utils/constants.js";
 import { validateResourceBody } from "../utils/validator.js";
 import { buildProposals } from "../utils/worldProposals.js";
 import { buildExtractionMessages, runExtraction, ExtractionError } from "../utils/worldExtract.js";
 import { startRun, endRun, isStale, cancelRuns, cancel } from "../utils/worldRuns.js";
+import { isSummaryProposal } from "../utils/summaryDraft.js";
 
 // V2-S7 backend of the AI proposal engine (V2_PLAN §5). The AI only proposes: extraction writes proposals.json and nothing else.
 //   POST /api/world/extract  { runId, turnId, playerText?, replyText }  one extraction call, validated into proposals
@@ -47,6 +48,9 @@ const signature = ({ change, delta }) => {
 // false when it was read from progress.json, which lags behind the story (a turn it does not list is kept: it may just not be saved yet).
 // Returns { next, kept, dropped }: the new file content, the fresh proposals that were kept, and the ones left out because the owner declined them.
 export const mergeProposals = (existing, fresh, turnId, turnIds, known = false) => {
+    // Summary proposals (V2-S9) belong to routes/summary.js: a world run neither replaces them nor forgets a declined one (its pause is counted in turns by the client).
+    const summaries = existing.filter(isSummaryProposal);
+    existing = existing.filter((p) => !isSummaryProposal(p));
     const pos = new Map(turnIds.map((id, i) => [id, i]));
     const oldest = turnIds.length - W.declinedKeepTurns; // declined proposals of turns before this index are forgotten
     const inWindow = (p) => (pos.has(p.turnId) ? pos.get(p.turnId) >= oldest : !known);
@@ -61,7 +65,7 @@ export const mergeProposals = (existing, fresh, turnId, turnIds, known = false) 
         if (out) dropped.push({ index: -1, op: p.kinds.join("+"), reason: "declined_before", detail: "The owner declined this change recently." });
         return !out;
     });
-    next = [...next, ...kept];
+    next = [...summaries, ...next, ...kept];
     // Over the cap: forget the oldest declined first.
     while (next.length > W.proposalsMax) {
         const i = next.findIndex((p) => p.status === "declined");
@@ -81,7 +85,7 @@ const withGroups = (list, ids) => {
 const alreadyApplied = (body, state) => {
     const inLog = (c) => state.changelog.some((e) => e.groupId === body.groupId && e.file === c.file && e.op === c.op && e.target === c.target);
     if (body.groupId && body.changes.every(inLog)) return true;
-    const exists = (c) => (c.file === "quests" ? state.quests : state.plotpoints).some((x) => x.id === c.value?.id);
+    const exists = (c) => ({ quests: state.quests, summary: state.summary ?? [], plotpoints: state.plotpoints })[c.file].some((x) => x.id === c.value?.id);
     return body.changes.every((c) => c.op === "create") && body.changes.every(exists);
 };
 const validIds = (ids) => Array.isArray(ids) && ids.length > 0 && ids.length <= W.proposalsMax && ids.every((x) => typeof x === "string" && x.length <= 100);
@@ -223,8 +227,11 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
     });
 
     app.post(ApiPaths.Api_Proposals_Accept, async (req, res) => {
-        const { id } = isObject(req.body) ? req.body : {};
+        const { id, text, turnIds } = isObject(req.body) ? req.body : {};
         if (typeof id !== "string" || id.length === 0 || id.length > 100) return fail(res, 400, "'id' must be a proposal id.");
+        // text: the owner's edit of a summary draft. turnIds: the ids of the story's turns (a summary must still fit them).
+        if (text !== undefined && !(typeof text === "string" && text.trim() !== "" && text.length <= SummaryLimits.textMax)) return fail(res, 400, `'text' must be text of 1 to ${SummaryLimits.textMax} characters.`);
+        if (turnIds !== undefined && !(Array.isArray(turnIds) && turnIds.length <= TurnIdsMax && turnIds.every((x) => typeof x === "string" && TurnIdPattern.test(x)))) return fail(res, 400, `'turnIds' must be a list of at most ${TurnIdsMax} turn ids.`);
         try {
             const out = await withWriteLock(async () => {
                 const list = await readFileNow(FilePaths.FilePath_Proposals);
@@ -232,9 +239,11 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
                     plotpoints: await readFileNow(FilePaths.FilePath_PlotPoints),
                     gamestate: await readFileNow(FilePaths.FilePath_GameState),
                     quests: await readFileNow(FilePaths.FilePath_Quests),
+                    summary: await readFileNow(FilePaths.FilePath_Summary),
+                    settings: await readFileNow(FilePaths.FilePath_OllamaSettings),
                     changelog: await readFileNow(FilePaths.FilePath_ChangeLog),
                 };
-                const built = buildAcceptRequest(list, id, state);
+                const built = buildAcceptRequest(list, id, state, { text, turnIds });
                 const markStale = async () => {
                     const now = new Date().toISOString();
                     const gone = new Set(built.members);

@@ -27,7 +27,7 @@ for (const [url, file, payload] of resources) {
   });
 
   // These three are written only through /api/changes (changes.test.mjs); their own POST routes are gone.
-  const viaChanges = ["/api/plotpoints", "/api/quests", "/api/gamestate"].includes(url);
+  const viaChanges = ["/api/plotpoints", "/api/quests", "/api/gamestate", "/api/summary"].includes(url);
   if (viaChanges) test(`${url}: has no POST route any more`, async () => {
     assert.equal((await app.raw("POST", url, JSON.stringify(payload), { "Content-Type": "application/json" })).status, 404);
   });

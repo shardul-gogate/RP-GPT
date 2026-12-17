@@ -4,7 +4,7 @@ export { publicUrl };
 import { ApiPaths, Ollama_Host_URL } from '../utils/constants.js';
 
 // Running generations by the client's stream id, so Stop ends only its own.
-// Each entry is { stream, stopped }; stopped means Stop arrived before ollama.generate returned its stream.
+// Each entry is { stream, stopped }; stopped means Stop arrived before ollama.chat returned its stream.
 const activeStreams = new Map();
 const ChatRoles = ['system', 'user', 'assistant'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -131,11 +131,6 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
       activeStreams.delete(streamId);
     }
   };
-
-  app.post(ApiPaths.Api_Ollama_Generate_Stream, (req, res) => {
-    const { prompt, model, system, options } = req.body ?? {};
-    return runStream(req, res, () => ollama.generate({ model, prompt, system, options: cleanOptions(options), stream: true, think: false }));
-  });
 
   // Story turns: roles in, newline-delimited chunks out ({ message: { content }, done }). Thinking text is dropped.
   app.post(ApiPaths.Api_Ollama_Chat_Stream, (req, res) => {

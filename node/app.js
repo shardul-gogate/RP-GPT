@@ -29,7 +29,7 @@ export const createApp = (deps = {}) => {
     registerFullSave(app);
     registerSettings(app);
     registerChanges(app);
-    registerSummary(app);
+    registerSummary(app, deps.ollama);
     registerWorld(app, deps.ollama);
     app.use(jsonErrorHandler);
     return app;
