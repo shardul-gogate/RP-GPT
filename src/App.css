@@ -1299,6 +1299,10 @@ legend {
         flex-wrap: wrap;
     }
 
+    .saved-game-name {
+        flex: 1 1 100%;
+    }
+
     .ollama-banner {
         flex-direction: column;
         align-items: stretch;

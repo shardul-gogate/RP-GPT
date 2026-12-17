@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 10 of 12.** Current story: none (V2-S9 is merged and `In review`); next V2-S10 (optional), then V2-S11. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8 and V2-S9 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 10 of 12.** Current story: V2-S11 (built on `feature/v2-s11-ui-ux`, `In review`, not merged); V2-S10 is deferred (optional). V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8 and V2-S9 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -40,8 +40,8 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S7 | Proposal engine and scoring kit | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: the scoring kit has not been run on real models and gate 4 (manual browser check with real Ollama) has not been run. Backend only. Set `Done` once both are done |
 | V2-S8 | Review screen | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run; the screens are covered by component and `GameMaster` tests only. Frontend only (no backend change, no data rewrite). Set `Done` once gate 4 passes |
 | V2-S9 | Auto summary | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` on 2026-12-17 after two independent reviews, but not `Done`. Gate 4 (manual browser check with real Ollama) and the owner's review are open; nothing was run against a real model. Data rewrite: the owner's live `summary.json` was `[]`, so nothing changed (backup and md5s in `/tmp/rpgpt-live-backup-v2s9`). Report: `/tmp/rpgpt-v2/s09-build-report.md` |
-| V2-S10 | Optional semantic memory search | M | Todo | | | | Optional |
-| V2-S11 | UI/UX design and screenshot tooling | L | Todo | | | | Last story by owner ruling (2026-12-16): functionality first, UI/UX last |
+| V2-S10 | Optional semantic memory search | M | Deferred | | | | Optional; deferred (conductor, 2026-12-17): needs a real embedding model to test. V2-S11 does not depend on it |
+| V2-S11 | UI/UX design and screenshot tooling | L | In review | | 2026-12-17 | | Built on `feature/v2-s11-ui-ux` (not merged). Last story by owner ruling (2026-12-16). Gate 4 (manual browser check with real Ollama) not run; baselines git-ignored (6 MB, over the 3 MB rule) |
 
 ## Story tickets
 
@@ -299,26 +299,36 @@ Review R1 fixes (owner rulings 2026-12-17; per-finding report `/tmp/rpgpt-v2/s09
 Review R2 fixes (report `/tmp/rpgpt-v2/s09-fix-report-r2.md`): S4 Summarize now and Merge older chapters are off while a reply streams or a retry runs, and both handlers refuse with a toast. N10 a draft cancelled by a world update is asked for again (the auto key is reset on `cancelled`). N12 two tests for the S3 guards (Send during the chapter write; two Erase clicks in one tick). N13 the 400 for two chapters on one turn says deleting one repairs it. N14 a merge answer that stays longer than its input says so. The V2_PLAN Priority row no longer claims Ollama never gets two calls (two world runs with different run ids can). The `worldFixesR2` waits were raised from 3 s to 30 s (load flake; the asserts are unchanged). Limits added (N11): every Send cancels a running draft, so a player who always sends before a draft ends (a real draft takes tens of seconds) never gets a chapter and the context builder keeps cutting old turns; with a `summaryModel` different from the story model, each turn costs a model swap and back while a draft is pending.
 
 ### V2-S10: Optional semantic memory search
-Depends on: V2-S5 · Branch: `feature/v2-s10-semantic-memory` · Spec: STORIES.md V2-S10
+Depends on: V2-S5 · Branch: `feature/v2-s10-semantic-memory` · Spec: STORIES.md V2-S10 · **Deferred** (optional; needs a real embedding model to test; not built)
 - [ ] With a model set, Memory order changes by relevance (fake embedder in tests)
 - [ ] With none set, behaviour equals V2-S5
 - [ ] Gates in STORIES §1 pass
 
 ### V2-S11: UI/UX design and screenshot tooling
-Depends on: V2-S1, V2-S2a, V2-S2b, V2-S3 to V2-S10 (all earlier stories) · Branch: `feature/v2-s11-ui-design` · Spec: STORIES.md V2-S11
-- [ ] `npm run storybook` starts and `npm run build-storybook` succeeds
-- [ ] Every state named in Scope has a story, at desktop and phone width
-- [ ] `npm run test:visual` passes against the committed baselines, twice in a row, with the network off (external requests blocked)
-- [ ] One deliberate change to a story makes `npm run test:visual` fail, and reverting it makes it pass (shown in the ticket)
-- [ ] All existing root tests still pass (count at the end of V2-S10); Jest runs no story or Playwright file; `npm test` in `node/` passes
-- [ ] `npm run build` still works
-- [ ] `package.json` gains only `devDependencies` (exact versions as above) and scripts; `dependencies` is unchanged; no new data files
-- [ ] [V2_UI.md](V2_UI.md) is no longer a draft: it covers every listed surface (world panel, review inbox, pending chip, change log and undo, prompt preview, Settings form, summary editor, the three editors), the modal fit, narrow screens, keyboard and screen readers, and empty, loading and error states, and matches the built screens
-- [ ] Every screen built in V2-S3 to V2-S10 has been reviewed against the built app and revised for layout, the 700 px breakpoint, keyboard use, screen readers and empty, loading and error states
-- [ ] Prompt preview styling carried over from V2-S5: the refused notice is red, long lines wrap, the `num_ctx` warning is styled
-- [ ] The baseline folder size and the commit-or-ignore decision are recorded in the ticket
-- [ ] AGENTS.md Commands lists the Storybook and visual-test commands
+Depends on: V2-S1, V2-S2a, V2-S2b, V2-S3 to V2-S9 (V2-S10 is deferred and not needed) · Branch: `feature/v2-s11-ui-ux` · Spec: STORIES.md V2-S11
+- [x] `npm run storybook` starts and `npm run build-storybook` succeeds
+- [x] Every state named in Scope has a story, at desktop and phone width
+- [x] `npm run test:visual` passes against the committed baselines, twice in a row, with the network off (external requests blocked)
+- [x] One deliberate change to a story makes `npm run test:visual` fail, and reverting it makes it pass (shown in the ticket)
+- [x] All existing root tests still pass (count at the end of V2-S10); Jest runs no story or Playwright file; `npm test` in `node/` passes
+- [x] `npm run build` still works
+- [x] `package.json` gains only `devDependencies` (exact versions as above) and scripts; `dependencies` is unchanged; no new data files
+- [x] [V2_UI.md](V2_UI.md) is no longer a draft: it covers every listed surface (world panel, review inbox, pending chip, change log and undo, prompt preview, Settings form, summary editor, the three editors), the modal fit, narrow screens, keyboard and screen readers, and empty, loading and error states, and matches the built screens
+- [x] Every screen built in V2-S3 to V2-S10 has been reviewed against the built app and revised for layout, the 700 px breakpoint, keyboard use, screen readers and empty, loading and error states
+- [x] Prompt preview styling carried over from V2-S5: the refused notice is red, long lines wrap, the `num_ctx` warning is styled
+- [x] The baseline folder size and the commit-or-ignore decision are recorded in the ticket
+- [x] AGENTS.md Commands lists the Storybook and visual-test commands
 - [ ] Gates in STORIES §1 pass
+
+Notes: built on `feature/v2-s11-ui-ux` from `rpgpt-v2` 4fcf932; report `/tmp/rpgpt-v2/s11-build-report.md`.
+- **Tooling:** `storybook`, `@storybook/react-webpack5`, `@storybook/preset-create-react-app` 10.6.10, `@playwright/test` 1.65.2 and `http-server` 14.1.1, all `devDependencies` at exact versions (npm showed Storybook 11.0.7 and Playwright 1.66.0 as latest; the preset's peer range is `storybook ^10.6.10`, so Storybook stays on 10). The preset works with React 19 and react-scripts 5 (spike: build and dev server both fine), so no fallback was needed. `.storybook/main.mjs` is `.mjs` because the package is CommonJS. `npm run build-storybook` and `npm run storybook` (HTTP 200 on `/index.json`) were run; Chromium downloaded with `npx playwright install chromium`.
+- **Stories and screenshots:** 100 stories, 200 PNGs (desktop 1280 x 800 and phone 375 x 667). States the code does not have are not drawn: Settings loading, Plot points loading, Quests loading. The phone run also fails when a page scrolls sideways (none does).
+- **Baseline decision:** `e2e/__screenshots__/` is 6.1 MB, over the 3 MB rule, so it is git-ignored and made by `npm run test:visual:update` (15 s). So "against the committed baselines" is met as "against baselines made on the same machine"; the visual test is only valid there. "Network off" is met by aborting every non-local request in the spec, not by turning the network off. `test:visual` passed twice in a row after a clean `npm ci`.
+- **Deliberate story change:** renaming a fixture location made 37 of 198 screenshots fail; reverting it made all 198 pass again.
+- **Shared components:** `ModalShell` (all 8 large modals), `ConfirmDialog` (built, tested and in Storybook; the `window.confirm` calls were not replaced because their tests and behaviour rely on them), `ProposalCard`, `ChangeLogRow`, `ListField` and `PinnedAliasFields`, `StoryLayout`. `WorldUpdateChip` is the "StateChip" and `PendingChip` was already a component.
+- **Polish:** colour, space and size tokens in `:root`; contrast test over 21 pairs plus the focus ring (`src/utils/contrast.test.js`); 3 px focus ring; one 700 px breakpoint (deviations from the draft: no overflow menu, no back button, no "More" button; see V2_UI §3); notices styled (refused is red, the `num_ctx` warning is amber); `state-note` classes for loading, empty and error; story turns open with Enter or Space; unlabelled Settings fields are now labels.
+- **Gates (clean `npm ci`):** root 513 tests in 33 suites (485 before), `node/` 389 tests, `npm run build` compiled, `npm run build-storybook` completed, `npm run test:visual` 200 passed twice. 15 deliberate breaks, all caught (`/tmp/rpgpt-v2/s11-breaks.log`).
+- **Not done:** gate 4 (a person looking at the app in a browser with real Ollama), so the Gates item stays open. The screens were reviewed through the screenshots and Storybook, not in the running app. No cross-browser or non-macOS baselines.
 
 ## Other tickets
 

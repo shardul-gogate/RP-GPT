@@ -13,7 +13,7 @@ Detail lives in `docs/`. Read the file that matches your situation.
 | Changing a ticket's status or checklist, or adding an "Other tickets" row | [docs/ai/ticketing.md](docs/ai/ticketing.md) |
 | Adding, splitting, re-ordering or re-sizing a story | [docs/ai/storying.md](docs/ai/storying.md) |
 | Working on a `V2-Sn` story, or needing a V2 decision, data model or prompt layout | [docs/V2_PLAN.md](docs/V2_PLAN.md), then the story in [docs/STORIES.md](docs/STORIES.md) §3 |
-| Building a V2 screen (plain and working; polish is last), or, in V2-S11 only, designing the UI and adding Storybook stories and screenshots | [docs/V2_UI.md](docs/V2_UI.md) (a draft until V2-S11), then the story in [docs/STORIES.md](docs/STORIES.md) §3 |
+| Building a V2 screen (plain and working; polish is last), or, in V2-S11 only, designing the UI and adding Storybook stories and screenshots | [docs/V2_UI.md](docs/V2_UI.md) (final since V2-S11), then the story in [docs/STORIES.md](docs/STORIES.md) §3 |
 | Understanding the code | The Architecture sections below |
 
 ## Working rules
@@ -47,6 +47,8 @@ cd node && npm start   # node/: Express server on :3001
 - Frontend tests: `CI=true npm test -- --watchAll=false` (Create React App / Jest + React Testing Library). Tests sit next to the code as `*.test.js(x)`.
 - Backend tests: `cd node && npm test` runs `node --test --test-force-exit test/*.test.mjs` (built-in runner, no extra dependencies; force-exit so a stuck stream fails a test instead of hanging the run). Tests start the route modules on an ephemeral port and call them with `fetch`. [test/helpers.mjs](node/test/helpers.mjs) sets `RPGPT_DATA_DIR` to a temp directory before `constants.js` loads, so tests never touch `node/data`. Import it first in every backend test file.
 - Frontend build: `npm run build`.
+- Storybook (dev dependencies; Node >= 18.17, Storybook 10.6.10 with `@storybook/react-webpack5` and the CRA preset): `npm run storybook` (dev server on :6006), `npm run build-storybook` (static build in `storybook-static/`). Stories are `src/**/*.stories.jsx` with static data from `src/stories/fixtures.js`; no story calls the backend.
+- Visual tests (Playwright, Chromium only; `npx playwright install chromium` once): `npm run test:visual` builds Storybook, serves it and compares a screenshot of every story at 1280 x 800 and 375 x 667 against `e2e/__screenshots__/`. That folder is git-ignored (over 3 MB): make it with `npm run test:visual:update`, and run it again after any UI change. Jest never runs `e2e/` or `*.stories.jsx`.
 - No lint command is wired up beyond the CRA-embedded `eslintConfig` (`react-app`, `react-app/jest`) in the root [package.json](package.json).
 - `RPGPT_DATA_DIR` overrides the backend data root (default `node/data`), which holds `live/` (the playing files) and `saved_games/`. Seeds always come from `node/data/seed`. A relative path resolves against the current working directory.
 - Ollama must be running separately (`ollama pull mistral-nemo` or similar) for anything that calls the AI to work. `OLLAMA_URL` env var overrides the default `http://localhost:11434` used by the backend (see [node/utils/constants.js](node/utils/constants.js)).

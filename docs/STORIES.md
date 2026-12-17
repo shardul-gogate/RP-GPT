@@ -8,7 +8,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 
 **One story in flight at a time.**
 
-**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10 → V2-S11**. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
+**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10 → V2-S11**. V2-S10 is **deferred** (optional; it needs a real embedding model to test), and V2-S11 does not depend on it. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
 
 **Branching (S1 to S7).** Each story worked on `feature/sNN-short-name`, branched from `main`, and merged by squash.
 
@@ -18,7 +18,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 3. `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
 5. V2 stories also: AGENTS.md, the Architecture sections of AGENTS.md and both `constants.js` files are updated when paths, routes or file formats change. A story that changes a file format also rewrites the existing `live/` and `saved_games/` data once, done by the worker as part of the story, after copying the originals to `/tmp` as a backup (never into `node/data/`): no migration code in the server and no stray files in `node/data/`.
-6. Visual tests apply only to V2-S11 (the last story): `npm run test:visual` passes against the committed baselines, and the baselines are committed in the same PR and listed in its ticket. Stories V2-S1 to V2-S10 have no visual gate and add no Storybook or Playwright dependency; their screens are plain working screens (gate 4 still applies).
+6. Visual tests: V2-S11 added them. For a story that touches the UI, `npm run test:visual` passes against the baselines made by `npm run test:visual:update` on the same machine. The baseline folder (`e2e/__screenshots__/`, about 6 MB) is over the 3 MB limit, so it is git-ignored, not committed (decision recorded in V2-S11's ticket). Stories V2-S1 to V2-S10 had no visual gate.
 
 **Each story must** include its own tests (S1 adds the first root test; later stories add tests for what they change), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
@@ -321,6 +321,8 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 **Depends on:** V2-S2a, V2-S5, V2-S6, V2-S7, V2-S8.
 
 ### V2-S10: Optional semantic memory search
+**Status: deferred** (conductor decision, 2026-12-17). It is optional and needs a real embedding model to test, so it is not built. V2-S11 does not depend on it.
+
 **Problem:** Memory picks Story Bytes by location, characters and recency, so a relevant old event can be missed.
 
 **Scope:** Optional. An `embeddingModel` setting; embed Story Bytes on save; rank Memory by similarity to the player's input and the last turn; fall back to V2-S5 behaviour when no model is set. The embedder is injected so tests use a fake.
@@ -361,4 +363,4 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] AGENTS.md Commands lists the Storybook and visual-test commands
 - [ ] Gates in §1 pass
 
-**Depends on:** V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10 (all earlier stories).
+**Depends on:** V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9 (all built stories; V2-S10 is deferred and not needed).
