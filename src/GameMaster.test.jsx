@@ -117,6 +117,18 @@ test("Load during a running generation stops it and ignores late chunks", async 
   expect(screen.getByText(/loaded story/).textContent.trim()).toBe("loaded story");
 });
 
+test("the Stop button under a running reply stops the generation", async () => {
+  api.postStream.mockImplementation(() => new Promise(() => {}));
+  render(<GameMaster />);
+  await screen.findByText(/old story/);
+  fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "go" } });
+  fireEvent.keyDown(screen.getByPlaceholderText(/Describe your action/), { key: "Enter" });
+  await waitFor(() => expect(api.postStream).toHaveBeenCalled());
+  expect(api.post).not.toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, expect.anything());
+  fireEvent.click(await screen.findByRole("button", { name: "Stop Generating" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, { streamId: expect.any(String) }));
+});
+
 describe("Ollama banner", () => {
   test("shows when the health check says unreachable, and clears on Retry once it is back", async () => {
     server[ApiPaths.Api_Ollama_Health] = { reachable: false, url: "http://localhost:11434" };

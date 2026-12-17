@@ -1,0 +1,11 @@
+/* Storybook only. Fixed fonts and no motion, so a screenshot does not depend on the network, the time or the machine's fonts.
+   App.css asks for 'Grenze' (a Google font); here it falls back to one fixed stack. */
+*, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+  caret-color: transparent !important;
+  scroll-behavior: auto !important;
+}
+body, button, input, select, textarea {
+  font-family: "DejaVu Sans", "Liberation Sans", Arial, Helvetica, sans-serif !important;
+}

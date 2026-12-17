@@ -68,9 +68,11 @@ export function IconButton({ icon, onClick }) {
 
     return (
         <button
+            type='button'
             className='top-app-bar-icon-button'
             onClick={onClick}
             title={getTooltip()}
+            aria-label={getTooltip()}
         >
             <FontAwesomeIcon icon={getIcon()} size='2x' />
         </button>

@@ -119,3 +119,24 @@ test("the Summary section has recentShare and summaryShare, saves them as number
   fireEvent.click(screen.getByText("Save"));
   expect(saveSettings).toHaveBeenCalledTimes(1);
 });
+
+describe("closing", () => {
+  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {} };
+  const open = () => {
+    const closeModal = jest.fn();
+    render(<SettingsModal settings={settings} saveSettings={jest.fn()} ollamaModels={[{ model: "m" }]} closeModal={closeModal} />);
+    return closeModal;
+  };
+
+  test("Escape closes the modal", () => {
+    const closeModal = open();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test("the close button closes the modal", () => {
+    const closeModal = open();
+    fireEvent.click(screen.getByTitle("Close"));
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+});

@@ -43,9 +43,11 @@ export function InputIcon({ icon, onClick, disabled }) {
 
   return (
     <button
+      type='button'
       className='user-input-icon-button'
       onClick={onClick}
       title={getTooltip()}
+      aria-label={getTooltip()}
       disabled={disabled}
     >
       <FontAwesomeIcon icon={getIcon()} size='2x' />

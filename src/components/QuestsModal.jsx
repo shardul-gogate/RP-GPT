@@ -1,7 +1,6 @@
-import { useRef, useState } from "react";
-import { IconButtonEnum, QuestStateEnum, ObjectiveStateEnum } from "../utils/enums";
-import { IconButton } from "./IconButton";
-import { useModalFocus } from "../hooks/useModalFocus";
+import { useState } from "react";
+import { QuestStateEnum, ObjectiveStateEnum } from "../utils/enums";
+import ModalShell from "./ModalShell";
 import { newQuestId, newObjectiveId } from "../utils/ids";
 import { QuestLimits as L } from "../utils/constants";
 
@@ -11,14 +10,9 @@ const blankQuest = () => ({ id: newQuestId(), rev: 1, name: "", description: "",
 export default function QuestsModal ({ closeModal, quests, saveQuest, deleteQuest }) {
   const [editing, setEditing] = useState(null) // { quest, isNew }
   const [filter, setFilter] = useState('')
-  const dialogRef = useRef(null)
-  useModalFocus(dialogRef)
 
-  const handleKeyDown = (e) => {
-    if (e.key !== 'Escape') return
-    if (editing) setEditing(null)
-    else closeModal()
-  }
+  // Escape closes the open form first, then the modal.
+  const handleEscape = () => (editing ? setEditing(null) : closeModal())
 
   const handleSave = async (quest) => {
     if (await saveQuest(quest)) setEditing(null)
@@ -28,44 +22,38 @@ export default function QuestsModal ({ closeModal, quests, saveQuest, deleteQues
   const visible = quests.filter((q) => q.name.toLowerCase().includes(needle) || q.description.toLowerCase().includes(needle))
 
   return (
-    <div className="modal-overlay" onKeyDown={handleKeyDown}>
-      <div className="large-modal" role="dialog" aria-modal="true" aria-label="Quests" ref={dialogRef} tabIndex={-1}>
-        <div className="close-large-modal">
-          <span>Quests</span>
-          <IconButton icon={IconButtonEnum.CLOSE} onClick={closeModal}/>
-        </div>
-        <div className="plot-point-toolbar">
-          <input
-            type="text"
-            placeholder="Filter"
-            aria-label="Filter quests"
-            value={filter}
-            disabled={!!editing}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-          <button disabled={!!editing} onClick={() => setEditing({ quest: blankQuest(), isNew: true })}>Add quest</button>
-        </div>
-        <div className="cards-grid">
-          {editing?.isNew && (
-            <EditQuestCard key={editing.quest.id} quest={editing.quest} onSave={handleSave} onCancel={() => setEditing(null)} />
-          )}
-          {visible.length === 0 && !editing && <span>No quests. Add one.</span>}
-          {visible.map((quest) => (
-            editing && !editing.isNew && editing.quest.id === quest.id ? (
-              <EditQuestCard key={quest.id} quest={quest} onSave={handleSave} onCancel={() => setEditing(null)} />
-            ) : (
-              <QuestCard
-                key={quest.id}
-                quest={quest}
-                disabled={!!editing}
-                onEdit={() => setEditing({ quest, isNew: false })}
-                onDelete={() => { if (window.confirm(`Delete "${quest.name}"? You can undo it in Changes.`)) deleteQuest(quest.id) }}
-              />
-            )
-          ))}
-        </div>
+    <ModalShell label="Quests" onClose={closeModal} onEscape={handleEscape}>
+      <div className="plot-point-toolbar">
+        <input
+          type="text"
+          placeholder="Filter"
+          aria-label="Filter quests"
+          value={filter}
+          disabled={!!editing}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+        <button disabled={!!editing} onClick={() => setEditing({ quest: blankQuest(), isNew: true })}>Add quest</button>
       </div>
-    </div>
+      <div className="cards-grid">
+        {editing?.isNew && (
+          <EditQuestCard key={editing.quest.id} quest={editing.quest} onSave={handleSave} onCancel={() => setEditing(null)} />
+        )}
+        {visible.length === 0 && !editing && <span className="state-note">No quests. Add one.</span>}
+        {visible.map((quest) => (
+          editing && !editing.isNew && editing.quest.id === quest.id ? (
+            <EditQuestCard key={quest.id} quest={quest} onSave={handleSave} onCancel={() => setEditing(null)} />
+          ) : (
+            <QuestCard
+              key={quest.id}
+              quest={quest}
+              disabled={!!editing}
+              onEdit={() => setEditing({ quest, isNew: false })}
+              onDelete={() => { if (window.confirm(`Delete "${quest.name}"? You can undo it in Changes.`)) deleteQuest(quest.id) }}
+            />
+          )
+        ))}
+      </div>
+    </ModalShell>
   );
 }
 
@@ -103,7 +91,7 @@ function EditQuestCard ({ quest, onSave, onCancel }) {
   const valid = name.trim() !== "" && objectives.every((o) => o.text.trim() !== "")
 
   return (
-    <div className="quest-card">
+    <div className="quest-card quest-edit">
       <label>
         State
         <select aria-label="Quest state" value={state} onChange={(e) => setState(e.target.value)}>

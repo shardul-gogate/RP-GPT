@@ -1,14 +1,14 @@
 # RP-GPT: Version 2.0 UI design
 
-Where each V2 screen sits, how it behaves, and which states it must show. **Status: draft.** V2-S3 to V2-S9 build plain, working screens in the existing modal system and only need the behaviour described here (what each screen must do, its states and its keyboard and screen-reader basics); styling, the shared components, Storybook stories and screenshots come last, in V2-S11 ([STORIES.md](STORIES.md) §3), which refines this file against the built screens and removes this draft mark. Data and rules come from [V2_PLAN.md](V2_PLAN.md); section numbers below point there. Nothing here has been built or tried in a browser yet. If a story finds a layout that does not work, change this file in the same PR.
+Where each V2 screen sits, how it behaves, and which states it shows. **Status: final** (V2-S11, checked against the built screens, the Storybook stories and the screenshots). Data and rules come from [V2_PLAN.md](V2_PLAN.md); section numbers below point there. Every state below has a story under `src/components/*.stories.jsx` and a screenshot at desktop (1280 x 800) and phone (375 x 667) width (§11). If a later story changes a screen, it changes this file and the story in the same PR.
 
 ## 1. Principles
 
 - **The story is the main thing.** The transcript and the input stay on screen at all times. Everything else is a chip, a strip, or a panel that opens on request.
 - **Reuse the two modal kinds.** No third kind. Small = short confirm or list. Large = full-screen editor. New large modals follow the recipe in AGENTS.md (enum value, branch in `GameMaster.jsx`, component).
 - **The owner decides.** Nothing the AI proposes is shown as already done. Pending, accepted, declined and out-of-date look different (§5).
-- **Every screen has four states:** loading, empty, error, and filled. Stories before V2-S11 make each state work, with plain markup; V2-S11 adds the Storybook story and the screenshot baseline for each state (§11).
-- **Plain components.** A screen component takes data and callbacks as props and uses no hooks that call the backend. `GameMaster.jsx` wires them. This keeps V2-S11's Storybook stories possible with static data, so earlier stories keep screens presentational where it costs nothing.
+- **Every screen has four states:** loading, empty, error, and filled. Each state has a Storybook story and a screenshot (§11). States the code does not have (Settings loading, Plot points and Quests loading) are not drawn: those screens read data that is already in memory.
+- **Plain components.** A screen component takes data and callbacks as props and uses no hooks that call the backend. `GameMaster.jsx` wires them. This is what makes the Storybook stories possible with static data.
 
 ## 2. Layout (desktop, 1280 wide)
 
@@ -25,7 +25,7 @@ Where each V2 screen sits, how it behaves, and which states it must show. **Stat
 |     [chip: skipped, Update world]            |  Active quests            |
 |   ...                                        |                           |
 +----------------------------------------------+---------------------------+
-| [chip: 3 pending changes]  [chip: Location . Evening]  [summary banner]  |
+| [chip: 3 pending changes]  [chip: Location . Evening]  [summary banner]  |   (one strip, wraps)
 | Input  [ Describe your action . . . ]  Send  Retry  Continue  Erase      |
 +--------------------------------------------------------------------------+
 ```
@@ -52,26 +52,26 @@ New enum values: `LargeModalTypeEnum.REVIEW`, `CHANGES`, `PROMPT_PREVIEW`, `GAME
 
 ## 3. Narrow screens (phone, 375 wide)
 
-There is no responsive CSS today. The rule is one breakpoint at **700 px**. V2-S11 applies it to every screen and its phone-width screenshots prove it; until then the earlier stories keep their plain screens usable and need not apply it. Existing screens are not restyled unless a story touches them.
+One breakpoint at **700 px** (`@media (max-width: 700px)` in `src/App.css`). Between 700 and 1100 px the side padding shrinks and card grids use two columns. The phone screenshots prove each row below, and the visual test fails if any story scrolls sideways at 375 px.
 
-| Surface | At 700 px or less |
+| Surface | At 700 px or less (as built) |
 |---|---|
-| Top bar | Icons only, labels hidden; Save, Load and Quick save move into an overflow menu |
-| World panel | Hidden. A one-line chip above the input shows Location and Time; tapping it opens the game state editor |
-| Chips (pending, location and time, summary) | One row, wrap to two; the pending chip is first |
-| Large modals | Full screen, single column; list above form; a back button replaces the side-by-side layout |
-| Small modal | Full width with 16 px margin |
-| Proposal cards | Full width; before and after stacked, not side by side; Accept and Decline at least 44 px high |
-| Input | Send stays visible; Retry, Continue and Erase move into one "More" button |
+| Top bar | The title sits above the icons, which form a grid of 6 per row (two rows), each at least 44 px. Labels are tooltips and accessible names. **Deviation from the draft:** there is no overflow menu for Save, Load and Quick save: 11 icons fit in two rows, and a menu would add a control and a click for no gain |
+| World panel | Hidden, except for its one-line note and Retry: "Loading the world…", "Could not load the world" (with Retry) and "Could not refresh the world" show just above the chips. The location and time chip above the input shows Location and Time; tapping it opens the game state editor |
+| Chips (pending, location and time, summary) | One strip that wraps; the pending chip is first |
+| Large modals | Full screen (no border, no radius), single column; cards, settings rows and forms stack. **Deviation:** there is no back button, because lists and forms already share one column and Escape or Cancel closes a form |
+| Small modal and confirm dialog | Full width with 16 px margin on each side |
+| Proposal cards | Full width, rows stacked; Accept and Decline share the row, each at least 44 px high |
+| Input | Send, Erase, Retry and Continue stay in one row (four 44 px targets fit). **Deviation:** no "More" button |
 
-No horizontal scrolling at 375 px. Text never smaller than 14 px.
+No horizontal scrolling at 375 px. Body text is never smaller than 14 px; the story text is 20 px.
 
 ## 4. How the modals fit
 
 - Opening a modal is the same call as today (`openSmallModal`, `openLargeModal`). Only one modal is open at a time. The Review inbox can be opened from the pending chip or the top bar.
 - A large modal has a title, a body, and a close button (`IconButtonEnum.CLOSE`). The body scrolls; the title does not.
 - Editing happens in place inside the modal. Nothing is saved until the owner confirms the form (existing behaviour), and in V2 every confirmed edit is a change in the log (V2-S6).
-- A confirm for a risky action (archive the current location, erase a turn that has a summary, load over unsaved changes) uses a confirm (the one inside `SavedGamesModal`, or a plain one with the same behaviour) until V2-S11 builds the shared `ConfirmDialog` (`role="alertdialog"`).
+- A confirm for a risky action (archive the current location, erase a turn that has a summary, load over unsaved changes) uses a confirm (the one inside `SavedGamesModal`, or a plain one with the same behaviour) until a story moves a confirm onto the shared `ConfirmDialog` (`role="alertdialog"`, built and in Storybook; the existing `window.confirm` calls were left alone because their tests and behaviour depend on them).
 
 ## 5. Pending changes and the review inbox
 
@@ -112,29 +112,30 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 ## 9. Keyboard and screen readers
 
 - Every control is a real `button`, `input`, `select` or `textarea` with a visible label or an `aria-label` that names its target ("Accept change: Mira, add alias", like `Load ${save.name}` today).
-- Every new large modal has `role="dialog"`, `aria-modal="true"` and a label. On open, focus moves into it; on close, it returns to the control that opened it. Tab stays inside while it is open. V2-S11 puts all large modals on one shared shell that does this; until then each story does it for its own modal.
+- Every new large modal has `role="dialog"`, `aria-modal="true"` and a label. On open, focus moves into it; on close, it returns to the control that opened it. Tab stays inside while it is open. All large modals use one shared shell, `ModalShell`, that does this.
 - **Escape** closes the top-most layer first (a confirm, then the modal), as in `SavedGamesModal`. **Enter** confirms a single-line field (name, rename), as there.
 - Status that changes without a user action is announced: the Ollama banner uses `role="alert"`; the pending chip, the state chips and the summary banner use `role="status"` (polite).
 - Colour is never the only signal: out-of-date, declined, failed and AI each have a text label.
-- Focus is always visible. Touch targets are at least 44 px on phone width.
+- Focus is always visible. Touch targets are at least 44 px on phone width (the alias chip remove buttons too). The story is one tab stop (roving tabindex): the arrow keys, Home and End move between turns, Enter or Space edits the focused turn, and every turn also edits on a click.
 
 ## 10. Empty, loading and error states
 
 | Screen | Empty | Loading | Error |
 |---|---|---|---|
 | Story view | "Describe your first action below." | Existing loading indicator with Stop | The error text appears in the story (as today); Ollama banner when unreachable |
-| World panel | "No location yet" and no characters | Skeleton lines | "Could not load the world", Retry |
+| World panel | "No location yet" and no characters | One loading line with a spinner | "Could not load the world", Retry |
 | Review inbox | "Nothing to review." | Spinner | Message and Retry |
 | Changes panel | "No changes yet." | Spinner | Message and Retry |
 | Prompt preview | "Type a message to see the prompt." | none | Refused-send notice |
-| Plot points list | "No items. Add a Character, Location or Story Byte." | Skeleton rows | Message and Retry |
-| Quests | "No quests." | Skeleton rows | Message and Retry |
+| Plot points list | "No items. Add a Character, Location or Story Byte." | Not needed (data is in memory) | Message and Retry |
+| Quests | "No quests." | Not needed (data is in memory) | Message and Retry |
 | Settings | none | Spinner | Message and Retry |
 | Summary editor | "No chapters yet." | Spinner (draft being written: "Writing a summary") | Message and Retry |
 
-## 11. Storybook and screenshots (V2-S11)
+## 11. Storybook and screenshots
 
-- **Stories** live next to their component as `src/components/<Name>.stories.jsx` (and `src/screens/` only if a screen has no component file). Static data lives in `src/stories/fixtures.js`. A story name is the state: `Empty`, `Loading`, `Error`, `Filled`, `Pending`, `OutOfDate`, and so on.
-- **Screenshots:** Playwright opens every story from Storybook's `index.json` at two viewports, desktop 1280 x 800 and phone 375 x 667, and calls `toHaveScreenshot()`. Chromium only. Animations off. External requests are blocked and the Storybook preview sets a fixed fallback font stack, so baselines do not depend on the network or on Google Fonts; they are proven stable twice in a row with the network off. `test:visual` runs against the static Storybook build.
-- **Baselines** are PNG files in `e2e/__screenshots__/`, committed while the folder stays under 3 MB (V2-S11 records the real size). If it grows past 3 MB, V2-S11's rule applies: the folder moves to `.gitignore`, baselines are generated by `npm run test:visual:update`, and the story that moves it says so in its ticket. The baselines are the demo material: open them to see every state.
-- Only V2-S11 adds stories and baselines (it is the last story). Earlier stories add none.
+- **Stories** live next to their component as `src/components/<Name>.stories.jsx`. Static data is in `src/stories/fixtures.js` (fixed ids and times). `src/stories/StoryPage.jsx` draws the page of the story from the same `StoryLayout` and parts that `GameMaster` uses. A story name is the state: `Empty`, `Loading`, `ErrorState`, `Filled`, `Pending`, `OutOfDate`, and so on. No story calls the backend. A form that is open in a story was opened by a click or a typed value in the story's own wrapper (as a person would), not by a different code path.
+- **Shared components** (props in, callbacks out, no backend hooks): `ModalShell` (every large modal), `ConfirmDialog`, `ProposalCard`, `PendingChip` and `WorldUpdateChip` (the "state chip": skipped, updating, failed), `ChangeLogRow`, `ListField` and `PinnedAliasFields`, `StoryLayout`.
+- **Screenshots:** `npm run test:visual` builds Storybook, serves `storybook-static` with the pinned `http-server`, and Playwright opens every story from the build's `index.json` at desktop 1280 x 800 and phone 375 x 667 and calls `toHaveScreenshot()`. Chromium only. Animations off, reduced motion on, time zone UTC, locale en-US. Every request that is not the local server is aborted (so Google Fonts never load) and the Storybook preview (`.storybook/preview.css`) sets a fixed fallback font stack. The phone run also fails if the page scrolls sideways.
+- **Baselines** are PNG files in `e2e/__screenshots__/`, one per story and viewport, with no platform suffix. The folder is about 6 MB, over the 3 MB rule, so it is **git-ignored** and made on the machine by `npm run test:visual:update` (about 15 seconds). Run `npx playwright install chromium` once first. The screenshots are the demo material: open the folder to see every state. A baseline is only valid on the machine that made it (fonts and rendering differ between operating systems).
+- Colour tokens, spacing and sizes are CSS variables in `:root` of `src/App.css`. `src/utils/contrast.test.js` checks every text and background pair of the tokens against WCAG AA (4.5:1; 3:1 for the focus ring). Every control shows a 3 px focus ring on keyboard focus.

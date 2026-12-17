@@ -12,3 +12,9 @@ node/data/*.json
 # production build
 /build
 build
+
+# Storybook and Playwright (V2-S11)
+/storybook-static
+/test-results
+/playwright-report
+/e2e/__screenshots__

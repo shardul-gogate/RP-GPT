@@ -6,7 +6,7 @@ export default function TopAppBar({ saveHistory, openSmallModal, openLargeModal 
   return (
     <div className='top-app-bar'>
       <div className="top-app-bar-title">RP-GPT</div>
-      <div className='top-app-bar-button-row'>
+      <div className='top-app-bar-button-row' role="toolbar" aria-label="Tools">
         <IconButton icon={IconButtonEnum.QUICK_SAVE} onClick={saveHistory} />
         <IconButton icon={IconButtonEnum.FULL_SAVE} onClick={() => openSmallModal(SmallModalTypEnum.SAVE)} />
         <IconButton icon={IconButtonEnum.LOAD} onClick={() => openSmallModal(SmallModalTypEnum.LOAD)} />

@@ -5,7 +5,7 @@ export default function SummaryBanner ({ pending, run, onOpen, onRetry }) {
   if (run?.status === "running") return <div className="summary-banner" role="status">Writing a summary…</div>
   if (run?.status === "failed") {
     return (
-      <div className="summary-banner" role="status">
+      <div className="summary-banner summary-banner-failed" role="status">
         Summary failed: {run.message}
         <button onClick={onRetry}>Retry</button>
       </div>

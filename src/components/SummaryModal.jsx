@@ -1,7 +1,5 @@
-import { useRef, useState } from "react";
-import { IconButtonEnum } from "../utils/enums";
-import { IconButton } from "./IconButton";
-import { useModalFocus } from "../hooks/useModalFocus";
+import { useState } from "react";
+import ModalShell from "./ModalShell";
 import { chapterEditedAfterSummary } from "../utils/turns";
 import { SummaryLimits } from "../utils/constants";
 
@@ -69,42 +67,34 @@ function PendingEditor ({ pending, busy, onAccept, onDecline }) {
       )}
       <div className="summary-label">
         {!stale && <button className="settings-save-button" disabled={busy || text.trim() === ""} onClick={() => onAccept(text.trim() === pending.text ? undefined : text.trim())}>Accept</button>}
-        <button className="settings-save-button" disabled={busy} onClick={onDecline}>Decline</button>
+        <button className="settings-save-button secondary" disabled={busy} onClick={onDecline}>Decline</button>
       </div>
     </section>
   );
 }
 
 export default function SummaryModal ({ chapters, turns, pending, run, busy = false, replying = false, onSummarizeNow, onMerge, onAccept, onDecline, onEditChapter, onStop, closeModal }) {
-  const dialogRef = useRef(null);
-  useModalFocus(dialogRef);
   const running = run?.status === "running";
   return (
-    <div className="modal-overlay" onKeyDown={(e) => { if (e.key === "Escape") closeModal(); }}>
-      <div className="large-modal" role="dialog" aria-modal="true" aria-label="Summary" ref={dialogRef} tabIndex={-1}>
-        <div className="close-large-modal">
-          <span>Summary</span>
-          <IconButton icon={IconButtonEnum.CLOSE} onClick={closeModal} />
-        </div>
-        {running && (
-          <p role="status">
-            Writing a summary…
-            <button onClick={onStop}>Stop</button>
-          </p>
-        )}
-        {run?.status === "failed" && <p role="alert">The summary failed: {run.message}</p>}
-        {run?.status === "waiting" && <p role="status">Waiting for the world update to finish.</p>}
-        {pending && <PendingEditor key={pending.members[0].id} pending={pending} busy={busy} onAccept={onAccept} onDecline={onDecline} />}
-        <div className="summary-label">
-          <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onSummarizeNow}>Summarize now</button>
-          <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onMerge}>Merge older chapters</button>
-        </div>
-        {chapters.length === 0 ? <p>No chapters yet.</p> : (
-          <ul aria-label="Chapters">
-            {chapters.map((c, i) => <ChapterEditor key={`${c.id}:${c.rev}`} chapter={c} number={i + 1} turns={turns} onSave={onEditChapter} />)}
-          </ul>
-        )}
+    <ModalShell label="Summary" onClose={closeModal}>
+      {running && (
+        <p role="status">
+          Writing a summary…
+          <button onClick={onStop}>Stop</button>
+        </p>
+      )}
+      {run?.status === "failed" && <p role="alert">The summary failed: {run.message}</p>}
+      {run?.status === "waiting" && <p role="status">Waiting for the world update to finish.</p>}
+      {pending && <PendingEditor key={pending.members[0].id} pending={pending} busy={busy} onAccept={onAccept} onDecline={onDecline} />}
+      <div className="summary-label">
+        <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onSummarizeNow}>Summarize now</button>
+        <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onMerge}>Merge older chapters</button>
       </div>
-    </div>
+      {chapters.length === 0 ? <p className="state-note">No chapters yet.</p> : (
+        <ul aria-label="Chapters">
+          {chapters.map((c, i) => <ChapterEditor key={`${c.id}:${c.rev}`} chapter={c} number={i + 1} turns={turns} onSave={onEditChapter} />)}
+        </ul>
+      )}
+    </ModalShell>
   );
 }

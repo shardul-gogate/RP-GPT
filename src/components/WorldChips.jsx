@@ -22,7 +22,7 @@ export function WorldUpdateChip({ mode, run, turnId, onRun, onStop }) {
   }
   if (mine?.status === "failed") {
     return (
-      <span role="status">
+      <span role="status" className="state-error">
         world update failed{mine.message ? ` (${mine.message})` : ""} <button onClick={onRun}>Retry</button>
       </span>
     );
