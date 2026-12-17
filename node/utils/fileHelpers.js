@@ -9,7 +9,8 @@ export const getGameFilesToCopy = () => {
         "progress.json",
         "quests.json",
         "ollamasettings.json",
-        "summary.json"
+        "summary.json",
+        "changelog.json"
     ];
 };
 

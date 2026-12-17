@@ -1,6 +1,7 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
 import { ContextLimits } from "./constants.js";
+import { validateChangeLog } from "./changeLogValidator.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
 
 // replyLength and the context settings (V2-S5) are optional: an absent one means its default (the seed has them; an older file may not).
@@ -38,6 +39,7 @@ const resourceShapes = {
     quests: { array: true, ids: true, deep: validateQuests },
     progress: { array: false, nonEmpty: true, deep: validateProgress, hint: " Old transcripts need the one-off exec/convert-turns-chapters.mjs." },
     summary: { array: true, objects: true, deep: validateSummary },
+    changelog: { array: true, ids: true, deep: validateChangeLog },
     gamestate: { array: false, nonEmpty: true, deep: validateGameState },
     settings: { array: false, nonEmpty: true, required: ["ollamaModel"], deep: validateSettings },
 };
@@ -75,4 +77,5 @@ export const resourceForFile = {
     "progress.json": "progress",
     "ollamasettings.json": "settings",
     "summary.json": "summary",
+    "changelog.json": "changelog",
 };

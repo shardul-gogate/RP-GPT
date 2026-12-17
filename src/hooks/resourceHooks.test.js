@@ -33,38 +33,63 @@ describe("useQuests", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(result.current.quests).toEqual([]);
   });
-  test("a changed quest replaces the one with its id, rev goes up, the whole array is saved", async () => {
+  const entry = (file, op, target, after, extra = {}) => ({ id: `c_${target}`, file, op, target, after, groupId: "", status: "applied", ...extra });
+  test("a changed quest is sent as an update with its baseRev; the server's answer replaces it in the list", async () => {
     const { result } = await load();
+    api.post.mockResolvedValue({ entries: [entry("quests", "update", "q_bbbbbbbb", { ...two[1], name: "B2", state: "Failed", rev: 2 })] });
     let ok;
     await act(async () => { ok = await result.current.saveQuest({ ...two[1], name: "B2", state: "Failed" }); });
     expect(ok).toBe(true);
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [two[0], { ...two[1], name: "B2", state: "Failed", rev: 2 }]);
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Changes, { changes: [{ file: "quests", op: "update", target: "q_bbbbbbbb", baseRev: 1, value: { ...two[1], name: "B2", state: "Failed" } }] });
     expect(result.current.quests[1]).toMatchObject({ name: "B2", state: "Failed", rev: 2 });
+    expect(result.current.quests[0]).toEqual(two[0]);
   });
-  test("a new quest is appended with its own rev", async () => {
+  test("a new quest is sent as a create and appended", async () => {
     const { result } = await load();
+    api.post.mockResolvedValue({ entries: [entry("quests", "create", "q_cccccccc", q("q_cccccccc"))] });
     await act(async () => { await result.current.saveQuest(q("q_cccccccc")); });
-    expect(api.post.mock.calls.at(-1)[1].map((x) => x.id)).toEqual(["q_aaaaaaaa", "q_bbbbbbbb", "q_cccccccc"]);
-    expect(api.post.mock.calls.at(-1)[1][2].rev).toBe(1);
+    expect(api.post.mock.calls.at(-1)[1].changes).toEqual([{ file: "quests", op: "create", value: q("q_cccccccc") }]);
+    expect(result.current.quests.map((x) => x.id)).toEqual(["q_aaaaaaaa", "q_bbbbbbbb", "q_cccccccc"]);
   });
-  test("two quick saves before the first POST finishes both end up in the saved list", async () => {
+  test("two quick saves: both answers end up in the list, even when the second answer comes first", async () => {
     const { result } = await load();
-    let release;
-    api.post.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    let releaseFirst;
+    api.post
+      .mockImplementationOnce(() => new Promise((r) => { releaseFirst = () => r({ entries: [entry("quests", "update", "q_aaaaaaaa", { ...two[0], name: "First", rev: 2 })] }); }))
+      .mockImplementationOnce(() => Promise.resolve({ entries: [entry("quests", "update", "q_bbbbbbbb", { ...two[1], name: "Second", rev: 2 })] }));
     let first, second;
     await act(async () => {
       first = result.current.saveQuest({ ...two[0], name: "First" });
       second = result.current.saveQuest({ ...two[1], name: "Second" });
+      await second;
     });
-    release();
-    await act(async () => { await first; await second; });
-    expect(api.post.mock.calls.at(-1)[1].map((x) => x.name)).toEqual(["First", "Second"]);
+    await act(async () => { releaseFirst(); await first; });
+    expect(result.current.quests.map((x) => x.name)).toEqual(["First", "Second"]);
   });
-  test("deleteQuest removes by id and saves", async () => {
-    const { result } = await load();
+  test("the baseRev is the quest's own rev, not a fixed 1", async () => {
+    const { result } = await load([q("q_aaaaaaaa", { rev: 4 })]);
+    api.post.mockResolvedValue({ entries: [entry("quests", "update", "q_aaaaaaaa", q("q_aaaaaaaa", { rev: 5 }))] });
+    await act(async () => { await result.current.saveQuest(q("q_aaaaaaaa", { rev: 4, name: "N" })); });
+    expect(api.post.mock.calls.at(-1)[1].changes[0].baseRev).toBe(4);
+    api.post.mockResolvedValue({ entries: [entry("quests", "delete", "q_aaaaaaaa", null)] });
     await act(async () => { await result.current.deleteQuest("q_aaaaaaaa"); });
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Quests, [two[1]]);
+    expect(api.post.mock.calls.at(-1)[1].changes[0].baseRev).toBe(5);
+  });
+  test("deleteQuest sends a delete with the baseRev and removes the quest", async () => {
+    const { result } = await load();
+    api.post.mockResolvedValue({ entries: [entry("quests", "delete", "q_aaaaaaaa", null)] });
+    await act(async () => { await result.current.deleteQuest("q_aaaaaaaa"); });
+    expect(api.post.mock.calls.at(-1)[1].changes).toEqual([{ file: "quests", op: "delete", target: "q_aaaaaaaa", baseRev: 1 }]);
     expect(result.current.quests).toEqual([two[1]]);
+  });
+  test("a stale rev (the server answers 409) refetches and resolves false", async () => {
+    const { result } = await load();
+    api.post.mockRejectedValue("changed");
+    api.get.mockResolvedValue([{ ...two[0], rev: 3 }, two[1]]);
+    let ok;
+    await act(async () => { ok = await result.current.saveQuest({ ...two[0], name: "late" }); });
+    expect(ok).toBe(false);
+    expect(result.current.quests[0].rev).toBe(3);
   });
   test("a failed save refetches and resolves false", async () => {
     const { result } = await load();
@@ -91,39 +116,40 @@ describe("usePlotPoints", () => {
     await load();
     expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_PlotPoints);
   });
-  test("a changed item replaces the one with its id, rev goes up, the whole array is saved", async () => {
+  const entry = (file, op, target, after, extra = {}) => ({ id: `c_${target}`, file, op, target, after, groupId: "", status: "applied", ...extra });
+  test("a changed item is sent as an update with its baseRev; the answer replaces it in the list", async () => {
     const { result } = await load();
+    api.post.mockResolvedValue({ entries: [entry("plotpoints", "update", "pp_aaaaaaaa", { ...two[0], name: "Mira", rev: 2, updatedAt: "now" })] });
     let ok;
     await act(async () => { ok = await result.current.savePlotPoint({ ...two[0], name: "Mira" }); });
     expect(ok).toBe(true);
-    const sent = api.post.mock.calls.at(-1)[1];
-    expect(api.post.mock.calls.at(-1)[0]).toBe(ApiPaths.Api_PlotPoints);
-    expect(sent).toHaveLength(2);
-    expect(sent[0]).toMatchObject({ id: "pp_aaaaaaaa", name: "Mira", rev: 2 });
-    expect(sent[0].updatedAt).not.toBe("t");
-    expect(sent[1]).toEqual(two[1]);
-    expect(result.current.plotPoints[0].name).toBe("Mira");
+    const [url, body] = api.post.mock.calls.at(-1);
+    expect(url).toBe(ApiPaths.Api_Changes);
+    expect(body.changes).toEqual([{ file: "plotpoints", op: "update", target: "pp_aaaaaaaa", baseRev: 1, value: { ...two[0], name: "Mira" } }]);
+    expect(result.current.plotPoints[0]).toMatchObject({ name: "Mira", rev: 2 });
+    expect(result.current.plotPoints[1]).toEqual(two[1]);
   });
-  test("two quick actions before the first POST finishes both end up in the saved list", async () => {
+  test("two quick actions: both answers end up in the list, even when the second answer comes first", async () => {
     const { result } = await load();
-    let release;
-    api.post.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    let releaseFirst;
+    api.post
+      .mockImplementationOnce(() => new Promise((r) => { releaseFirst = () => r({ entries: [entry("plotpoints", "update", "pp_aaaaaaaa", { ...two[0], name: "First", rev: 2 })] }); }))
+      .mockImplementationOnce(() => Promise.resolve({ entries: [entry("plotpoints", "update", "pp_bbbbbbbb", { ...two[1], name: "Second", rev: 2 })] }));
     let first, second;
     await act(async () => {
       first = result.current.savePlotPoint({ ...two[0], name: "First" });
       second = result.current.savePlotPoint({ ...two[1], name: "Second" });
+      await second;
     });
-    release();
-    await act(async () => { await first; await second; });
-    const sent = api.post.mock.calls.at(-1)[1];
-    expect(sent.map((p) => p.name)).toEqual(["First", "Second"]);
+    await act(async () => { releaseFirst(); await first; });
     expect(result.current.plotPoints.map((p) => p.name)).toEqual(["First", "Second"]);
   });
-  test("a new item is appended with its own rev", async () => {
+  test("a new item is sent as a create and appended", async () => {
     const { result } = await load();
+    api.post.mockResolvedValue({ entries: [entry("plotpoints", "create", "pp_cccccccc", char("pp_cccccccc"))] });
     await act(async () => { await result.current.savePlotPoint(char("pp_cccccccc")); });
-    expect(api.post.mock.calls.at(-1)[1].map((p) => p.id)).toEqual(["pp_aaaaaaaa", "pp_bbbbbbbb", "pp_cccccccc"]);
-    expect(api.post.mock.calls.at(-1)[1][2].rev).toBe(1);
+    expect(api.post.mock.calls.at(-1)[1].changes).toEqual([{ file: "plotpoints", op: "create", value: char("pp_cccccccc") }]);
+    expect(result.current.plotPoints.map((p) => p.id)).toEqual(["pp_aaaaaaaa", "pp_bbbbbbbb", "pp_cccccccc"]);
   });
   test("a 4th pinned Character is refused without saving", async () => {
     const pinned = [char("pp_aaaaaaaa", { pinned: true }), char("pp_bbbbbbbb", { pinned: true }), char("pp_cccccccc", { pinned: true }), char("pp_dddddddd")];
@@ -132,20 +158,25 @@ describe("usePlotPoints", () => {
     await act(async () => { ok = await result.current.savePlotPoint({ ...pinned[3], pinned: true }); });
     expect(ok).toBe(false);
     expect(api.post).not.toHaveBeenCalled();
+    api.post.mockResolvedValue({ entries: [entry("plotpoints", "update", "pp_aaaaaaaa", { ...pinned[0], name: "still ok", rev: 2 })] });
     await act(async () => { ok = await result.current.savePlotPoint({ ...pinned[0], name: "still ok" }); });
     expect(ok).toBe(true);
   });
-  test("archiving keeps the item, bumps rev and unpins a Character; restoring a pinned one over the limit is refused", async () => {
+  test("archiving sends an archive op; restoring a pinned item over the limit is refused; restoring sends an update", async () => {
     const items = [char("pp_aaaaaaaa", { pinned: true }), char("pp_bbbbbbbb", { pinned: true }), char("pp_cccccccc", { pinned: true }), char("pp_dddddddd", { archived: true, pinned: true })];
     const { result } = await load(items);
     let ok;
     await act(async () => { ok = await result.current.setPlotPointArchived("pp_dddddddd", false); });
     expect(ok).toBe(false);
     expect(api.post).not.toHaveBeenCalled();
+    api.post.mockResolvedValue({ entries: [entry("plotpoints", "archive", "pp_aaaaaaaa", { ...items[0], archived: true, pinned: false, rev: 2 })] });
     await act(async () => { ok = await result.current.setPlotPointArchived("pp_aaaaaaaa", true); });
     expect(ok).toBe(true);
-    expect(api.post.mock.calls.at(-1)[1][0]).toMatchObject({ archived: true, pinned: false, rev: 2 });
-    expect(api.post.mock.calls.at(-1)[1]).toHaveLength(4);
+    expect(api.post.mock.calls.at(-1)[1].changes).toEqual([{ file: "plotpoints", op: "archive", target: "pp_aaaaaaaa", baseRev: 1 }]);
+    expect(result.current.plotPoints[0]).toMatchObject({ archived: true, pinned: false, rev: 2 });
+    api.post.mockResolvedValue({ entries: [entry("plotpoints", "update", "pp_dddddddd", { ...items[3], archived: false, rev: 2 })] });
+    await act(async () => { await result.current.setPlotPointArchived("pp_dddddddd", false); });
+    expect(api.post.mock.calls.at(-1)[1].changes[0]).toMatchObject({ op: "update", target: "pp_dddddddd", baseRev: 1, value: { archived: false } });
   });
   test("a failed save refetches and resolves false", async () => {
     const { result } = await load();
@@ -157,21 +188,28 @@ describe("usePlotPoints", () => {
     expect(api.get).toHaveBeenCalledTimes(1);
     expect(result.current.plotPoints[0].name).toBe("pp_aaaaaaaa");
   });
-  test("archiveAndClear sends the archived list with the cleared game state, then passes the saved state on", async () => {
+  test("archiveAndClear sends one group: the archive and the cleared game state; then passes the saved state on", async () => {
     const onGameState = jest.fn();
     api.get.mockResolvedValue(two);
     const hook = renderHook(() => usePlotPoints({ onGameState }));
     await waitFor(() => expect(hook.result.current.plotPoints).toHaveLength(2));
-    const cleared = { schemaVersion: 2, revision: 3, currentLocationId: "" };
-    api.post.mockResolvedValue({ gameState: { ...cleared, revision: 4 } });
+    const cleared = { schemaVersion: 2, revision: 3, currentLocationId: "", day: "d" };
+    const savedState = { ...cleared, revision: 4 };
+    api.post.mockResolvedValue({ entries: [
+      entry("plotpoints", "archive", "pp_aaaaaaaa", { ...two[0], archived: true, rev: 2 }, { groupId: "g_x" }),
+      entry("gamestate", "set", "gamestate", savedState, { groupId: "g_x" }),
+    ] });
     let ok;
     await act(async () => { ok = await hook.result.current.archiveAndClear("pp_aaaaaaaa", cleared); });
     expect(ok).toBe(true);
     const [url, body] = api.post.mock.calls.at(-1);
-    expect(url).toBe(ApiPaths.Api_PlotPoints_Archive);
-    expect(body.gameState).toEqual(cleared);
-    expect(body.plotPoints[0]).toMatchObject({ id: "pp_aaaaaaaa", archived: true, rev: 2 });
-    expect(onGameState).toHaveBeenCalledWith({ ...cleared, revision: 4 });
+    expect(url).toBe(ApiPaths.Api_Changes);
+    expect(body.groupId).toMatch(/^g_[a-z0-9]{8}$/);
+    expect(body.changes).toEqual([
+      { file: "plotpoints", op: "archive", target: "pp_aaaaaaaa", baseRev: 1 },
+      { file: "gamestate", op: "set", baseRev: 3, value: { currentLocationId: "", day: "d" } },
+    ]);
+    expect(onGameState).toHaveBeenCalledWith(savedState);
     expect(hook.result.current.plotPoints[0].archived).toBe(true);
   });
   test("a failed archiveAndClear (stale revision) refetches both and resolves false", async () => {
@@ -196,16 +234,26 @@ describe("useGameState", () => {
     expect(result.current.gameState.day).toBe("");
     await waitFor(() => expect(result.current.gameState).toEqual(stored));
   });
-  test("saveGameState sends the changes with the revision it has, then shows the saved state", async () => {
+  test("saveGameState sends one set change with the revision it has (only the game state fields), then shows the saved state", async () => {
     api.get.mockResolvedValue(stored);
-    api.post.mockResolvedValue({ ...stored, day: "Tue", revision: 5 });
+    api.post.mockResolvedValue({ entries: [{ id: "c_aaaaaaaa", file: "gamestate", op: "set", target: "gamestate", after: { ...stored, day: "Tue", revision: 5 }, groupId: "", status: "applied" }] });
     const { result } = renderHook(() => useGameState());
     await waitFor(() => expect(result.current.gameState.revision).toBe(4));
     let ok;
-    await act(async () => { ok = await result.current.saveGameState({ day: "Tue", revision: 99 }); });
+    await act(async () => { ok = await result.current.saveGameState({ day: "Tue", revision: 99, schemaVersion: 1, evil: 1 }); });
     expect(ok).toBe(true);
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_GameState, { ...stored, day: "Tue", revision: 4 });
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Changes, { changes: [{ file: "gamestate", op: "set", baseRev: 4, value: { day: "Tue" } }] });
     expect(result.current.gameState).toMatchObject({ day: "Tue", revision: 5 });
+  });
+  test("two saves in a row use the revision the first one produced", async () => {
+    api.get.mockResolvedValue(stored);
+    const after = (day, revision) => ({ entries: [{ id: `c_${revision}`, file: "gamestate", op: "set", target: "gamestate", after: { ...stored, day, revision }, groupId: "", status: "applied" }] });
+    api.post.mockResolvedValueOnce(after("A", 5)).mockResolvedValueOnce(after("B", 6));
+    const { result } = renderHook(() => useGameState());
+    await waitFor(() => expect(result.current.gameState.revision).toBe(4));
+    await act(async () => { await result.current.saveGameState({ day: "A" }); });
+    await act(async () => { await result.current.saveGameState({ day: "B" }); });
+    expect(api.post.mock.calls.map((c) => c[1].changes[0].baseRev)).toEqual([4, 5]);
   });
   test("a failed save (a 409 on a stale revision) refetches and resolves false", async () => {
     api.get.mockResolvedValueOnce(stored).mockResolvedValueOnce({ ...stored, day: "Other", revision: 6 });

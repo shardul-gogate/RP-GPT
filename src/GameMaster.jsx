@@ -3,6 +3,8 @@ import UserInput from "./components/UserInput";
 import Canvas from "./components/Canvas";
 import { useGameProgress } from "./hooks/useGameProgress";
 import { useGameState } from "./hooks/useGameState";
+import { useChangeLog } from "./hooks/useChangeLog";
+import ChangesModal from "./components/ChangesModal";
 import { useQuests } from "./hooks/useQuests";
 import { usePlotPoints } from "./hooks/usePlotPoints";
 import { useFullSave } from "./hooks/useFullSave";
@@ -57,6 +59,12 @@ export default function GameMaster() {
   const { plotPoints, savePlotPoint, setPlotPointArchived, archiveAndClear, refetch: refetchPlotPoints } = usePlotPoints({ onGameState: setGameState, refetchGameState });
   const { quests, saveQuest, deleteQuest, refetch: refetchQuests } = useQuests();
   const { saveHistory } = useGameProgress();
+  // An undo changes plot points, game state and quests: refetch all three.
+  const { entries: changeEntries, status: changesStatus, refetch: refetchChanges, undo: undoChange } = useChangeLog(() => {
+    refetchGameState();
+    refetchPlotPoints();
+    refetchQuests();
+  });
   const ollamaStatus = useOllamaStatus();
   // A failed generation re-checks Ollama, so the banner appears if it is the cause.
   const { models, generateChat, loading, stopGeneration } = useOllama({
@@ -281,6 +289,17 @@ export default function GameMaster() {
           gameState={gameState}
           plotPoints={plotPoints}
           saveGameState={saveGameState}
+        />
+      }
+      {
+        isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.CHANGES &&
+        <ChangesModal
+          closeModal={closeLargeModal}
+          entries={changeEntries}
+          status={changesStatus}
+          refetch={refetchChanges}
+          undo={undoChange}
+          turnIds={new Set(turns.map((t) => t.id))}
         />
       }
       {

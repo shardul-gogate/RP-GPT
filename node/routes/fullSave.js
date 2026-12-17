@@ -5,6 +5,8 @@ import { makeDirectory, copyFile, getGameFilesToCopy, assertNoSymlinks, withWrit
 import crypto from "crypto";
 import { validGameName, validateResourceBody, resourceForFile } from "../utils/validator.js";
 import { checkGameStatePointers } from "../utils/worldValidator.js";
+import { trimLog } from "../utils/changeEngine.js";
+import { validateChangeLog } from "../utils/changeLogValidator.js";
 
 export default function register(app) {
     app.post(ApiPaths.Api_FullSave, async (req, res) => {
@@ -32,7 +34,8 @@ export default function register(app) {
                 for (const file of filesToCopy) {
                     const sourcePath = path.join(dataDir, file);
                     const destPath = path.join(newSaveDir, file);
-                    await copyFile(sourcePath, destPath);
+                    if (file === "changelog.json") await copyChangeLog(sourcePath, destPath);
+                    else await copyFile(sourcePath, destPath);
                 }
             });
 
@@ -141,6 +144,17 @@ export default function register(app) {
         }
     });
 }
+
+// An over-cap log would make Load Game refuse the save, so the saved copy is trimmed (oldest entries first, a group whole).
+// A log that is not a readable array is copied as it is; Load Game checks it.
+const copyChangeLog = async (sourcePath, destPath) => {
+    let entries;
+    try { entries = JSON.parse(await fs.promises.readFile(sourcePath, "utf8")); } catch { entries = null; }
+    if (!Array.isArray(entries) || validateChangeLog(entries) === null) return copyFile(sourcePath, destPath);
+    const trimmed = trimLog(entries, 0);
+    if (validateChangeLog(trimmed) !== null) return copyFile(sourcePath, destPath);
+    await fs.promises.writeFile(destPath, JSON.stringify(trimmed, null, 2), "utf8");
+};
 
 const exists = (p) => fs.promises.lstat(p).then(() => true, (err) => {
     if (err.code === "ENOENT") return false;

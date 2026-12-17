@@ -18,3 +18,5 @@ export const newObjectiveId = () => prefixedId("o_");
 // Turn and chapter ids (V2_PLAN §2); the backend checks the format. Turn ids are made here, before a reply starts.
 export const newTurnId = () => prefixedId("t_");
 export const newChapterId = () => prefixedId("c_");
+// A group id ties the changes of one request together (all or nothing). The backend checks the format.
+export const newGroupId = () => prefixedId("g_");

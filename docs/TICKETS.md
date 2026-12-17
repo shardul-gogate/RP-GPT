@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 6 of 12.** Current story: V2-S5 (merged, `In review`); next V2-S6. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4 and V2-S5 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 7 of 12.** Current story: V2-S6 (merged, `In review`); next V2-S7. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5 and V2-S6 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -36,7 +36,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S2a | Turn ids and roles | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes. Real `live/` rewritten (empty transcript); backup `/tmp/rpgpt-live-backup-v2s2a` |
 | V2-S2b | Chat API | M | In review | | 2026-12-16 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
 | V2-S5 | Context builder and prompt preview | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
-| V2-S6 | Change log and undo | L | Todo | | | | |
+| V2-S6 | Change log and undo | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run; the Changes panel is covered by component tests only. Set `Done` once it passes |
 | V2-S7 | Proposal engine and scoring kit | L | Todo | | | | |
 | V2-S8 | Review screen | L | Todo | | | | |
 | V2-S9 | Auto summary | L | Todo | | | | |
@@ -206,20 +206,23 @@ Notes: built in `src/utils/context.js` (pure, no clock or network; `buildContext
 
 ### V2-S6: Change log and undo
 Depends on: V2-S2a, V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec: STORIES.md V2-S6
-- [ ] Every edit writes a log entry with `before`
-- [ ] Undo restores the exact values; if the target changed since, the UI asks first
-- [ ] Only the newest applied entry of a target can be undone alone
-- [ ] Undo of one member of a group reverts the whole group; log entries carry the `groupId`
-- [ ] The `/api/changes` validator rejects a 4th pinned Character
-- [ ] Undoing a create archives the item and clears links to it in the same write
-- [ ] A write that fails part way leaves all files unchanged (injected-failure test)
-- [ ] Two writes at once do not interleave (test)
-- [ ] A stale `baseRev` on an ungrouped change gets 409 for that change only
-- [ ] A batch with a `groupId` is all or nothing: one stale member gives 409 for the whole group and nothing is written (test)
-- [ ] The log survives save, load and restart, and is capped at 1000 entries or 2 MB
-- [ ] An entry whose turn was erased shows "turn removed"
-- [ ] The Changes panel does what [V2_UI.md](V2_UI.md) describes, as a plain screen in the existing modal system (no styling polish, no Storybook or Playwright)
+- [x] Every edit writes a log entry with `before`
+- [x] Undo restores the exact values; if the target changed since, the UI asks first
+- [x] Only the newest applied entry of a target can be undone alone
+- [x] Undo of one member of a group reverts the whole group; log entries carry the `groupId`
+- [x] The `/api/changes` validator rejects a 4th pinned Character
+- [x] Undoing a create archives the item and clears links to it in the same write
+- [x] A write that fails part way leaves all files unchanged (injected-failure test)
+- [x] Two writes at once do not interleave (test)
+- [x] A stale `baseRev` on an ungrouped change gets 409 for that change only
+- [x] A batch with a `groupId` is all or nothing: one stale member gives 409 for the whole group and nothing is written (test)
+- [x] The log survives save, load and restart, and is capped at 1000 entries or 2 MB
+- [x] An entry whose turn was erased shows "turn removed"
+- [x] The Changes panel does what [V2_UI.md](V2_UI.md) describes, as a plain screen in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass
+
+Notes: built on `feature/v2-s06-change-log` from `rpgpt-v2` 4195a09, squash-merged locally on 2026-12-17, nothing pushed. Gates 1 to 3 and 5 passed from a clean `npm ci` (339 root tests, 231 node tests, build compiled); gate 4 (browser and real Ollama) was not run, so the Gates item stays open and the Changes panel is covered by component and `GameMaster` tests only (**nothing was seen in a browser**). Every write to plot points, game state and quests goes through `POST /api/changes`; the old `POST /api/plotpoints`, `/api/plotpoints/archive`, `/api/quests` and `/api/gamestate` are gone (reads stay). Quest `rev` is now checked through `baseRev` (the V2-S4 nit). Quests have no `archived` field, so a quest delete is a real delete op that undo brings back, and undoing a quest create removes the quest (the log keeps it in `after`); the story text says create is undone by archiving, which holds for plot points. Undo of one group member reverts the whole group (the API has no way to undo one member alone). The real `live/` needed no rewrite (the three files keep their format; `changelog.json` is created from its seed at the next server start); live md5s were unchanged. A log trim drops a group whole. A mixed request (some changes stale, some not) writes the fresh ones and answers 409 with per-change `results`; the hooks refetch on any failure. Not run: Android/Flutter suites do not apply; the 1000-entry and 2 MB caps are tested on the planner and the validator, not by writing 2 MB through the HTTP route. Review R1 fixes (fix report `/tmp/rpgpt-v2/s06-fix-report-r1.md`): undo and Save keep the log within the 2 MB cap; a `groupId` already in the log gets 400; undo of a delete whose quest exists again answers code `exists`; the "newer first" confirm names the creates it hides; the journal is removed before a rollback restores files, and startup puts back the backup of a replaced file when a crash cut the rollback short. Limits: temp files and the journal are not fsynced (power loss is not covered); undoing a quest delete puts the quest at the end of the list.
+
 
 ### V2-S7: Proposal engine and scoring kit
 Depends on: V2-S5, V2-S6 · Branch: `feature/v2-s07-proposal-engine` · Spec: STORIES.md V2-S7
@@ -249,6 +252,7 @@ Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md 
 - [ ] Retry or erase of a turn discards its pending proposals and offers undo of its applied changes
 - [ ] A stale proposal is not counted in "N pending changes" and not in Accept all; Decline keeps it as declined for 5 turns, like any decline
 - [ ] Settings has a form for `replyLength`, the context settings and the world settings, and a warning when `worldModel` differs from the story model
+- [ ] Accept mints a new `groupId` on every send and on any retry after the server may have written (a reused id gets 400, even one whose group was undone)
 - [ ] A root test with a stub client covers the flow
 - [ ] The review inbox, proposal cards, state chips, pending chip and Settings form do what [V2_UI.md](V2_UI.md) describes, as plain screens in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass

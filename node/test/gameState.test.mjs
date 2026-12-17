@@ -1,5 +1,5 @@
 // V2-S4: game state (revision, pointers), quests (states), archive-with-clear, Load Game checks and the one-off conversion script.
-import { startApp, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
+import { startApp, putLive, DataDir, LiveDir, SeedDir, cleanup } from "./helpers.mjs";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -71,121 +71,116 @@ test("pointers: an existing, non-archived Location and Characters only", () => {
   bad({ presentCharacterIds: ["pp_char0001"] }, [{ ...mira, archived: true }], /archived/);
 });
 
-test("GET and POST game state: save, revision goes up, state persists", async () => {
+// Game state writes go through /api/changes (changes.test.mjs covers the route itself); these tests keep the V2-S4 behaviour on it.
+const setState = (baseRev, value, extra = {}) => app.call("POST", "/api/changes", { changes: [{ file: "gamestate", op: "set", baseRev, value, ...extra }] });
+const changePlot = (change) => app.call("POST", "/api/changes", { changes: [{ file: "plotpoints", ...change }] });
+const both = () => ["gamestate.json", "plotpoints.json"].map((f) => fs.readFileSync(path.join(LiveDir, f), "utf8"));
+
+test("GET and set game state: revision goes up, state persists", async () => {
   await reset();
   const got = await app.call("GET", "/api/gamestate");
   assert.deepEqual(got.body.data, gameState());
-  const next = gameState({ timeOfDay: "Dawn", currentLocationId: "pp_loca0001", presentCharacterIds: ["pp_char0001", "pp_char0002"] });
-  const r = await app.call("POST", "/api/gamestate", next);
+  const value = { timeOfDay: "Dawn", currentLocationId: "pp_loca0001", presentCharacterIds: ["pp_char0001", "pp_char0002"] };
+  const r = await setState(1, value);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.data, { ...next, revision: 2 });
-  assert.deepEqual(readLive("gamestate.json"), { ...next, revision: 2 });
+  assert.deepEqual(r.body.data.files.gamestate, gameState({ ...value, revision: 2 }));
+  assert.deepEqual(readLive("gamestate.json"), gameState({ ...value, revision: 2 }));
 });
 
 test("a write with an old revision gets 409 and writes nothing", async () => {
   await reset();
-  assert.equal((await app.call("POST", "/api/gamestate", gameState({ day: "mine" }))).status, 200); // now revision 2
-  const stale = await app.call("POST", "/api/gamestate", gameState({ day: "stale" })); // still sends revision 1
+  assert.equal((await setState(1, { day: "mine" })).status, 200); // now revision 2
+  const stale = await setState(1, { day: "stale" });
   assert.equal(stale.status, 409);
   assert.equal(stale.body.ok, false);
   assert.equal(readLive("gamestate.json").day, "mine");
   assert.equal(readLive("gamestate.json").revision, 2);
-  assert.equal((await app.call("POST", "/api/gamestate", gameState({ day: "future", revision: 99 }))).status, 409);
-  assert.equal((await app.call("POST", "/api/gamestate", gameState({ day: "again", revision: 2 }))).status, 200);
+  assert.equal((await setState(99, { day: "future" })).status, 409);
+  assert.equal((await setState(2, { day: "again" })).status, 200);
 });
 
-test("a stored revision at the limit is refused with 500 and a reset message, nothing written", async () => {
+test("a stored revision at the limit is refused and nothing is written", async () => {
   await reset([loc, mira, tom], { revision: 1_000_000_000 });
-  const before = fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8");
-  const r = await app.call("POST", "/api/gamestate", gameState({ day: "x", revision: 1_000_000_000 }));
-  assert.equal(r.status, 500);
-  assert.match(r.body.message, /limit.*Reset gamestate\.json/);
-  assert.equal(fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8"), before);
+  const before = both();
+  const r = await setState(1_000_000_000, { day: "x" });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /revision/);
+  assert.deepEqual(both(), before);
 });
 
-test("an invalid stored game state makes the plot point route answer 500 with a reset message, nothing written", async () => {
+test("an invalid stored game state makes a plot point change answer 500 with a reset message, nothing written", async () => {
   await reset();
   fs.writeFileSync(path.join(LiveDir, "gamestate.json"), JSON.stringify({ dayAndDate: "old", timeOfDay: "x" }));
-  const plotBefore = fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8");
-  const r = await app.call("POST", "/api/plotpoints", [loc, mira]);
+  const before = both();
+  const r = await changePlot({ op: "update", target: "pp_loca0001", baseRev: 1, value: { ...loc, name: "Renamed" } });
   assert.equal(r.status, 500);
   assert.match(r.body.message, /Reset gamestate\.json/);
-  assert.equal(fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8"), plotBefore);
-});
-
-test("an invalid stored game state makes the archive route answer 500 with a reset message, nothing written", async () => {
-  await reset();
-  fs.writeFileSync(path.join(LiveDir, "gamestate.json"), JSON.stringify({ x: 1 }));
-  const plotBefore = fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8");
-  const r = await app.call("POST", "/api/plotpoints/archive", { plotPoints: [loc, mira, tom], gameState: gameState() });
-  assert.equal(r.status, 500);
-  assert.match(r.body.message, /Reset gamestate\.json/);
-  assert.equal(fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8"), plotBefore);
+  assert.deepEqual(both(), before);
 });
 
 test("two writes with the same revision: exactly one wins", async () => {
   await reset();
-  const both = await Promise.all(["a", "b"].map((day) => app.call("POST", "/api/gamestate", gameState({ day }))));
-  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  const results = await Promise.all(["a", "b"].map((day) => setState(1, { day })));
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
 });
 
 test("a pointer to an archived or missing item is rejected (400) and nothing is written", async () => {
   await reset([loc, { ...mira, archived: true }, tom]);
-  const before = fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8");
-  for (const extra of [{ currentLocationId: "pp_loca0009" }, { currentLocationId: "pp_char0002" }, { presentCharacterIds: ["pp_char0001"] }, { presentCharacterIds: ["pp_char0009"] }]) {
-    const r = await app.call("POST", "/api/gamestate", gameState(extra));
-    assert.equal(r.status, 400, JSON.stringify(extra));
+  const before = both();
+  for (const value of [{ currentLocationId: "pp_loca0009" }, { currentLocationId: "pp_char0002" }, { presentCharacterIds: ["pp_char0001"] }, { presentCharacterIds: ["pp_char0009"] }]) {
+    const r = await setState(1, value);
+    assert.equal(r.status, 400, JSON.stringify(value));
   }
-  assert.equal(fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8"), before);
+  assert.deepEqual(both(), before);
 });
 
-test("hostile game state bodies get 400 on a real route", async () => {
+test("hostile game state changes get 400 on a real route", async () => {
   await reset();
-  const before = fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8");
-  for (const body of [[], {}, null, "text", { dayAndDate: "x", timeOfDay: "y" }, gameState({ extra: 1 }), gameState({ presentCharacterIds: [{}] }), JSON.parse('{"__proto__":{"revision":1},"schemaVersion":2}')]) {
-    assert.equal((await app.call("POST", "/api/gamestate", body)).status, 400, JSON.stringify(body));
+  const before = both();
+  for (const value of [[], null, "text", { dayAndDate: "x" }, { extra: 1 }, { revision: 5 }, { schemaVersion: 2 }, { presentCharacterIds: [{}] }, { presentCharacterIds: "x" }, JSON.parse('{"__proto__":{"revision":1}}')]) {
+    assert.equal((await setState(1, value)).status, 400, JSON.stringify(value));
   }
-  assert.equal((await app.raw("POST", "/api/gamestate", '{"revision":', { "Content-Type": "application/json" })).status, 400);
-  assert.equal(fs.readFileSync(path.join(LiveDir, "gamestate.json"), "utf8"), before);
+  assert.equal((await app.raw("POST", "/api/changes", '{"changes":', { "Content-Type": "application/json" })).status, 400);
+  assert.deepEqual(both(), before);
 });
 
-test("the plot point route refuses to archive the current location or a present character (409)", async () => {
+test("a plot point change refuses to archive the current location or a present character alone (400); with the pointer cleared in the same group it works", async () => {
   await reset([loc, mira, tom], { currentLocationId: "pp_loca0001", presentCharacterIds: ["pp_char0001"] });
-  const plotBefore = fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8");
-  for (const items of [[{ ...loc, archived: true }, mira, tom], [loc, { ...mira, archived: true }, tom]]) {
-    const r = await app.call("POST", "/api/plotpoints", items);
-    assert.equal(r.status, 409);
+  const before = both();
+  for (const target of ["pp_loca0001", "pp_char0001"]) {
+    const r = await changePlot({ op: "archive", target, baseRev: 1 });
+    assert.equal(r.status, 400);
     assert.match(r.body.message, /archived/);
   }
-  assert.equal(fs.readFileSync(path.join(LiveDir, "plotpoints.json"), "utf8"), plotBefore);
+  assert.deepEqual(both(), before);
   // Archiving an item the game state does not point at is fine.
-  assert.equal((await app.call("POST", "/api/plotpoints", [loc, mira, { ...tom, archived: true }])).status, 200);
+  assert.equal((await changePlot({ op: "archive", target: "pp_char0002", baseRev: 1 })).status, 200);
 });
 
-test("archive route: the pointer is cleared in the same request", async () => {
+test("archive with the pointer cleared in the same group: one write, both files", async () => {
   await reset([loc, mira, tom], { currentLocationId: "pp_loca0001", presentCharacterIds: ["pp_char0001", "pp_char0002"] });
-  const r = await app.call("POST", "/api/plotpoints/archive", {
-    plotPoints: [{ ...loc, archived: true }, mira, tom],
-    gameState: gameState({ currentLocationId: "", presentCharacterIds: ["pp_char0001", "pp_char0002"] }),
-  });
+  const r = await app.call("POST", "/api/changes", { groupId: "g_archive1", changes: [
+    { file: "plotpoints", op: "archive", target: "pp_loca0001", baseRev: 1 },
+    { file: "gamestate", op: "set", baseRev: 1, value: { currentLocationId: "" } },
+  ] });
   assert.equal(r.status, 200);
-  assert.equal(r.body.data.gameState.revision, 2);
+  assert.equal(r.body.data.files.gamestate.revision, 2);
   assert.equal(readLive("gamestate.json").currentLocationId, "");
   assert.equal(readLive("plotpoints.json")[0].archived, true);
 });
 
-test("archive route: a pointer left in place, or a stale revision, writes neither file", async () => {
+test("archive: a pointer left in place, or a stale revision, writes neither file", async () => {
   await reset([loc, mira, tom], { currentLocationId: "pp_loca0001" });
-  const files = () => ["gamestate.json", "plotpoints.json"].map((f) => fs.readFileSync(path.join(LiveDir, f), "utf8"));
-  const before = files();
-  const kept = await app.call("POST", "/api/plotpoints/archive", { plotPoints: [{ ...loc, archived: true }, mira, tom], gameState: gameState({ currentLocationId: "pp_loca0001" }) });
+  const before = both();
+  const archive = { file: "plotpoints", op: "archive", target: "pp_loca0001", baseRev: 1 };
+  const kept = await app.call("POST", "/api/changes", { groupId: "g_archive2", changes: [archive, { file: "gamestate", op: "set", baseRev: 1, value: { day: "x" } }] });
   assert.equal(kept.status, 400);
-  const stale = await app.call("POST", "/api/plotpoints/archive", { plotPoints: [{ ...loc, archived: true }, mira, tom], gameState: gameState({ currentLocationId: "", revision: 7 }) });
+  const stale = await app.call("POST", "/api/changes", { groupId: "g_archive2", changes: [archive, { file: "gamestate", op: "set", baseRev: 7, value: { currentLocationId: "" } }] });
   assert.equal(stale.status, 409);
-  for (const body of [undefined, {}, { plotPoints: [] }, { gameState: gameState() }, { plotPoints: "x", gameState: gameState() }]) {
-    assert.equal((await app.call("POST", "/api/plotpoints/archive", body)).status, 400);
+  for (const body of [undefined, {}, { changes: [] }, { changes: "x" }, { gameState: gameState() }]) {
+    assert.equal((await app.call("POST", "/api/changes", body)).status, 400);
   }
-  assert.deepEqual(files(), before);
+  assert.deepEqual(both(), before);
 });
 
 test("quest validation: states, objectives, ids and limits", () => {
@@ -216,14 +211,15 @@ test("quest validation: states, objectives, ids and limits", () => {
   assert.deepEqual(QuestLimits, { nameMax: 80, textMax: 600, objectivesMax: 10, objectiveTextMax: 200 });
 });
 
-test("quests route: saves and returns states; old-shape and hostile bodies get 400", async () => {
-  const items = [quest("q_quest001", { state: "Failed", objectives: [objective("o_obje0001", { state: "done" })] })];
-  assert.equal((await app.call("POST", "/api/quests", items)).status, 200);
-  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, items);
-  for (const body of [[{ id: "a", name: "old", status: "Active", objectives: [] }], [{ ...quest(), state: "Done" }], {}, "x", [null]]) {
-    assert.equal((await app.call("POST", "/api/quests", body)).status, 400, JSON.stringify(body));
+test("quests: a create keeps states and objectives; old-shape and hostile values get 400", async () => {
+  putLive("quests.json", []);
+  const item = quest("q_quest001", { state: "Failed", objectives: [objective("o_obje0001", { state: "done" })] });
+  assert.equal((await app.call("POST", "/api/changes", { changes: [{ file: "quests", op: "create", value: item }] })).status, 200);
+  assert.deepEqual((await app.call("GET", "/api/quests")).body.data, [item]);
+  for (const value of [{ id: "q_quest002", name: "old", status: "Active", objectives: [] }, { ...quest("q_quest003"), state: "Done" }, {}, "x", null]) {
+    assert.equal((await app.call("POST", "/api/changes", { changes: [{ file: "quests", op: "create", value }] })).status, 400, JSON.stringify(value));
   }
-  assert.deepEqual(readLive("quests.json"), items);
+  assert.deepEqual(readLive("quests.json"), [item]);
 });
 
 test("frontend and backend GameStateLimits and QuestLimits match", () => {

@@ -17,11 +17,13 @@ const FilePath_GameState = path.join(LiveDir, "gamestate.json");
 const FilePath_Progress = path.join(LiveDir, "progress.json");
 const FilePath_OllamaSettings = path.join(LiveDir, "ollamasettings.json");
 const FilePath_Summary = path.join(LiveDir, "summary.json");
+const FilePath_ChangeLog = path.join(LiveDir, "changelog.json");
 
 const Api_Base = "/api/";
 const Api_PlotPoints = Api_Base + "plotpoints";
-const Api_PlotPoints_Archive = Api_PlotPoints + "/archive";
 const Api_Quests = Api_Base + "quests";
+const Api_Changes = Api_Base + "changes";
+const Api_Changes_Undo = Api_Changes + "/undo";
 const Api_GameState = Api_Base + "gamestate";
 const Api_Progress = Api_Base + "progress";
 const Api_FullSave = Api_Base + "fullsave";
@@ -49,6 +51,10 @@ export const QuestLimits = { "nameMax": 80, "textMax": 600, "objectivesMax": 10,
 // budgetShare and wordsPerToken give the default contextBudgetWords (num_ctx * 0.55 * 0.7); defaultNumCtx is used when num_ctx is not set.
 export const ContextLimits = { "budgetWordsMin": 200, "budgetWordsMax": 200000, "minRecentTurnsMin": 1, "minRecentTurnsMax": 20, "mentionTurnsMax": 20, "defaultMinRecentTurns": 3, "defaultMentionTurns": 3, "layers": ["memory", "summary", "mentions"], "budgetShare": 0.55, "wordsPerToken": 0.7, "defaultNumCtx": 4096, "mentionCap": 5, "sceneQuestsMax": 5, "nameMinLetters": 3 };
 
+// Change log and /api/changes (V2_PLAN §5). Keep in sync by hand with ChangeLimits in src/utils/constants.js (a backend test compares them).
+// logEntriesMax and logBytesMax cap changelog.json; changesMax caps one request. files lists the whitelist and the operations each accepts.
+export const ChangeLimits = { "logEntriesMax": 1000, "logBytesMax": 2097152, "changesMax": 50, "idMax": 100, "files": { "plotpoints": ["create", "update", "archive"], "gamestate": ["set"], "quests": ["create", "update", "delete"] } };
+
 // Roles of a story turn (V2_PLAN §2). Keep in sync by hand with TurnRoles in src/utils/constants.js (a backend test compares them).
 export const TurnRoles = ["user", "assistant"];
 
@@ -59,12 +65,14 @@ export const FilePaths = {
     FilePath_GameState,
     FilePath_Progress,
     FilePath_OllamaSettings,
-    FilePath_Summary
+    FilePath_Summary,
+    FilePath_ChangeLog
 }
 export const ApiPaths = {
     Api_PlotPoints,
-    Api_PlotPoints_Archive,
     Api_Quests,
+    Api_Changes,
+    Api_Changes_Undo,
     Api_GameState,
     Api_Progress,
     Api_FullSave,
