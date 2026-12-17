@@ -98,6 +98,13 @@ test("the arrow keys, Home and End move the tab stop and the focus between turns
   expect(document.activeElement).toBe(turn(5));
 });
 
+test("focusing a turn (a click or Shift+Tab) moves the tab stop to it", () => {
+  render(<Canvas turns={sixTurns()} onEditTurn={() => {}} />);
+  act(() => screen.getByText("turn 2").focus());
+  expect(screen.getByText("turn 2").getAttribute("tabindex")).toBe("0");
+  expect(screen.getByText("turn 5").getAttribute("tabindex")).toBe("-1");
+});
+
 test("Enter and Space edit any turn, including an old one", () => {
   const { unmount } = render(<Canvas turns={sixTurns()} onEditTurn={() => {}} />);
   fireEvent.keyDown(screen.getByText("turn 5"), { key: "Enter" });
