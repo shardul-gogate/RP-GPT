@@ -11,6 +11,14 @@ const settings = (extra = {}) => ({ contextBudgetWords: 1000, minRecentTurns: 3,
 const decline = (decidedAt, extra = {}) => ({ id: "pr_dec00001", turnId: id(1), createdAt: T0, groupId: "", baseRev: null, status: "declined", kinds: ["summary"], decidedAt, change: { file: "summary", op: "create", target: "c_x", value: {} }, ...extra });
 
 describe("planDraft", () => {
+  test("a draft never has more turns than the server takes, however short the turns are", () => {
+    const turns = mk(600, 1);
+    for (const auto of [true, false]) {
+      const plan = planDraft(turns, [], settings({ contextBudgetWords: 500 }), { auto });
+      expect(plan.turns.length).toBeGreaterThan(0);
+      expect(plan.turns.length).toBeLessThanOrEqual(SummaryLimits.turnsMax);
+    }
+  });
   test("nothing is due at or below recentShare of the budget", () => {
     expect(planDraft(mk(6, 100), [], settings(), { auto: true })).toBeNull(); // 600 words = 0.6 exactly
     expect(planDraft(mk(7, 100), [], settings(), { auto: true })).not.toBeNull();

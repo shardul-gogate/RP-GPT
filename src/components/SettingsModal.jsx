@@ -54,17 +54,6 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
             }
           </select>
         </div>
-        <div className='settings-ollama'>
-          <span>Select Summary Model: </span>
-          <select value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
-            <option value="">Same as the story model</option>
-            {
-              ollamaModels.map(model => (
-                <option key={model.model} value={model.model}>{model.model}</option>
-              ))
-            }
-          </select>
-        </div>
         <fieldset className="settings-section">
           <legend>Story</legend>
           <label className='settings-ollama'>
@@ -124,6 +113,17 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
         </fieldset>
         <fieldset className="settings-section">
           <legend>Summary</legend>
+          <div className='settings-ollama'>
+            <span>Select Summary Model: </span>
+            <select value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
+              <option value="">Same as the story model</option>
+              {
+                ollamaModels.map(model => (
+                  <option key={model.model} value={model.model}>{model.model}</option>
+                ))
+              }
+            </select>
+          </div>
           <label className='settings-ollama'>
             <span>Summarize when the recent story passes this share of the context budget (recentShare): </span>
             <input type="text" inputMode="decimal" value={fields.recentShare} aria-invalid={errors.recentShare ? true : undefined} aria-describedby={errors.recentShare ? 'err-recentShare' : undefined} onChange={(e) => setField('recentShare', e.target.value)} />

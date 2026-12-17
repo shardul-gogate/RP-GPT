@@ -5,7 +5,7 @@ import { useModalFocus } from "../hooks/useModalFocus";
 import { chapterEditedAfterSummary } from "../utils/turns";
 import { SummaryLimits } from "../utils/constants";
 
-// The summary editor (V2_PLAN §6, V2_UI §5). Plain markup; V2-S11 styles it.
+// The summary editor (V2_PLAN §6, V2_UI §8 (forms and editors)). Plain markup; V2-S11 styles it.
 //   - the pending draft or merge, with an editable text, Accept and Decline (nothing is saved before Accept);
 //   - "Summarize now" and "Merge older chapters";
 //   - the chapters, each editable (a saved edit goes through the change log and can be undone) with the "edited after summary" mark.

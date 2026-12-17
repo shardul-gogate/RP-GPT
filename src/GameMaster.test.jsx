@@ -431,13 +431,44 @@ describe("turns (V2-S2a)", () => {
     const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    click("Delete Last Message");
+    await act(async () => { click("Delete Last Message"); });
     expect(confirm.mock.calls[0][0]).toMatch(/chapter 1/);
     expect(changePosts()).toHaveLength(1);
     expect(changePosts()[0][1]).toEqual({ source: "user", changes: [{ file: "summary", op: "update", target: "c_aaaaaaa1", baseRev: 1, value: { ...original, toTurnId: "t_old00003" } }] });
     expect(summaryPosts()).toHaveLength(0);
     expect(screen.queryByText(/a2/)).toBeNull();
     confirm.mockRestore();
+  });
+
+  test("an erase whose chapter write fails erases nothing and says so (the chapter must not keep an end on a missing turn)", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 4)];
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+    const error = jest.spyOn(toast, "error").mockImplementation(() => {});
+    api.post.mockImplementation((url) => (url === ApiPaths.Api_Changes ? Promise.reject(new Error("stale")) : Promise.resolve(undefined)));
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Delete Last Message"); });
+    expect(changePosts()).toHaveLength(1);
+    expect(screen.getByText(/a2/)).toBeTruthy();
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/turn was not erased/));
+    confirm.mockRestore();
+    error.mockRestore();
+  });
+
+  test("a retry whose chapter write fails starts no reply and keeps the turn", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 4)];
+    finishReply();
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+    const error = jest.spyOn(toast, "error").mockImplementation(() => {});
+    api.post.mockImplementation((url) => (url === ApiPaths.Api_Changes ? Promise.reject(new Error("stale")) : Promise.resolve(undefined)));
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Regenerate Last Message"); });
+    expect(api.postStream).not.toHaveBeenCalled();
+    expect(screen.getByText(/a2/)).toBeTruthy();
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/turn was not erased/));
+    confirm.mockRestore();
+    error.mockRestore();
   });
 
   test("a refused erase into a chapter changes nothing: the turn stays, no write", async () => {

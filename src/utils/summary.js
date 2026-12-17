@@ -37,6 +37,7 @@ export const planDraft = (turns, chapters, settings, { auto }) => {
   for (let i = start; i <= last; i++) {
     const w = countWords(turns[i].text);
     if (taken > 0 && taken + w > S.draftWordsMax) break;
+    if (i - start >= S.turnsMax) break; // the server takes at most turnsMax turns
     taken += w;
     end = i;
     if (auto && recent - taken <= stop) break;

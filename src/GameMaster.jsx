@@ -57,6 +57,7 @@ export default function GameMaster() {
   const generationRef = useRef(0);
   // True from the moment Retry removes a reply until it has started the new one (or given up): Retry and Continue do nothing meanwhile.
   const retryingRef = useRef(false);
+  const erasingRef = useRef(false); // an erase is writing its chapter move: a second click waits
 
   const refetchMessages = useCallback(
     () => api.get(ApiPaths.Api_Progress).then((data) => setTurns(data.turns)).catch(() => {}),
@@ -175,7 +176,8 @@ export default function GameMaster() {
   // Returns { chapters, discarded } or null (and changes nothing) when that turn is the only turn of a chapter.
   // chapters: the chapters as they are afterwards. discarded: a promise that settles when the proposals and the undo offer are done; it resolves true when something was undone.
   // When the turn ends a summary chapter the owner is asked first; the chapter then ends one turn earlier (undoable in Changes) and its text is kept.
-  const removeLastTurn = () => {
+  // Async: the chapter write is awaited, and when it fails nothing is erased (a chapter must not keep an end on a turn that is gone).
+  const removeLastTurn = async () => {
     const last = turnsRef.current[turnsRef.current.length - 1];
     if (!last) return { chapters: summary, discarded: Promise.resolve(false) };
     const moved = moveChaptersBack(turnsRef.current, summary, last.id);
@@ -185,9 +187,18 @@ export default function GameMaster() {
     }
     const shortened = moved.flatMap((c, i) => (c !== summary[i] ? [i + 1] : []));
     if (shortened.length > 0) {
+      if (erasingRef.current) return null;
       if (!window.confirm(`This turn is the last turn of summary chapter ${shortened.join(", ")}. Removing it ends the chapter one turn earlier. The chapter text is kept, and you can undo this in Changes. Continue?`)) return null;
       // No turnId on the change: a retry offers to undo the changes that came from the removed reply, and this one must stay.
-      moveEnds(moved);
+      erasingRef.current = true;
+      let written = false;
+      try { written = await moveEnds(moved); } finally { erasingRef.current = false; }
+      if (!written) {
+        toast.error("The chapter could not be shortened, so the turn was not erased. Try again.");
+        return null;
+      }
+      // A Send or a Load during the write changed the story: the turn that was to be erased is no longer the last one.
+      if (turnsRef.current[turnsRef.current.length - 1]?.id !== last.id) return null;
     }
     setTurns((prev) => removeTurn(prev, last.id));
     return { chapters: moved, discarded: discardTurnWork(last) };
@@ -246,6 +257,8 @@ export default function GameMaster() {
     }
     // A new story message stops a running world update; its chip then says "skipped, Update world".
     world.skip();
+    // It stops a running summary draft too: extra calls must not block play. The auto trigger starts it again after the reply.
+    summaryDraft.cancel();
     const reply = makeTurn("assistant");
     setTurns([...history, reply]);
     startGeneration(context.messages, reply.id);
@@ -278,10 +291,10 @@ export default function GameMaster() {
       toast.error(context.refused);
       return;
     }
-    const removed = removeLastTurn();
-    if (!removed) return;
     retryingRef.current = true;
     try {
+      const removed = await removeLastTurn();
+      if (!removed) return;
       await finishRetry(removed, history, chapters);
     } finally {
       retryingRef.current = false;

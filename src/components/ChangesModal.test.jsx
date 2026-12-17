@@ -129,3 +129,18 @@ test("Escape closes the modal", () => {
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   expect(closeModal).toHaveBeenCalled();
 });
+
+describe("a moved chapter end (V2-S9)", () => {
+  const chapter = { id: "c_chap0001", fromTurnId: "t_aaaaaaa1", toTurnId: "t_here0001", text: "x", rev: 2 };
+  const moved = [entry("c_ffffffff", "summary", "update", "c_chap0001", { ...chapter, toTurnId: "t_gone0002", rev: 1 }, chapter)];
+  test("Undo is disabled with a line when the end it would restore was erased", () => {
+    open({ entries: moved });
+    expect(screen.getByText("The turn this chapter ended on was erased, so this cannot be undone.")).toBeTruthy();
+    expect(screen.getByLabelText(/^Undo: update/).disabled).toBe(true);
+  });
+  test("Undo works while the turn it would restore is still in the story", () => {
+    open({ entries: moved, turnIds: new Set(["t_here0001", "t_gone0002"]) });
+    expect(screen.queryByText(/was erased, so this cannot be undone/)).toBeNull();
+    expect(screen.getByLabelText(/^Undo: update/).disabled).toBe(false);
+  });
+});

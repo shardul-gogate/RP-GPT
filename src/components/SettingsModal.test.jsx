@@ -15,6 +15,7 @@ test("the summary model can be blank (the story model) and stays blank on Save",
   render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }, { model: "w" }]} closeModal={() => {}} />);
   const select = screen.getByText("Select Summary Model:", { exact: false }).parentElement.querySelector("select");
   expect(select.value).toBe("");
+  expect(select.closest("fieldset").querySelector("legend").textContent).toBe("Summary"); // V2_UI §8: the summary model sits in the Summary section
   fireEvent.click(screen.getByText("Save"));
   expect(saveSettings.mock.calls[0][0].summaryModel).toBe("");
   fireEvent.change(select, { target: { value: "w" } });

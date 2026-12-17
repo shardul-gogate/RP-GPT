@@ -122,19 +122,21 @@ describe("chapters", () => {
 });
 
 describe("races", () => {
-  test("a Send during a running draft does not stop it, and the draft still lands", async () => {
+  test("a Send during a running draft cancels it (extra calls must not block play); its late answer is dropped, and the auto trigger starts it again after the reply", async () => {
     let finish;
     kit.handlers[ApiPaths.Api_Summary_Draft] = (body) => new Promise((resolve) => {
       drafts().push(body);
-      finish = () => { kit.handlers[ApiPaths.Api_Summary_Draft] = undefined; drafts().pop(); defaultRaw(ApiPaths.Api_Summary_Draft, body).then(resolve); };
+      finish = () => resolve(ok({ status: "cancelled" }));
     });
     await renderGame();
     await waitFor(() => expect(drafts()).toHaveLength(1));
+    const runId = drafts()[0].runId;
+    kit.handlers[ApiPaths.Api_Summary_Draft] = undefined;
     await send("keep playing");
     await screen.findByText(/Reply text/);
-    expect(raw(ApiPaths.Api_Summary_Cancel)).toHaveLength(0);
+    expect(raw(ApiPaths.Api_Summary_Cancel)).toEqual([{ runId }]);
     await act(async () => { finish(); });
-    await screen.findByText(/pending a summary/);
+    await waitFor(() => expect(screen.getByText(/pending a summary/)).toBeTruthy());
   });
 
   test("a Load during a running draft cancels it, and its late answer is dropped", async () => {

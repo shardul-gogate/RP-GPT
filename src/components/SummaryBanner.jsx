@@ -1,4 +1,4 @@
-// The strip above the input that says what the summary is doing (V2_UI §5): a draft or merge waiting for the owner, one being written, or one that failed.
+// The strip above the input that says what the summary is doing (V2_UI §2 (layout)): a draft or merge waiting for the owner, one being written, or one that failed.
 // Plain markup; V2-S11 styles it. It announces itself politely (role="status").
 // pending: from pendingSummary() or null. run: the draft hook's state or null.
 export default function SummaryBanner ({ pending, run, onOpen, onRetry }) {
