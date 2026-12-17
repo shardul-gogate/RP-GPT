@@ -70,10 +70,11 @@ export const newerEntries = (entries, row) => {
     for (const id of [...chosen]) {
       const i = entries.findIndex((x) => x.id === id)
       const e = entries[i]
-      entries.forEach((x, j) => {
-        if (j <= i || x.status !== "applied" || chosen.has(x.id) || x.file !== e.file || x.target !== e.target) return
+      for (let j = i + 1; j < entries.length; j++) {
+        const x = entries[j]
+        if (x.status !== "applied" || chosen.has(x.id) || x.file !== e.file || x.target !== e.target) continue
         for (const m of entries) if (m.status === "applied" && (m.id === x.id || (x.groupId !== "" && m.groupId === x.groupId)) && !chosen.has(m.id)) { chosen.add(m.id); grew = true }
-      })
+      }
     }
   }
   return entries.filter((e) => chosen.has(e.id) && !base.has(e.id))
