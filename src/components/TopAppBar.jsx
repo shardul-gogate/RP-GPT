@@ -13,6 +13,7 @@ export default function TopAppBar({ saveHistory, openSmallModal, openLargeModal 
         <IconButton icon={IconButtonEnum.PLOT_POINTS} onClick={() => openLargeModal(LargeModalTypeEnum.PLOT_POINTS)} />
         <IconButton icon={IconButtonEnum.GAME_STATE} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
         <IconButton icon={IconButtonEnum.QUESTS} onClick={() => openLargeModal(LargeModalTypeEnum.QUESTS)} />
+        <IconButton icon={IconButtonEnum.PROMPT_PREVIEW} onClick={() => openLargeModal(LargeModalTypeEnum.PROMPT_PREVIEW)} />
         <IconButton icon={IconButtonEnum.SUMMARIZE} onClick={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} />
         <IconButton icon={IconButtonEnum.SETTINGS} onClick={() => openLargeModal(LargeModalTypeEnum.SETTINGS)} />
       </div>

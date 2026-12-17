@@ -21,7 +21,9 @@ import { useOllama } from "./hooks/useOllama";
 import { useOllamaStatus } from "./hooks/useOllamaStatus";
 import OllamaBanner from "./components/OllamaBanner";
 import { useSettings } from "./hooks/useSettings";
-import { buildChatMessages, buildSummary, buildSummaryPrompt } from "./utils/prompt";
+import { buildSummary, buildSummaryPrompt } from "./utils/prompt";
+import { buildContext } from "./utils/context";
+import PromptPreviewModal from "./components/PromptPreviewModal";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
 import LoadingIndicator from "./components/LoadingIndicator";
@@ -146,29 +148,49 @@ export default function GameMaster() {
     });
   };
 
+  const contextFor = (history, chapters = summary) =>
+    buildContext({ settings: settings ?? {}, summary: chapters, turns: history, plotPoints, gameState, quests });
+
   // The reply turn gets its id before the reply starts. Every send, retry and continue makes a new one.
+  // When the never-cut parts of the prompt exceed the budget, nothing is sent or changed: the owner sees why. Returns true when it started.
   const startReply = (history, chapters = summary) => {
+    const context = contextFor(history, chapters);
+    if (context.refused) {
+      toast.error(context.refused);
+      return false;
+    }
     const reply = makeTurn("assistant");
     setTurns([...history, reply]);
-    startGeneration(buildChatMessages(chapters, history, quests, plotPoints, gameState, settings), reply.id);
+    startGeneration(context.messages, reply.id);
+    return true;
   };
 
   const handleSend = () => {
     if (!prompt) return;
     const history = [...turnsRef.current, makeTurn("user", prompt)];
-    setPrompt("");
-    startReply(history);
+    if (startReply(history)) setPrompt("");
   }
 
   // Retry replaces the last reply with a new turn (new id). When the last turn is the player's own, it only asks for a reply.
+  // The prompt is checked before the reply is removed, so a refused retry changes nothing.
   const handleRetry = () => {
-    if (turnsRef.current.length === 0) return;
-    let chapters = summary;
-    if (turnsRef.current[turnsRef.current.length - 1].role === "assistant") {
-      chapters = removeLastTurn();
-      if (!chapters) return;
+    const current = turnsRef.current;
+    if (current.length === 0) return;
+    const last = current[current.length - 1];
+    if (last.role !== "assistant") return void startReply(current);
+    const chapters = moveChaptersBack(current, summary, last.id);
+    if (!chapters) {
+      toast.error("This turn is the only turn of a summary chapter, so it cannot be removed.");
+      return;
     }
-    startReply(turnsRef.current, chapters);
+    const history = current.slice(0, -1);
+    const context = contextFor(history, chapters);
+    if (context.refused) {
+      toast.error(context.refused);
+      return;
+    }
+    removeLastTurn();
+    startReply(history, chapters);
   };
 
   const handleContinue = () => {
@@ -259,6 +281,14 @@ export default function GameMaster() {
           gameState={gameState}
           plotPoints={plotPoints}
           saveGameState={saveGameState}
+        />
+      }
+      {
+        isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.PROMPT_PREVIEW &&
+        <PromptPreviewModal
+          closeModal={closeLargeModal}
+          streaming={loading && turns[turns.length - 1]?.role === "assistant"}
+          context={contextFor(prompt ? [...turns, { id: "t_preview", role: "user", text: prompt }] : turns)}
         />
       }
       {

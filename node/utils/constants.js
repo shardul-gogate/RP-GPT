@@ -45,6 +45,10 @@ export const PlotPointLimits = { "nameMax": 80, "textMax": 600, "listMax": 8, "l
 export const GameStateLimits = { "fieldMax": 80, "presentMax": 6 };
 export const QuestLimits = { "nameMax": 80, "textMax": 600, "objectivesMax": 10, "objectiveTextMax": 200 };
 
+// Context builder settings and constants (V2_PLAN §3.4, §4). Keep in sync by hand with ContextLimits in src/utils/constants.js (a backend test compares them).
+// budgetShare and wordsPerToken give the default contextBudgetWords (num_ctx * 0.55 * 0.7); defaultNumCtx is used when num_ctx is not set.
+export const ContextLimits = { "budgetWordsMin": 200, "budgetWordsMax": 200000, "minRecentTurnsMin": 1, "minRecentTurnsMax": 20, "mentionTurnsMax": 20, "defaultMinRecentTurns": 3, "defaultMentionTurns": 3, "layers": ["memory", "summary", "mentions"], "budgetShare": 0.55, "wordsPerToken": 0.7, "defaultNumCtx": 4096, "mentionCap": 5, "sceneQuestsMax": 5, "nameMinLetters": 3 };
+
 // Roles of a story turn (V2_PLAN §2). Keep in sync by hand with TurnRoles in src/utils/constants.js (a backend test compares them).
 export const TurnRoles = ["user", "assistant"];
 

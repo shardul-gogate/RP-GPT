@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGear, faScroll, faBook, faFloppyDisk, faDownload, faUpload, faXmark, faWandSparkles, faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { faGear, faScroll, faBook, faFloppyDisk, faDownload, faUpload, faXmark, faWandSparkles, faLocationDot, faEye } from '@fortawesome/free-solid-svg-icons';
 import { IconButtonEnum } from '../utils/enums';
 
 export function IconButton({ icon, onClick }) {
@@ -23,6 +23,8 @@ export function IconButton({ icon, onClick }) {
                 return faXmark;
             case IconButtonEnum.SUMMARIZE:
                 return faWandSparkles;
+            case IconButtonEnum.PROMPT_PREVIEW:
+                return faEye;
             default:
                 return null;
         }
@@ -48,6 +50,8 @@ export function IconButton({ icon, onClick }) {
                 return "Close";
             case IconButtonEnum.SUMMARIZE:
                 return "Summarize";
+            case IconButtonEnum.PROMPT_PREVIEW:
+                return "Prompt preview";
             default:
                 return null;
         }

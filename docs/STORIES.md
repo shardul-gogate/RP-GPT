@@ -212,7 +212,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 **Acceptance:**
 - [ ] The prompt sections appear in the order of the table in V2_PLAN §4
 - [ ] Scene holds time, day, year, the location card, present characters and active quests
-- [ ] Only whole words match; `Mira` does not match `Miranda`; `Mira's` matches `Mira`; a name under 3 letters is skipped; a capitalised name is case-sensitive and a lowercase-start name is not
+- [ ] Only whole words match; `Mira` does not match `Miranda`; `Mira's` matches `Mira`; a name with fewer than 3 letters or digits is skipped; a capitalised name is case-sensitive and a lowercase-start name is not
 - [ ] Mentions scan the last `mentionTurns` turns plus the player's input, match Names and Aliases of non-archived Characters and Locations, skip anything already in Scene, and show at most about 5 cards, most recent first, each labelled "background, not in the scene"
 - [ ] A pinned Character (at most 3) is always shown first, does not count toward the ~5 cap, is not repeated when already in Scene, and is cut together with the Mentions layer
 - [ ] Memory picks Story Bytes linked to the current location or to characters present or mentioned, then the newest; hand-made bytes are always eligible; bytes inside a summarised range are skipped
