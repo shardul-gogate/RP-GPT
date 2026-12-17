@@ -342,6 +342,9 @@ test("N2: a create whose name differs only in spacing, zero-width characters, a 
     assert.equal(p.change.op, "update", label);
     assert.ok(["pp_mara0001", "pp_cafe0001"].includes(p.change.target), label);
   }
+  // a stored name with a zero-width character is compared in the same form
+  state.plotpoints.push(character("pp_zero0001", { name: "Tom\u200b Reed" }));
+  assert.equal(only(build([{ op: "create", type: "character", name: "Tom Reed", age: "9" }], state)).change.target, "pp_zero0001");
   assert.equal(only(build([{ op: "create", type: "character", name: "Mara Vossen" }], state)).change.op, "create"); // a different name is still new
   // the same form is used for list items and quest names
   const dup = build([{ op: "update", id: "pp_mira0001", skills: ["Archery.", "ARCHERY", "tracking\u200b"] }]);

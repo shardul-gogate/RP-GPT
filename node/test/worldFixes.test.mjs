@@ -130,6 +130,14 @@ test("S3: with turnIds, a declined change of a turn older than the last 5 is for
   assert.deepEqual(readLive("proposals.json").map((p) => p.status).sort(), ["pending"]); // the old declined entry is gone
 });
 
+test("S3: with turnIds, a declined change of a turn that is no longer in the story (erased) is forgotten", async () => {
+  putLive("proposals.json", [declinedOnTurn1({ turnId: "t_gone0001" })]);
+  script = [ops({ op: "set_game_state", timeOfDay: "Night" })];
+  const r = await extract(baseBody({ turnIds: turns }));
+  assert.equal(r.body.data.proposals.length, 1);
+  assert.equal(r.body.data.droppedTotal, 0);
+});
+
 test("S3: a declined change of a turn inside the last 5 still blocks the same change", async () => {
   putLive("proposals.json", [declinedOnTurn1({ turnId: "t_turn0007" })]);
   script = [ops({ op: "set_game_state", timeOfDay: "Night" })];
