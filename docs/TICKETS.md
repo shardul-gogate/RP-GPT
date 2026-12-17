@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 7 of 12.** Current story: V2-S6 (merged, `In review`); next V2-S7. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5 and V2-S6 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 7 of 12.** Current story: V2-S7 (`In progress`, built, not merged); next V2-S8. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5 and V2-S6 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -37,7 +37,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S2b | Chat API | M | In review | | 2026-12-16 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
 | V2-S5 | Context builder and prompt preview | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
 | V2-S6 | Change log and undo | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run; the Changes panel is covered by component tests only. Set `Done` once it passes |
-| V2-S7 | Proposal engine and scoring kit | L | Todo | | | | |
+| V2-S7 | Proposal engine and scoring kit | L | In progress | | 2026-12-17 | | Built on `feature/v2-s07-proposal-engine` (not merged, nothing pushed). Backend only; scoring on real models is NOT done (see the ticket) |
 | V2-S8 | Review screen | L | Todo | | | | |
 | V2-S9 | Auto summary | L | Todo | | | | |
 | V2-S10 | Optional semantic memory search | M | Todo | | | | Optional |
@@ -226,14 +226,16 @@ Notes: built on `feature/v2-s06-change-log` from `rpgpt-v2` 4195a09, squash-merg
 
 ### V2-S7: Proposal engine and scoring kit
 Depends on: V2-S5, V2-S6 · Branch: `feature/v2-s07-proposal-engine` · Spec: STORIES.md V2-S7
-- [ ] One backend test per validation rule (unknown id, delete, locked item, limits, duplicate create becomes update, no backwards quest state, no-op, linked group, 8 ops and 3 creates per turn, list fields appended not replaced, dropped ops listed)
-- [ ] The three world settings are stored and validated
-- [ ] The extraction `update` validator rejects a 4th pinned Character
-- [ ] Extraction writes nothing
-- [ ] Invalid JSON is retried once, then reported as a failure
-- [ ] A Stop on the story stream does not abort extraction, and a new story message can cancel it
+- [x] One backend test per validation rule (unknown id, delete, locked item, limits, duplicate create becomes update, no backwards quest state, no-op, linked group, 8 ops and 3 creates per turn, list fields appended not replaced, dropped ops listed)
+- [x] The three world settings are stored and validated
+- [x] The extraction `update` validator rejects a 4th pinned Character
+- [x] Extraction writes nothing
+- [x] Invalid JSON is retried once, then reported as a failure
+- [x] A Stop on the story stream does not abort extraction, and a new story message can cancel it
 - [ ] The scoring kit runs against a stub client in tests, and by hand on the story model plus one other, with the results noted in the ticket
 - [ ] Gates in STORIES §1 pass
+
+Notes: backend only (no UI; the review screen, the chips and the Settings form are V2-S8). `POST /api/world/extract` builds a compact prompt and calls the model with structured output; [worldProposals.js](../node/utils/worldProposals.js) turns the answer into `/api/changes`-ready proposals stored in `proposals.json` (new live file: seed `[]`, full save, Load Game; a save without it resets to the seed; pending proposals load with the save; Load Game cancels running world calls and story streams, and a late result is dropped). "Extraction writes nothing" means no world file: it writes only `proposals.json` (tested by md5 and mtime of the other seven files). Extra routes, needed by V2-S8: `POST /api/world/cancel`, `GET /api/proposals`, `POST /api/proposals/status` (declined or stale, a linked group as a whole) and `POST /api/proposals/remove`. The "new story message cancels" rule is the server's `cancel` route plus a closed connection; the client call is V2-S8. **Scoring kit: the first half of the unticked item is met** (it runs against a stub client and against a fake Ollama server over HTTP in tests, with the exit codes in AGENTS.md), **the second half is NOT done**: no real model was run, so no quality numbers exist. To do by hand: `node node/scripts/score-model.mjs <story model>` and again with one other installed model, then paste the two score tables here. **Gate 4 was not run** (no UI in this story, and no real Ollama): gates 1 to 3 and 5 passed from a clean `npm ci` (339 root tests, 305 node tests, build compiled), but the Gates item stays open with the scoring item. No data rewrite was needed: `proposals.json` starts from its seed and the world settings are optional. Deviations and hand-offs for V2-S8: (1) all game-state ops of one turn (time, location, enters, leaves) are merged into ONE `gamestate` `set` proposal, because `/api/changes` refuses two changes to one target in a request; the same holds for several ops on one item. So Accept all of a turn never sends two game-state changes. (2) Quests have no archive: a create of an existing quest name only appends objectives. (3) `pinned` is not in the model's schema; if it appears in an update the shared validator still enforces the limit of 3. (4) A proposal's `kinds` lists the ops behind it, for the card text. Limits: a declined change is matched by what it changes, not by its new ids, so a declined create that points at another created item is proposed again; the declined window needs the turn ids in `progress.json` (a turn not found there never expires).
 
 ### V2-S8: Review screen
 Depends on: V2-S7 · Branch: `feature/v2-s08-review-screen` · Spec: STORIES.md V2-S8
