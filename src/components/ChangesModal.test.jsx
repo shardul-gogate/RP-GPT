@@ -47,8 +47,29 @@ test("an entry whose turn was erased shows 'turn removed'; one whose turn exists
 
 test("the Undo button is 'Undo newer first' on an older entry of a target, and 'Undo' on the newest", () => {
   open();
-  expect(screen.getByLabelText("Undo: update Mira2: name")).toHaveProperty("textContent", "Undo newer first");
+  expect(screen.getByLabelText("Undo newer first: update Mira2: name")).toHaveProperty("textContent", "Undo newer first");
   expect(screen.getByLabelText("Undo: update Mira3: name")).toHaveProperty("textContent", "Undo");
+});
+
+test("every button's accessible name starts with its visible text, and rows have no label that hides their content", () => {
+  open();
+  for (const button of screen.getAllByRole("button", { name: /^Undo/ })) {
+    expect(button.getAttribute("aria-label").startsWith(button.textContent)).toBe(true);
+  }
+  for (const row of screen.getAllByRole("listitem").filter((li) => li.className === "change-row")) {
+    expect(row.getAttribute("aria-label")).toBeNull();
+  }
+});
+
+test("undoing an older entry names the creates the 'newer first' cascade will also hide", async () => {
+  const older = entry("c_ffffffff", "gamestate", "set", "gamestate", { day: "a", revision: 1 }, { day: "b", revision: 2 });
+  const newerSet = entry("c_gggggggg", "gamestate", "set", "gamestate", { day: "b", revision: 2 }, { day: "c", revision: 3 }, { groupId: "g_group002" });
+  const newerCreate = entry("c_hhhhhhhh", "plotpoints", "create", "pp_inn00001", null, { id: "pp_inn00001", name: "Inn", rev: 1 }, { groupId: "g_group002" });
+  open({ entries: [older, newerSet, newerCreate] });
+  window.confirm.mockReturnValueOnce(false);
+  await act(async () => { fireEvent.click(screen.getByLabelText(/^Undo newer first: set/)); });
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('"Inn"'));
+  expect(undo).not.toHaveBeenCalled();
 });
 
 test("an undone group shows struck through with an 'undone' label and no Undo button", () => {

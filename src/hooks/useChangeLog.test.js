@@ -81,3 +81,29 @@ test("any other failure toasts the server message and refetches; a network failu
   await act(async () => { await result.current.undo("c_aaaaaaaa"); });
   expect(toast.error).toHaveBeenLastCalledWith("Could not reach the server.");
 });
+
+test("a second 409 after the user agreed (the item exists again) is toasted, not silent", async () => {
+  api.postRaw
+    .mockResolvedValueOnce(fail(409, { code: "changed", message: "changed outside", entries: [] }))
+    .mockResolvedValueOnce(fail(409, { code: "changed", message: "still changed", entries: [] }));
+  const { result } = renderHook(() => useChangeLog());
+  let ok;
+  await act(async () => { ok = await result.current.undo("c_aaaaaaaa"); });
+  expect(ok).toBe(false);
+  expect(toast.error).toHaveBeenCalledWith("still changed");
+});
+
+test("a declined question does not toast", async () => {
+  window.confirm.mockReturnValue(false);
+  api.postRaw.mockResolvedValueOnce(fail(409, { code: "changed", message: "changed outside", entries: [] }));
+  const { result } = renderHook(() => useChangeLog());
+  await act(async () => { await result.current.undo("c_aaaaaaaa"); });
+  expect(toast.error).not.toHaveBeenCalled();
+});
+
+test("the 'exists' answer is toasted with the server message", async () => {
+  api.postRaw.mockResolvedValueOnce(fail(409, { code: "exists", message: "Cannot undo: quests q (delete) exists again." }));
+  const { result } = renderHook(() => useChangeLog());
+  await act(async () => { await result.current.undo("c_aaaaaaaa"); });
+  expect(toast.error).toHaveBeenCalledWith("Cannot undo: quests q (delete) exists again.");
+});

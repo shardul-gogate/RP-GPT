@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { IconButtonEnum } from "../utils/enums"
 import { IconButton } from "./IconButton"
 import { useModalFocus } from "../hooks/useModalFocus"
-import { entrySummary, FileLabels, logRows, rowHasNewer } from "../utils/changes"
+import { entrySummary, FileLabels, logRows, newerEntries, rowHasNewer } from "../utils/changes"
 
 // Plain change log (V2_UI §6): one row per change or group, newest first, filters for source and file, and Undo.
 // Undo reverts a whole group; on a row with newer changes on the same items it asks to undo those too (the hook asks).
@@ -19,7 +19,9 @@ export default function ChangesModal ({ closeModal, entries, status, refetch, un
 
   const handleUndo = async (row) => {
     const creates = row.entries.filter((e) => e.op === "create" && e.file === "plotpoints" && e.status === "applied")
-    if (creates.length > 0 && !window.confirm(`Undoing this hides ${creates.map((e) => `"${e.after.name || e.after.plot || e.target}"`).join(", ")} (archived, not deleted) and clears links to it: the current location, present characters and Story Byte links. Continue?`)) return
+    // Creates pulled in by the "newer first" cascade are hidden too, so they are named here as well.
+    const hidden = [...creates, ...newerEntries(entries, row).filter((e) => e.op === "create" && e.file === "plotpoints")]
+    if (hidden.length > 0 && !window.confirm(`Undoing this hides ${hidden.map((e) => `"${e.after.name || e.after.plot || e.target}"`).join(", ")} (archived, not deleted) and clears links to it: the current location, present characters and Story Byte links. Continue?`)) return
     setBusy(true)
     try { await undo(row.entries[0].id) } finally { setBusy(false) }
   }
@@ -66,7 +68,7 @@ function ChangeRow ({ row, entries, turnIds, busy, onUndo }) {
   const turnRemoved = first.turnId !== "" && !turnIds.has(first.turnId)
   const newer = !undone && rowHasNewer(entries, row)
   return (
-    <li className="change-row" aria-label={`Change: ${entrySummary(first)}`} style={undone ? { textDecoration: "line-through" } : undefined}>
+    <li className="change-row" style={undone ? { textDecoration: "line-through" } : undefined}>
       <span>{new Date(first.at).toLocaleString()}</span>
       {" "}
       <span className="plot-point-badge">{first.source === "ai" ? "AI" : "User"}</span>
@@ -79,7 +81,7 @@ function ChangeRow ({ row, entries, turnIds, busy, onUndo }) {
         {row.entries.map((e) => <li key={e.id}>{entrySummary(e)}</li>)}
       </ul>
       {!undone && (
-        <button disabled={busy} onClick={onUndo} aria-label={`Undo: ${entrySummary(first)}${row.groupId ? " (whole group)" : ""}`}>
+        <button disabled={busy} onClick={onUndo} aria-label={`${newer ? "Undo newer first" : "Undo"}: ${entrySummary(first)}${row.groupId ? " (whole group)" : ""}`}>
           {newer ? "Undo newer first" : "Undo"}
         </button>
       )}

@@ -66,6 +66,15 @@ describe("useQuests", () => {
     await act(async () => { releaseFirst(); await first; });
     expect(result.current.quests.map((x) => x.name)).toEqual(["First", "Second"]);
   });
+  test("the baseRev is the quest's own rev, not a fixed 1", async () => {
+    const { result } = await load([q("q_aaaaaaaa", { rev: 4 })]);
+    api.post.mockResolvedValue({ entries: [entry("quests", "update", "q_aaaaaaaa", q("q_aaaaaaaa", { rev: 5 }))] });
+    await act(async () => { await result.current.saveQuest(q("q_aaaaaaaa", { rev: 4, name: "N" })); });
+    expect(api.post.mock.calls.at(-1)[1].changes[0].baseRev).toBe(4);
+    api.post.mockResolvedValue({ entries: [entry("quests", "delete", "q_aaaaaaaa", null)] });
+    await act(async () => { await result.current.deleteQuest("q_aaaaaaaa"); });
+    expect(api.post.mock.calls.at(-1)[1].changes[0].baseRev).toBe(5);
+  });
   test("deleteQuest sends a delete with the baseRev and removes the quest", async () => {
     const { result } = await load();
     api.post.mockResolvedValue({ entries: [entry("quests", "delete", "q_aaaaaaaa", null)] });

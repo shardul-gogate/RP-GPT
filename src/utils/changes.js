@@ -58,3 +58,23 @@ export const rowHasNewer = (entries, row) => {
     return entries.some((x, j) => j > index && !inRow.has(x.id) && x.status === "applied" && x.file === e.file && x.target === e.target);
   });
 };
+
+// The applied entries an undo of this row takes with it besides the row's own: newer entries on the same items, and their groups,
+// again and again (the same closure the server uses). Newest first not needed here; callers only name them.
+export const newerEntries = (entries, row) => {
+  const chosen = new Set(row.entries.map((e) => e.id))
+  const base = new Set(chosen)
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const id of [...chosen]) {
+      const i = entries.findIndex((x) => x.id === id)
+      const e = entries[i]
+      entries.forEach((x, j) => {
+        if (j <= i || x.status !== "applied" || chosen.has(x.id) || x.file !== e.file || x.target !== e.target) return
+        for (const m of entries) if (m.status === "applied" && (m.id === x.id || (x.groupId !== "" && m.groupId === x.groupId)) && !chosen.has(m.id)) { chosen.add(m.id); grew = true }
+      })
+    }
+  }
+  return entries.filter((e) => chosen.has(e.id) && !base.has(e.id))
+}

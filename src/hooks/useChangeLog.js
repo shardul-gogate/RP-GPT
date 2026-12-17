@@ -32,9 +32,10 @@ export function useChangeLog(onUndone) {
         return true;
       }
       const { code, message, entries: asked } = result.body ?? {};
-      if (code === "newer" && !body.withNewer && window.confirm(`${message}\n${lines(asked)}`)) { body = { ...body, withNewer: true }; continue; }
-      if (code === "changed" && !body.force && window.confirm(`${message}\n${lines(asked)}`)) { body = { ...body, force: true }; continue; }
-      if (code !== "newer" && code !== "changed") toast.error(message ?? "Could not undo.");
+      // A question is asked once per kind; when it was declined the user already knows why nothing happened, otherwise toast.
+      const asks = (code === "newer" && !body.withNewer) || (code === "changed" && !body.force);
+      if (asks && window.confirm(`${message}\n${lines(asked)}`)) { body = { ...body, [code === "newer" ? "withNewer" : "force"]: true }; continue; }
+      if (!asks) toast.error(message ?? "Could not undo.");
       await refetch();
       return false;
     }
