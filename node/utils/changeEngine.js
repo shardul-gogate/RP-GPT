@@ -10,6 +10,7 @@ import { GroupIdPattern, logBytes } from "./changeLogValidator.js";
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const own = (obj, key) => Object.hasOwn(obj, key);
 const clone = (v) => JSON.parse(JSON.stringify(v));
+const TargetPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const Resource = { plotpoints: "plotpoints", gamestate: "gamestate", quests: "quests" };
 const FileName = { plotpoints: "plotpoints.json", gamestate: "gamestate.json", quests: "quests.json" };
 const GameStateKeys = ["timeOfDay", "day", "year", "currentLocationId", "presentCharacterIds"];
@@ -55,7 +56,7 @@ const parseRequest = (body) => {
             target = ch.value.id;
         } else {
             if (ch.file === "gamestate") target = target ?? "gamestate";
-            if (typeof target !== "string" || target === "" || target.length > C.idMax || (ch.file === "gamestate" && target !== "gamestate")) return fail(400, `${label} needs a valid 'target'.`);
+            if (typeof target !== "string" || !TargetPattern.test(target) || (ch.file === "gamestate" && target !== "gamestate")) return fail(400, `${label} needs a valid 'target'.`);
             if (!Number.isInteger(ch.baseRev) || ch.baseRev < 1) return fail(400, `${label} needs a whole 'baseRev' of 1 or more.`);
             if ((ch.op === "update" || ch.op === "set") && !isPlainObject(ch.value)) return fail(400, `${label} needs a 'value' object.`);
             if ((ch.op === "archive" || ch.op === "delete") && ch.value !== undefined) return fail(400, `${label}: ${ch.op} takes no 'value'.`);
