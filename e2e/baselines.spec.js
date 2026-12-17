@@ -39,7 +39,7 @@ test("the checker itself: a flat image is rejected and a drawn one is not", () =
 });
 
 test("no baseline is a blank image, and every story has a baseline at both widths", ({}, testInfo) => {
-  test.skip(!["missing", "none"].includes(testInfo.config.updateSnapshots), "baselines are being rewritten by this run: the next `npm run test:visual` checks them");
+  test.skip(["all", "changed"].includes(testInfo.config.updateSnapshots), "baselines are being rewritten by this run: the next `npm run test:visual` checks them");
   test.skip(!fs.existsSync(dir) || !fs.existsSync(indexPath), "no baselines yet: run `npm run test:visual:update`");
   const stories = Object.values(JSON.parse(fs.readFileSync(indexPath, "utf8")).entries).filter((e) => e.type === "story");
   const missing = [];
