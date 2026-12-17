@@ -1,25 +1,25 @@
 import { QuestStateEnum } from "./enums";
 import { lastCoveredIndex } from "./turns";
 
-const getContextMessages = (messages, numOfWords) => {
-  const contextMessagesList = [];
+// The newest items whose text adds up to about numOfWords (the last item may go over), oldest first. Empty items are skipped.
+const selectContext = (items, numOfWords, textOf = (t) => t.text) => {
+  const picked = [];
   let wordCount = 0;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i].trim();
-    if (!message) continue;
-
-    const words = message.split(/\s+/);
-    const messageWordCount = words.length;
-
+  for (let i = items.length - 1; i >= 0; i--) {
+    const text = textOf(items[i]).trim();
+    if (!text) continue;
     if (wordCount < numOfWords) {
-      contextMessagesList.unshift(message);
-      wordCount += messageWordCount;
+      picked.unshift(items[i]);
+      wordCount += text.split(/\s+/).length;
     } else {
       break;
     }
   }
-  return contextMessagesList;
-}
+  return picked;
+};
+
+const getContextMessages = (messages, numOfWords) =>
+  selectContext(messages, numOfWords, (m) => m).map((m) => m.trim());
 
 const getActiveQuestsText = (quests) => {
   return quests
@@ -66,34 +66,43 @@ const buildSummaryPrompt = (summary, turns) => {
   return turns.slice(lastCoveredIndex(turns, summary) + 1).map((t) => t.text).join(" ");
 };
 
-const buildGamePrompt = (summary, turns, quests, plotPoints, gameState) => {
-  const messages = turns.map((t) => t.text);
+// The hidden user line Continue sends when the player wrote nothing. It is never stored as a turn.
+const CONTINUE_LINE = "Continue the story from where it left off.";
+// Added to the rules when settings.replyLength is "short".
+const SHORT_REPLY_RULE = "Keep the reply to a few paragraphs, and end it where the player can choose what to do next.";
+
+// Chat messages for a story turn: one system message (rules, summary, quests, triggered plot points, day and time) and then the
+// turns as user/assistant messages (the recent window by words, as before), ending with the player's input.
+// When the last turn is the assistant's (Continue), every turn is history and CONTINUE_LINE is the last user message.
+const buildChatMessages = (summary, turns, quests, plotPoints, gameState, settings = {}) => {
   const lastIndex = lastCoveredIndex(turns, summary);
-  let summaryText = "";
-  if (summary.length > 0) {
-    summaryText = buildSummary(summary);
-  }
-  const contextMessages = summaryText
-    ? getContextMessages(messages.slice(lastIndex - 4, -1), 1500).join(" ")
-    : getContextMessages(messages.slice(0, -1), 2500).join(" ");
-  const latestInput = messages.slice(-1)[0].trim();
+  const continuing = turns[turns.length - 1].role === "assistant";
+  const history = continuing ? turns : turns.slice(0, -1);
+  const latestInput = continuing ? CONTINUE_LINE : turns[turns.length - 1].text.trim();
+  const summaryText = summary.length > 0 ? buildSummary(summary) : "";
+  const window = summaryText
+    ? history.slice(lastIndex - 4)
+    : history;
+  const contextTurns = selectContext(window, summaryText ? 1500 : 2500);
   const activeQuestsText = getActiveQuestsText(quests);
 
-  const textToScan = contextMessages + "\n" + latestInput + "\n" + activeQuestsText;
-  const triggeredPlotPoints = getTriggeredPlotPoints(plotPoints, textToScan);
-  const plotPointText = triggeredPlotPoints.map(plotPoint => `- ${plotPoint.plot}`).join("\n");
+  const textToScan = contextTurns.map((t) => t.text).join(" ") + "\n" + latestInput + "\n" + activeQuestsText;
+  const plotPointText = getTriggeredPlotPoints(plotPoints, textToScan).map((plotPoint) => `- ${plotPoint.plot}`).join("\n");
 
-  const sections = [
+  const system = [
+    settings.systemInstructions,
+    settings.replyLength === "short" && SHORT_REPLY_RULE,
     summaryText && `Previous story summary:\n${summaryText}`,
     activeQuestsText && `Active Quests:\n${activeQuestsText}`,
     plotPointText && `Relevant Context:\n${plotPointText}`,
     `Day and Time: ${[gameState.day, gameState.year && `Year ${gameState.year}`, gameState.timeOfDay].filter(Boolean).join(" - ")}`,
-    contextMessages && `Story:\n${contextMessages}`,
-    `Prompt: ${latestInput}`,
-  ].filter(Boolean);
+  ].filter(Boolean).join("\n\n");
 
-  const prompt = sections.join("\n\n");
-  return prompt;
-}
+  return [
+    { role: "system", content: system },
+    ...contextTurns.map((t) => ({ role: t.role, content: t.text.trim() })),
+    { role: "user", content: latestInput },
+  ];
+};
 
-export { buildGamePrompt, buildSummary, buildSummaryPrompt, getContextMessages, getTriggeredPlotPoints };
+export { buildChatMessages, CONTINUE_LINE, SHORT_REPLY_RULE, buildSummary, buildSummaryPrompt, getContextMessages, getTriggeredPlotPoints };

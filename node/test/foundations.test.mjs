@@ -19,10 +19,11 @@ const mkStream = () => {
   };
   return s;
 };
+let lastGenerate = null;
 let nextHold = null; // when set, generate() waits for it before returning its stream
 const app = await startApp({ ollama: { client: {
   list: async () => ({ models: [] }),
-  generate: async ({ prompt }) => { streams.called?.(); if (nextHold) await nextHold; return streams[prompt]; },
+  generate: async (req) => { const { prompt } = req; if (prompt === 'E') lastGenerate = req; streams.called?.(); if (nextHold) await nextHold; return streams[prompt]; },
 } } });
 after(() => { app.close(); cleanup(); });
 
@@ -116,7 +117,7 @@ const gen = (streamId, prompt) => fetch(`${app.base}/api/ollama/generate-stream`
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, model: "m", streamId }),
 });
 
-test("with two streams running, Stop ends only its own", async () => {
+test("with two streams running, Stop ends only its own", { timeout: 5000 }, async () => {
   streams.A = mkStream(); streams.B = mkStream();
   const [ra, rb] = await Promise.all([gen("id-a", "A"), gen("id-b", "B")]);
   const stop = await app.call("POST", "/api/ollama/stop", { streamId: "id-a" });
@@ -128,7 +129,7 @@ test("with two streams running, Stop ends only its own", async () => {
   await ra.text();
 });
 
-test("Stop that arrives before the stream exists still ends that stream", async () => {
+test("Stop that arrives before the stream exists still ends that stream", { timeout: 5000 }, async () => {
   streams.C = mkStream();
   let release; nextHold = new Promise((r) => { release = r; });
   const called = new Promise((r) => { streams.called = r; });
@@ -140,7 +141,7 @@ test("Stop that arrives before the stream exists still ends that stream", async 
   assert.equal(streams.C.aborted, true);
 });
 
-test("Stop of an unknown id is a harmless 200; a missing or bad id is a 400; a running id cannot be reused", async () => {
+test("Stop of an unknown id is a harmless 200; a missing or bad id is a 400; a running id cannot be reused", { timeout: 5000 }, async () => {
   assert.equal((await app.call("POST", "/api/ollama/stop", { streamId: "nobody" })).status, 200);
   for (const body of [{}, { streamId: 5 }, { streamId: "" }, { streamId: "x".repeat(101) }]) {
     assert.equal((await app.call("POST", "/api/ollama/stop", body)).status, 400);
@@ -280,4 +281,19 @@ test("lock: a GET waits for a running lock holder", async () => {
   assert.equal(done, false, "GET finished while the lock was held");
   await held;
   assert.equal((await getting).status, 200);
+});
+
+test("generate-stream: a client that disconnects aborts upstream and frees the streamId; options are filtered (N1, N2)", { timeout: 5000 }, async () => {
+  streams.E = mkStream();
+  const ac = new AbortController();
+  const r = await fetch(`${app.base}/api/ollama/generate-stream`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: "E", model: "m", streamId: "id-e", options: { num_ctx: 10, bad: 1 } }), signal: ac.signal });
+  await r.body.getReader().read();
+  ac.abort();
+  for (let i = 0; i < 100 && !streams.E.aborted; i++) await new Promise((x) => setTimeout(x, 20));
+  assert.equal(streams.E.aborted, true);
+  streams.F = mkStream();
+  const again = gen("id-e", "F");
+  streams.F.finish();
+  assert.equal((await again).status, 200, "streamId is free again");
+  assert.deepEqual(lastGenerate.options, { num_ctx: 10 });
 });

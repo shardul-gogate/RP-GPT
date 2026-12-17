@@ -21,7 +21,7 @@ import { useOllama } from "./hooks/useOllama";
 import { useOllamaStatus } from "./hooks/useOllamaStatus";
 import OllamaBanner from "./components/OllamaBanner";
 import { useSettings } from "./hooks/useSettings";
-import { buildGamePrompt, buildSummary, buildSummaryPrompt } from "./utils/prompt";
+import { buildChatMessages, buildSummary, buildSummaryPrompt } from "./utils/prompt";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
 import LoadingIndicator from "./components/LoadingIndicator";
@@ -57,7 +57,7 @@ export default function GameMaster() {
   const { saveHistory } = useGameProgress();
   const ollamaStatus = useOllamaStatus();
   // A failed generation re-checks Ollama, so the banner appears if it is the cause.
-  const { models, generateStream, loading, stopGeneration } = useOllama({
+  const { models, generateChat, loading, stopGeneration } = useOllama({
     reachable: ollamaStatus.reachable,
     onGenerateError: ollamaStatus.recheck,
   });
@@ -135,9 +135,9 @@ export default function GameMaster() {
   // Streamed text goes to the turn made for this reply, found by its id.
   const handleStream = (turnId, data) => setTurns((prev) => appendToTurn(prev, turnId, data));
 
-  const startGeneration = (builtPrompt, replyId) => {
+  const startGeneration = (messages, replyId) => {
     const id = ++generationRef.current;
-    generateStream(builtPrompt, settings, (data) => {
+    generateChat(messages, settings, (data) => {
       if (id === generationRef.current) handleStream(replyId, data);
     }).then((ok) => {
       // Autosave the transcript once a generation has finished or been stopped. Skip a failed one (its text is
@@ -150,7 +150,7 @@ export default function GameMaster() {
   const startReply = (history, chapters = summary) => {
     const reply = makeTurn("assistant");
     setTurns([...history, reply]);
-    startGeneration(buildGamePrompt(chapters, history, quests, plotPoints, gameState), reply.id);
+    startGeneration(buildChatMessages(chapters, history, quests, plotPoints, gameState, settings), reply.id);
   };
 
   const handleSend = () => {

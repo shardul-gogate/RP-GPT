@@ -10,7 +10,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   const [options, setOptions] = useState(settings.options);
 
   const handleSave = () => {
-    saveSettings({ ollamaModel, summaryModel, systemInstructions, summaryInstructions, options });
+    saveSettings({ ...settings, ollamaModel, summaryModel, systemInstructions, summaryInstructions, options });
     closeModal();
   };
 

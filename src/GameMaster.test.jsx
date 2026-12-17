@@ -3,6 +3,7 @@ import GameMaster from "./GameMaster";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
 import { blankPlotPoint } from "./utils/plotPoints";
+import { CONTINUE_LINE, SHORT_REPLY_RULE } from "./utils/prompt";
 
 jest.mock("./utils/api", () => ({
   __esModule: true,
@@ -89,7 +90,7 @@ test("Load during a running generation stops it and ignores late chunks", async 
   let emit;
   let finish;
   api.postStream.mockImplementation((url, payload, onChunk) => {
-    emit = (text) => onChunk(JSON.stringify({ response: text }) + "\n");
+    emit = (text) => onChunk(JSON.stringify({ message: { role: "assistant", content: text } }) + "\n");
     return new Promise((resolve) => { finish = resolve; });
   });
   render(<GameMaster />);
@@ -176,7 +177,7 @@ describe("transcript autosave", () => {
     await screen.findByText(/old story/);
     await send();
     await waitFor(() => expect(api.postStream).toHaveBeenCalled());
-    act(() => emit({ response: "The reply" }));
+    act(() => emit({ message: { role: "assistant", content: "The reply" } }));
     await screen.findByText(/The reply/);
     expect(progressPosts()).toHaveLength(0);
     await act(async () => { emit({ done: true }); finish(); });
@@ -331,10 +332,12 @@ describe("turns (V2-S2a)", () => {
   const click = (title) => fireEvent.click(screen.getByTitle(title));
   const finishReply = async (reply = "new reply") => {
     api.postStream.mockImplementation(async (_u, _p, onChunk) => {
-      onChunk(JSON.stringify({ response: reply }) + "\n");
+      onChunk(JSON.stringify({ message: { role: "assistant", content: reply } }) + "\n");
       onChunk(JSON.stringify({ done: true }) + "\n");
     });
   };
+  const sys = { role: "system", content: "Day and Time: Old day - Old time" };
+  const sent = (n = 0) => api.postStream.mock.calls[n][1].messages;
   const edit = async (text, newText) => {
     fireEvent.click(screen.getByText(text));
     const box = document.querySelector(".canvas-message-edit");
@@ -355,7 +358,7 @@ describe("turns (V2-S2a)", () => {
     await act(async () => { click("Regenerate Last Message"); }); // replaces a1, answers u1
     await screen.findByText(/fresh/);
     expect(screen.queryByText(/a1/)).toBeNull();
-    expect(api.postStream.mock.calls[0][1].prompt).toBe("Day and Time: Old day - Old time\n\nPrompt: u1");
+    expect(sent()).toEqual([sys, { role: "user", content: "u1" }]);
     await waitFor(() => expect(progressPosts()).toHaveLength(1));
     const turns = progressPosts()[0][1].turns;
     expect(turns.map((t) => [t.id === "t_old00001" ? "kept" : "new", t.role, t.text])).toEqual([["kept", "user", "u1"], ["new", "assistant", "fresh"]]);
@@ -370,20 +373,51 @@ describe("turns (V2-S2a)", () => {
     await act(async () => { click("Regenerate Last Message"); });
     await screen.findByText(/answer/);
     expect(screen.getByText(/u2/)).toBeTruthy();
-    expect(api.postStream.mock.calls[0][1].prompt).toBe("Day and Time: Old day - Old time\n\nStory:\nu1 a1\n\nPrompt: u2");
+    expect(sent()).toEqual([sys, { role: "user", content: "u1" }, { role: "assistant", content: "a1" }, { role: "user", content: "u2" }]);
     await waitFor(() => expect(progressPosts()).toHaveLength(1));
     expect(progressPosts()[0][1].turns.map((t) => [t.role, t.text])).toEqual([["user", "u1"], ["assistant", "a1"], ["user", "u2"], ["assistant", "answer"]]);
     expect(progressPosts()[0][1].turns[2].id).toBe("t_old00003");
   });
 
-  test("the prompt text is the same as before: turns are sent as their text only", async () => {
+  test("the story is sent to the chat route as roles: one system message, the turns, then the player's input", async () => {
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
     const input = screen.getByPlaceholderText(/Describe your action/);
     fireEvent.change(input, { target: { value: "go" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
-    expect(api.postStream.mock.calls[0][1].prompt).toBe("Day and Time: Old day - Old time\n\nStory:\nu1 a1 u2 a2\n\nPrompt: go");
+    expect(api.postStream.mock.calls[0][0]).toBe(ApiPaths.Api_Ollama_Chat_Stream);
+    expect(api.postStream.mock.calls[0][1].prompt).toBeUndefined();
+    expect(sent()).toEqual([sys, { role: "user", content: "u1" }, { role: "assistant", content: "a1" }, { role: "user", content: "u2" }, { role: "assistant", content: "a2" }, { role: "user", content: "go" }]);
+  });
+
+  test("with replyLength short, the rule is in the system message of the chat request, with the model and options", async () => {
+    server[ApiPaths.Api_Settings] = { ...settings, systemInstructions: "RULES", replyLength: "short", options: { num_ctx: 99 } };
+    finishReply();
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "go" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    const payload = api.postStream.mock.calls[0][1];
+    expect(payload.messages[0].role).toBe("system");
+    expect(payload.messages[0].content).toContain("RULES");
+    expect(payload.messages[0].content).toContain(SHORT_REPLY_RULE);
+    expect(payload.messages.slice(1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
+    expect(payload).toMatchObject({ model: "m", options: { num_ctx: 99 } });
+  });
+
+  test("Continue sends a hidden user line that is not stored as a turn", async () => {
+    finishReply("more");
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Continue Generation"); });
+    await screen.findByText(/more/);
+    expect(sent().slice(-2)).toEqual([{ role: "assistant", content: "a2" }, { role: "user", content: CONTINUE_LINE }]);
+    await waitFor(() => expect(progressPosts()).toHaveLength(1));
+    const turns = progressPosts()[0][1].turns;
+    expect(turns.map((t) => [t.role, t.text])).toEqual([["user", "u1"], ["assistant", "a1"], ["user", "u2"], ["assistant", "a2"], ["assistant", "more"]]);
+    expect(JSON.stringify(turns)).not.toContain(CONTINUE_LINE);
   });
 
   test("editing a turn sets its updatedAt, keeps its id and role, and changes no other turn", async () => {
@@ -468,9 +502,9 @@ describe("turns (V2-S2a)", () => {
     render(<GameMaster />);
     await screen.findByText(/a2/);
     await act(async () => { click("Regenerate Last Message"); });
-    const prompt = api.postStream.mock.calls[0][1].prompt;
-    expect(prompt).toContain("Previous story summary:\nChapter 1 - chapter c_aaaaaaa1");
-    expect(prompt).toMatch(/Prompt: u2$/);
+    const m = sent();
+    expect(m[0].content).toContain("Previous story summary:\nChapter 1 - chapter c_aaaaaaa1");
+    expect(m.at(-1)).toEqual({ role: "user", content: "u2" });
   });
 
   test("turns keep their ids and roles through Load: the loaded game's ids are shown, not the old ones", async () => {

@@ -1,4 +1,4 @@
-import { buildGamePrompt, buildSummary, buildSummaryPrompt, getContextMessages, getTriggeredPlotPoints } from "./prompt";
+import { buildChatMessages, CONTINUE_LINE, SHORT_REPLY_RULE, buildSummary, buildSummaryPrompt, getContextMessages, getTriggeredPlotPoints } from "./prompt";
 import { QuestStateEnum } from "./enums";
 
 afterEach(() => jest.restoreAllMocks());
@@ -86,76 +86,102 @@ describe("buildSummary / buildSummaryPrompt", () => {
   });
 });
 
-describe("buildGamePrompt", () => {
+describe("buildChatMessages", () => {
   const gameState = { day: "Monday", year: "", timeOfDay: "Dawn" };
   const quest = (o = {}) => ({ name: "Find", state: QuestStateEnum.ACTIVE, description: "Desc", objectives: [{ id: "o_1", text: "o1", state: "done" }, { id: "o_2", text: "o2", state: "pending" }, { id: "o_3", text: "o3", state: "failed" }], ...o });
+  const build = (summary, turns, quests = [], pps = [], gs = gameState, settings = { systemInstructions: "RULES" }) => buildChatMessages(summary, turns, quests, pps, gs, settings);
+  const system = (m) => m[0].content;
 
-  test("minimal prompt has day/time, story and the latest input, in order", () => {
-    const p = buildGamePrompt([], T(["first", "second", "go north"]), [], [], gameState);
-    expect(p).toBe("Day and Time: Monday - Dawn\n\nStory:\nfirst second\n\nPrompt: go north");
+  test("order: one system message, then the turns with their roles, then the player's input", () => {
+    const m = build([], T(["first", "second", "go north"]));
+    expect(m).toEqual([
+      { role: "system", content: "RULES\n\nDay and Time: Monday - Dawn" },
+      { role: "user", content: "first" },
+      { role: "assistant", content: "second" },
+      { role: "user", content: "go north" },
+    ]);
+  });
+  test("the rules come first in the system message, then summary, quests, plot points, day and time", () => {
+    const quests = [quest()];
+    const pps = [{ type: "story_byte", plot: "Secret A", legacyKeywords: ["dragon"] }];
+    const sys = system(build([ch("Hero begins", 0, 0)], T(["dragon dragon", "r", "go"]), quests, pps, gameState, { systemInstructions: "RULES", replyLength: "short" }));
+    const at = (x) => sys.indexOf(x);
+    expect([at("RULES"), at(SHORT_REPLY_RULE), at("Previous story summary:"), at("Active Quests:"), at("Relevant Context:"), at("Day and Time:")].every((v, i, a) => v >= 0 && (i === 0 || v > a[i - 1]))).toBe(true);
   });
   test("year is part of the day and time line when set", () => {
-    const p = buildGamePrompt([], T(["go"]), [], [], { day: "Third day", year: "412", timeOfDay: "Dusk" });
-    expect(p).toContain("Day and Time: Third day - Year 412 - Dusk");
+    expect(system(build([], T(["go"]), [], [], { day: "Third day", year: "412", timeOfDay: "Dusk" }))).toContain("Day and Time: Third day - Year 412 - Dusk");
   });
-  test("the latest message is not part of the story context", () => {
-    const p = buildGamePrompt([], T(["only"]), [], [], gameState);
-    expect(p).not.toContain("Story:");
-    expect(p).toContain("Prompt: only");
+  test("a single turn is only the player's input; no history", () => {
+    const m = build([], T(["only"]));
+    expect(m.map((x) => x.role)).toEqual(["system", "user"]);
+    expect(m[1].content).toBe("only");
+  });
+  test("replyLength short puts the rule in the system message; normal and absent do not", () => {
+    expect(system(build([], T(["go"]), [], [], gameState, { systemInstructions: "R", replyLength: "short" }))).toContain(SHORT_REPLY_RULE);
+    expect(system(build([], T(["go"]), [], [], gameState, { systemInstructions: "R", replyLength: "normal" }))).not.toContain(SHORT_REPLY_RULE);
+    expect(system(build([], T(["go"]), [], [], gameState, { systemInstructions: "R" }))).not.toContain(SHORT_REPLY_RULE);
+  });
+  test("a stray rule text never lands in a user or assistant message", () => {
+    const m = build([], T(["go"]), [], [], gameState, { systemInstructions: "R", replyLength: "short" });
+    expect(m.slice(1).some((x) => x.content.includes(SHORT_REPLY_RULE))).toBe(false);
+  });
+  test("Continue: the last turn is the assistant's, so all turns are history and a hidden user line ends the list", () => {
+    const turns = T(["go", "The gate opens."]);
+    const m = build([], turns);
+    expect(m.map((x) => x.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(m[2].content).toBe("The gate opens.");
+    expect(m[3].content).toBe(CONTINUE_LINE);
+    expect(turns).toHaveLength(2); // nothing stored
+  });
+  test("the last message is a user message in every case", () => {
+    for (const n of [1, 2, 3, 4]) expect(build([], T(Array(n).fill("x"))).at(-1).role).toBe("user");
   });
   test("only active, non-sample quests are included, with objective status", () => {
     const quests = [quest(), quest({ name: "Done", state: QuestStateEnum.COMPLETED }), quest({ name: "Bad", state: QuestStateEnum.FAILED }), quest({ name: "Idle", state: QuestStateEnum.INACTIVE }), quest({ name: "Samp", sample: true })];
-    const p = buildGamePrompt([], T(["a", "b"]), quests, [], gameState);
-    expect(p).toContain("Active Quests:\nQuest: Find (State: Active)");
-    expect(p).toContain("o1 - [done], o2 - [pending], o3 - [failed]");
-    for (const name of ["Done", "Bad", "Idle"]) expect(p).not.toContain(`Quest: ${name}`);
-    expect(p).not.toContain("Samp");
+    const sys = system(build([], T(["a", "b"]), quests));
+    expect(sys).toContain("Active Quests:\nQuest: Find (State: Active)");
+    expect(sys).toContain("o1 - [done], o2 - [pending], o3 - [failed]");
+    for (const name of ["Done", "Bad", "Idle"]) expect(sys).not.toContain(`Quest: ${name}`);
+    expect(sys).not.toContain("Samp");
   });
   test("plot points appear only when triggered", () => {
     const pps = [{ type: "story_byte", plot: "Secret A", legacyKeywords: ["dragon"] }, { type: "story_byte", plot: "Secret B", legacyKeywords: ["zzz"] }];
-    const p = buildGamePrompt([], T(["dragon dragon", "go"]), [], pps, gameState);
-    expect(p).toContain("Relevant Context:\n- Secret A");
-    expect(p).not.toContain("Secret B");
+    const sys = system(build([], T(["dragon dragon", "r", "go"]), [], pps));
+    expect(sys).toContain("Relevant Context:\n- Secret A");
+    expect(sys).not.toContain("Secret B");
   });
   test("a plot point is triggered by the latest input too", () => {
     const pps = [{ type: "story_byte", plot: "Secret A", legacyKeywords: ["dragon", "castle"] }];
-    const p = buildGamePrompt([], T(["hello", "dragon castle"]), [], pps, gameState);
-    expect(p).toContain("- Secret A");
+    expect(system(build([], T(["hello", "r", "dragon castle"]), [], pps))).toContain("- Secret A");
   });
-  test("with a summary, chapters are included and context starts 4 before lastIndex", () => {
+  test("with a summary, chapters are included and context starts 4 before the chapter end", () => {
     const messages = ["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "latest"];
-    const p = buildGamePrompt([ch("Hero begins", 0, 6)], T(messages), [], [], gameState);
-    expect(p.startsWith("Previous story summary:\nChapter 1 - Hero begins")).toBe(true);
-    expect(p).toContain("Story:\nm2 m3 m4 m5 m6 m7");
-    expect(p).not.toContain("m1");
+    const m = build([ch("Hero begins", 0, 6)], T(messages));
+    expect(system(m)).toContain("Previous story summary:\nChapter 1 - Hero begins");
+    expect(m.slice(1).map((x) => x.content)).toEqual(["m2", "m3", "m4", "m5", "m6", "m7", "latest"]);
   });
   test("with a summary the context is capped by words (1500)", () => {
-    const messages = [words(1000, "old"), words(1000, "mid"), words(600, "new"), "latest"];
-    const p = buildGamePrompt([ch("s", 0, 0)], T(messages), [], [], gameState);
-    // newest first: new(600)+mid(1000)=1600 >= 1500, so old is dropped
-    expect(p).toContain("mid");
-    expect(p).not.toContain("old");
-  });
-  test("with a summary, messages under 1500 words are all kept", () => {
-    const messages = [words(500, "old"), words(500, "mid"), "latest"];
-    const p = buildGamePrompt([ch("s", 0, 0)], T(messages), [], [], gameState);
-    expect(p).toContain("old");
-    expect(p).toContain("mid");
+    const m = build([ch("s", 0, 0)], T([words(1000, "old"), words(1000, "mid"), words(600, "new"), "latest"]));
+    const text = m.map((x) => x.content).join(" ");
+    expect(text).toContain("mid");
+    expect(text).not.toContain("old");
   });
   test("without a summary the context is capped by words (2500)", () => {
-    // 600+1000=1600 is over the summary budget (1500) but under 2500, so old is kept
-    const kept = buildGamePrompt([], T([words(1000, "old"), words(1000, "mid"), words(600, "new"), "latest"]), [], [], gameState);
-    expect(kept).toContain("old");
-    const big = [words(3000, "old"), words(2600, "mid"), "latest"];
-    const p2 = buildGamePrompt([], T(big), [], [], gameState);
+    const kept = build([], T([words(1000, "old"), words(1000, "mid"), words(600, "new"), "latest"]));
+    expect(kept.map((x) => x.content).join(" ")).toContain("old");
+    const p2 = build([], T([words(3000, "old"), words(2600, "mid"), "latest"])).map((x) => x.content).join(" ");
     expect(p2).toContain("mid");
     expect(p2).not.toContain("old");
   });
+  test("blank turns are left out of the history", () => {
+    const m = build([], T(["a", "  ", "go"]));
+    expect(m.map((x) => x.content)).toEqual([expect.any(String), "a", "go"]);
+  });
 });
 
-test("building a prompt writes nothing to the console", () => {
+test("building messages writes nothing to the console", () => {
   const log = jest.spyOn(console, "log").mockImplementation(() => {});
-  buildGamePrompt([], T(["hello"]), [], [], { day: "d", year: "", timeOfDay: "t" });
+  buildChatMessages([], T(["hello"]), [], [], { day: "d", year: "", timeOfDay: "t" }, {});
   expect(log).not.toHaveBeenCalled();
   log.mockRestore();
 });

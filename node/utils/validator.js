@@ -2,6 +2,13 @@ import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
 
+// replyLength is optional (absent means normal); the seed has it, an older file may not.
+export const ReplyLengths = ["normal", "short"];
+const validateSettings = (body) =>
+    body.replyLength !== undefined && !ReplyLengths.includes(body.replyLength)
+        ? `Invalid settings: 'replyLength' must be one of ${ReplyLengths.join(", ")}.`
+        : null;
+
 const MaxGameNameLength = 100;
 
 // shortcut: Windows reserved names (CON, NUL) are not rejected; the app targets macOS/Linux. Add if Windows is supported.
@@ -25,7 +32,7 @@ const resourceShapes = {
     progress: { array: false, nonEmpty: true, deep: validateProgress, hint: " Old transcripts need the one-off exec/convert-turns-chapters.mjs." },
     summary: { array: true, objects: true, deep: validateSummary },
     gamestate: { array: false, nonEmpty: true, deep: validateGameState },
-    settings: { array: false, nonEmpty: true, required: ["ollamaModel"] },
+    settings: { array: false, nonEmpty: true, required: ["ollamaModel"], deep: validateSettings },
 };
 
 export const validateResourceBody = (resource, body) => {
