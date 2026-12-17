@@ -173,7 +173,7 @@ test("a Story Byte may point at an archived Location or Character", () => {
   ok([location("pp_loca0001", { archived: true }), character("pp_char0001", { archived: true }), storyByte("pp_byte0001", { locationId: "pp_loca0001", characterIds: ["pp_char0001"] })]);
 });
 
-const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json", "changelog.json"];
+const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json", "changelog.json", "proposals.json"];
 const makeSave = (name, plotpoints) => {
   const dir = path.join(DataDir, "saved_games", name);
   fs.mkdirSync(dir, { recursive: true });

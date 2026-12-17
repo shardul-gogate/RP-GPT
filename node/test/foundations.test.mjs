@@ -142,7 +142,7 @@ test("Stop of an unknown id is a harmless 200; a missing or bad id is a 400; a r
 });
 
 // --- Load Game: all or nothing ---
-const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json", "changelog.json"];
+const GameFiles = ["gamestate.json", "plotpoints.json", "progress.json", "quests.json", "ollamasettings.json", "summary.json", "changelog.json", "proposals.json"];
 const snapshot = () => Object.fromEntries(GameFiles.map((f) => [f, readLive(f)]));
 const goodFile = { "gamestate.json": JSON.stringify(gameState()), "ollamasettings.json": '{"ollamaModel":"m"}', "progress.json": JSON.stringify(progress()), "quests.json": JSON.stringify([quest("q_saved001", { name: "saved" })]) };
 const makeSave = (name, overrides = {}, omit = []) => {

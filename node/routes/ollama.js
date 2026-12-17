@@ -34,6 +34,10 @@ const cleanOptions = (options) => {
   else if (Array.isArray(stop) && stop.every((x) => typeof x === 'string')) out.stop = stop;
   return out;
 };
+// Load Game ends every running story stream (V2_PLAN §7). Each client request then finishes as if the player had pressed Stop.
+export const cancelAllStreams = () => {
+  for (const entry of activeStreams.values()) { entry.stopped = true; entry.stream?.abort(); }
+};
 const validStreamId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 100;
 
 // client and healthTimeoutMs are injectable so tests need no network.

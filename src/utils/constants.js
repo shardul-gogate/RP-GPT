@@ -10,6 +10,12 @@ const Api_LoadGame = Api_Base + "loadgame";
 const Api_SavedGames = Api_Base + "savedgames";
 const Api_SavedGames_Rename = Api_SavedGames + "/rename";
 const Api_SavedGames_Delete = Api_SavedGames + "/delete";
+const Api_World_Extract = Api_Base + "world/extract";
+const Api_World_Cancel = Api_Base + "world/cancel";
+const Api_Proposals = Api_Base + "proposals";
+const Api_Proposals_Status = Api_Proposals + "/status";
+const Api_Proposals_Remove = Api_Proposals + "/remove";
+const Api_Proposals_Accept = Api_Proposals + "/accept";
 const Api_Ollama_Models = Api_Base + "ollama/models";
 const Api_Ollama_Health = Api_Base + "ollama/health";
 const Api_Ollama_Generate_Stream = "http://localhost:3001/api/ollama/generate-stream";
@@ -33,6 +39,11 @@ export const ContextLimits = { "budgetWordsMin": 200, "budgetWordsMax": 200000, 
 // Change log and /api/changes (V2_PLAN §5). Keep in sync by hand with ChangeLimits in node/utils/constants.js (a backend test compares them).
 export const ChangeLimits = { "logEntriesMax": 1000, "logBytesMax": 2097152, "changesMax": 50, "idMax": 100, "files": { "plotpoints": ["create", "update", "archive"], "gamestate": ["set"], "quests": ["create", "update", "delete"] } };
 
+// AI proposal engine (V2_PLAN §5). Keep in sync by hand with WorldLimits in node/utils/constants.js (a backend test compares them).
+export const WorldLimits = { "opsMax": 8, "createsMax": 3, "inputListMax": 50, "droppedListMax": 40, "declinedKeepTurns": 5, "proposalsMax": 500, "replyMax": 20000, "playerMax": 5000, "outputMaxBytes": 200000, "modelMax": 200, "cardsMax": 12,
+    "worldUpdates": ["off", "manual", "review"], "statuses": ["pending", "declined", "stale"],
+    "ops": ["set_game_state", "set_location", "character_enters", "character_leaves", "create", "update", "create_quest", "set_quest_state", "add_objective", "set_objective_state"] };
+
 // Roles of a story turn (V2_PLAN §2). Keep in sync by hand with TurnRoles in node/utils/constants.js (a backend test compares them).
 export const TurnRoles = ["user", "assistant"];
 
@@ -48,6 +59,12 @@ export const ApiPaths = {
     Api_SavedGames,
     Api_SavedGames_Rename,
     Api_SavedGames_Delete,
+    Api_World_Extract,
+    Api_World_Cancel,
+    Api_Proposals,
+    Api_Proposals_Status,
+    Api_Proposals_Remove,
+    Api_Proposals_Accept,
     Api_Ollama_Models,
     Api_Ollama_Health,
     Api_Ollama_Generate_Stream,

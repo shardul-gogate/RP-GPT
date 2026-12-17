@@ -9,6 +9,7 @@ import registerOllama from "./routes/ollama.js";
 import registerSettings from "./routes/settings.js";
 import registerChanges from "./routes/changes.js";
 import registerSummary from "./routes/summary.js";
+import registerWorld from "./routes/world.js";
 import { jsonErrorHandler } from "./utils/errorHandler.js";
 
 // The one place the middleware and routes are wired. server.js and the tests both use it.
@@ -29,6 +30,7 @@ export const createApp = (deps = {}) => {
     registerSettings(app);
     registerChanges(app);
     registerSummary(app);
+    registerWorld(app, deps.ollama);
     app.use(jsonErrorHandler);
     return app;
 };
