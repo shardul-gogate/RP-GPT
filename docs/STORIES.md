@@ -233,7 +233,7 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 ### V2-S6: Change log and undo
 **Problem:** Edits to plot points, game state and quests cannot be undone, and there is no record of who changed what.
 
-**Scope:** V2_PLAN §5 (writes, guarantee, log, undo): `POST /api/changes`, generic over a whitelist of files (plot points, game state, quests; V2-S9 adds `summary`); changes may carry a `groupId`, and a group is all or nothing; `changelog.json`; a Changes panel (newest first, filter by source and file) with Undo; undo of a single entry or of a turn's changes (undo of one member of a group reverts the whole group; entries carry `groupId`); an entry whose turn was erased shows "turn removed"; the log is capped at 1000 entries or 2 MB. The per-resource POST routes for the three files are replaced; reads stay.
+**Scope:** V2_PLAN §5 (writes, guarantee, log, undo): `POST /api/changes`, generic over a whitelist of files (plot points, game state, quests; V2-S9 adds `summary`); changes may carry a `groupId`, and a group is all or nothing; `changelog.json`; a Changes panel (newest first, filter by source and file) with Undo; undo of a single entry or of a turn's changes (undo of one member of a group reverts the whole group; entries carry `groupId`); an entry whose turn was erased shows "turn removed"; the log is capped at 1000 entries or 2 MB. The per-resource POST routes for the three files are replaced; reads stay. Quests have no `archived` field, so a quest delete is a `delete` op that undo restores, and undoing a quest create removes the quest.
 
 **Acceptance:**
 - [ ] Every edit writes a log entry with `before`
