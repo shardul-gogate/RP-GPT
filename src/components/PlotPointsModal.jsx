@@ -1,7 +1,7 @@
-import { useRef, useState } from "react"
-import { IconButtonEnum } from "../utils/enums"
-import { IconButton } from "./IconButton"
-import { useModalFocus } from "../hooks/useModalFocus"
+import { useState } from "react"
+import ModalShell from "./ModalShell"
+import ListField from "./ListField"
+import PinnedAliasFields from "./PinnedAliasFields"
 import { PlotPointLimits as L } from "../utils/constants"
 import { PlotPointTypeEnum as T, PlotPointTypeLabels, blankPlotPoint, canPin, countPinned, plotPointTitle } from "../utils/plotPoints"
 
@@ -11,14 +11,9 @@ export default function PlotPointsModal ({ closeModal, plotPoints, savePlotPoint
   const [filter, setFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [showArchived, setShowArchived] = useState(false)
-  const dialogRef = useRef(null)
-  useModalFocus(dialogRef)
 
-  const handleKeyDown = (e) => {
-    if (e.key !== 'Escape') return
-    if (editing) setEditing(null)
-    else closeModal()
-  }
+  // Escape closes the open form first, then the modal.
+  const handleEscape = () => (editing ? setEditing(null) : closeModal())
 
   const handleSave = async (item) => {
     if (await savePlotPoint(item)) setEditing(null)
@@ -35,57 +30,51 @@ export default function PlotPointsModal ({ closeModal, plotPoints, savePlotPoint
   const visible = plotPoints.filter(matches)
 
   return (
-    <div className="modal-overlay" onKeyDown={handleKeyDown}>
-      <div className="large-modal" role="dialog" aria-modal="true" aria-label="Plot points" ref={dialogRef} tabIndex={-1}>
-        <div className="close-large-modal">
-          <span>Plot Points</span>
-          <IconButton icon={IconButtonEnum.CLOSE} onClick={closeModal}/>
-        </div>
-        <div className="plot-point-toolbar">
-          <input
-            type="text"
-            placeholder="Filter"
-            aria-label="Filter plot points"
-            value={filter}
-            disabled={!!editing}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-          <select aria-label="Type" value={typeFilter} disabled={!!editing} onChange={(e) => setTypeFilter(e.target.value)}>
-            <option value="">All types</option>
-            {Object.values(T).map((t) => <option key={t} value={t}>{PlotPointTypeLabels[t]}</option>)}
-          </select>
-          <label>
-            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-            Show archived
-          </label>
-          {Object.values(T).map((t) => (
-            <button key={t} disabled={!!editing} onClick={() => setEditing({ item: blankPlotPoint(t), isNew: true })}>
-              Add {PlotPointTypeLabels[t]}
-            </button>
-          ))}
-        </div>
-        <div className="cards-grid">
-          {editing?.isNew && (
-            <EditPlotPointCard key={editing.item.id} plotPoint={editing.item} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
-          )}
-          {visible.length === 0 && !editing && <span>No items. Add a Character, Location or Story Byte.</span>}
-          {visible.map((plotPoint) => (
-            editing && !editing.isNew && editing.item.id === plotPoint.id ? (
-              <EditPlotPointCard key={plotPoint.id} plotPoint={plotPoint} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
-            ) : (
-              <PlotPointCard
-                key={plotPoint.id}
-                plotPoint={plotPoint}
-                plotPoints={plotPoints}
-                disabled={!!editing}
-                onEdit={() => setEditing({ item: plotPoint, isNew: false })}
-                onArchive={() => setPlotPointArchived(plotPoint.id, !plotPoint.archived)}
-              />
-            )
-          ))}
-        </div>
+    <ModalShell label="Plot points" title="Plot Points" onClose={closeModal} onEscape={handleEscape}>
+      <div className="plot-point-toolbar">
+        <input
+          type="text"
+          placeholder="Filter"
+          aria-label="Filter plot points"
+          value={filter}
+          disabled={!!editing}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+        <select aria-label="Type" value={typeFilter} disabled={!!editing} onChange={(e) => setTypeFilter(e.target.value)}>
+          <option value="">All types</option>
+          {Object.values(T).map((t) => <option key={t} value={t}>{PlotPointTypeLabels[t]}</option>)}
+        </select>
+        <label>
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          Show archived
+        </label>
+        {Object.values(T).map((t) => (
+          <button key={t} disabled={!!editing} onClick={() => setEditing({ item: blankPlotPoint(t), isNew: true })}>
+            Add {PlotPointTypeLabels[t]}
+          </button>
+        ))}
       </div>
-    </div>
+      <div className="cards-grid">
+        {editing?.isNew && (
+          <EditPlotPointCard key={editing.item.id} plotPoint={editing.item} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
+        )}
+        {visible.length === 0 && !editing && <span>No items. Add a Character, Location or Story Byte.</span>}
+        {visible.map((plotPoint) => (
+          editing && !editing.isNew && editing.item.id === plotPoint.id ? (
+            <EditPlotPointCard key={plotPoint.id} plotPoint={plotPoint} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
+          ) : (
+            <PlotPointCard
+              key={plotPoint.id}
+              plotPoint={plotPoint}
+              plotPoints={plotPoints}
+              disabled={!!editing}
+              onEdit={() => setEditing({ item: plotPoint, isNew: false })}
+              onArchive={() => setPlotPointArchived(plotPoint.id, !plotPoint.archived)}
+            />
+          )
+        ))}
+      </div>
+    </ModalShell>
   );
 }
 
@@ -142,40 +131,6 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
   )
 }
 
-// A list of short items: an input plus chips with a remove button, and a counter.
-function ListField ({ label, items, onChange, max = L.listMax, itemMax = L.listItemMax }) {
-  const [text, setText] = useState("")
-  const add = () => {
-    const value = text.trim()
-    if (!value || items.length >= max || items.includes(value)) return
-    onChange([...items, value])
-    setText("")
-  }
-  return (
-    <fieldset className="plot-point-list-field">
-      <legend>{label} ({items.length}/{max})</legend>
-      <div className="plot-point-triggers">
-        {items.map((item) => (
-          <span className="plot-point-trigger" key={item}>
-            {item}
-            <button type="button" aria-label={`Remove ${label}: ${item}`} onClick={() => onChange(items.filter((i) => i !== item))}>x</button>
-          </span>
-        ))}
-      </div>
-      <input
-        type="text"
-        aria-label={`New ${label}`}
-        value={text}
-        maxLength={itemMax}
-        disabled={items.length >= max}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add() } }}
-      />
-      <button type="button" disabled={items.length >= max || !text.trim()} onClick={add} aria-label={`Add ${label}`}>Add</button>
-    </fieldset>
-  )
-}
-
 function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
   const [draft, setDraft] = useState(plotPoint)
   const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }))
@@ -193,7 +148,17 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
       {!isStoryByte && (
         <label>Name <input type="text" maxLength={L.nameMax} {...text("name")} /></label>
       )}
-      {!isStoryByte && <ListField label="Aliases" items={draft.aliases} onChange={set("aliases")} />}
+      {!isStoryByte && (
+        <PinnedAliasFields
+          aliases={draft.aliases}
+          onAliasesChange={set("aliases")}
+          showPinned={isCharacter}
+          pinned={draft.pinned}
+          onPinnedChange={set("pinned")}
+          pinLimitReached={pinLimitReached}
+          pinnedCount={countPinned(plotPoints, draft.id)}
+        />
+      )}
       {isCharacter && (
         <>
           <label>Age <textarea maxLength={L.textMax} {...text("age")} /></label>
@@ -202,11 +167,6 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
           <label>Appearance <textarea maxLength={L.textMax} {...text("appearance")} /></label>
           <label>Goal <textarea maxLength={L.textMax} {...text("goal")} /></label>
           <label>Description <textarea maxLength={L.textMax} {...text("description")} /></label>
-          <label>
-            <input type="checkbox" checked={draft.pinned} disabled={pinLimitReached} onChange={(e) => set("pinned")(e.target.checked)} />
-            Pinned
-          </label>
-          {pinLimitReached && <span>{countPinned(plotPoints, draft.id)} of {L.pinnedMax} pinned</span>}
         </>
       )}
       {draft.type === T.LOCATION && (

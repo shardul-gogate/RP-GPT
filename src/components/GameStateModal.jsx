@@ -1,24 +1,14 @@
-import { useRef, useState } from "react"
-import { IconButtonEnum } from "../utils/enums"
-import { IconButton } from "./IconButton"
-import { useModalFocus } from "../hooks/useModalFocus"
+import { useState } from "react"
+import ModalShell from "./ModalShell"
 import { GameStateLimits as L } from "../utils/constants"
 
 // Plain editor for the game state (V2_PLAN §3.2): time, day, year, current location, present characters (at most 6).
 // Archived items are not offered. The form is keyed by the revision, so a refetch after a 409 resets it to the stored values.
 export default function GameStateModal ({ closeModal, gameState, plotPoints, saveGameState }) {
-  const dialogRef = useRef(null)
-  useModalFocus(dialogRef)
   return (
-    <div className="modal-overlay" onKeyDown={(e) => { if (e.key === 'Escape') closeModal() }}>
-      <div className="large-modal" role="dialog" aria-modal="true" aria-label="Game state" ref={dialogRef} tabIndex={-1}>
-        <div className="close-large-modal">
-          <span>Game State</span>
-          <IconButton icon={IconButtonEnum.CLOSE} onClick={closeModal}/>
-        </div>
-        <GameStateForm key={gameState.revision} gameState={gameState} plotPoints={plotPoints} saveGameState={saveGameState} onDone={closeModal} />
-      </div>
-    </div>
+    <ModalShell label="Game state" title="Game State" onClose={closeModal}>
+      <GameStateForm key={gameState.revision} gameState={gameState} plotPoints={plotPoints} saveGameState={saveGameState} onDone={closeModal} />
+    </ModalShell>
   )
 }
 
