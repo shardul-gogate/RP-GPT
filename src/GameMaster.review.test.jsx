@@ -169,6 +169,17 @@ describe("review flow", () => {
     expect(await screen.findByText(/set Game state/)).toBeTruthy();
   });
 
+  test("an accepted change is in the next prompt without a reload", async () => {
+    server[ApiPaths.Api_Proposals] = [locationProposal()];
+    await renderGame();
+    await clickButton("Accept change: Location");
+    await screen.findByText("Location: Market");
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    const dialog = await screen.findByRole("dialog", { name: "Prompt preview" });
+    expect(dialog.textContent).toMatch(/Market/);
+    expect(dialog.textContent).not.toMatch(/Tavern/);
+  });
+
   test("Decline sends the status declined and leaves one line; the count drops", async () => {
     server[ApiPaths.Api_Proposals] = [locationProposal()];
     await renderGame();
