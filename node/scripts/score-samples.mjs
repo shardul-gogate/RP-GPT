@@ -1,5 +1,5 @@
 // Ten synthetic story turns for the scoring kit (score-model.mjs). Each has a world snapshot, the turn text, the changes a careful reader would expect,
-// and a `reference` answer (what a perfect model would return), which the tests and `--check` use to prove the samples and the scorer agree.
+// and a `reference` answer (what a perfect model would return), which the tests use to prove the samples and the scorer agree.
 // Expected units (one per change, scored by kind):
 //   { kind: "time", timeOfDay?, day?, year? }          one unit per field named
 //   { kind: "location", locationName }                 the game state moves to a location with this name (existing or created in the same answer)

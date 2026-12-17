@@ -4,6 +4,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -104,10 +105,13 @@ test("scoreSample: per-kind counts, one-to-one matching, objective and quest-sta
   assert.equal(scoreSample(s.expected, doneObjective, s.state).quests.tp, 1);
   const wrongState = [{ ...doneObjective[0], change: { ...doneObjective[0].change, value: { ...doneObjective[0].change.value, objectives: doneObjective[0].change.value.objectives.map((o) => ({ ...o, state: "pending" })) } } }];
   assert.equal(scoreSample(s.expected, wrongState, s.state).quests.tp, 0);
-  // two identical proposals match one expected change once
-  const twice = [doneObjective[0], doneObjective[0]];
-  const r = scoreSample(s.expected, twice, s.state);
-  assert.deepEqual([r.quests.tp, r.quests.proposed, r.quests.expected], [1, 2, 1]);
+  // two quest proposals of one quest are one unit; two identical new characters match one expected change once
+  const r = scoreSample(s.expected, [doneObjective[0], doneObjective[0]], s.state);
+  assert.deepEqual([r.quests.tp, r.quests.proposed, r.quests.expected], [1, 1, 1]);
+  const t = samples.find((x) => x.expected.some((e) => e.kind === "characters"));
+  const made = buildProposals(t.state, t.reference, { turnId: "t_check001", now: new Date(0).toISOString(), newId: (p) => p + "00000001" }).proposals.filter((p) => p.change.op === "create");
+  const c = scoreSample(t.expected, [made[0], made[0]], t.state);
+  assert.deepEqual([c.characters.tp, c.characters.proposed], [1, 2]);
   assert.deepEqual(proposedUnits([], s.state), []);
 });
 
@@ -222,4 +226,27 @@ test("cli: a model that only returns nonsense still exits 0 and reports the fail
 
 test("cli: after every run above, nothing was written to the data folder", () => {
   assert.deepEqual(fs.readdirSync(DataDir), initialData);
+});
+
+test("cli: run through a symlinked path still runs (it used to print nothing and exit 0)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rpgpt-link-"));
+  const link = path.join(dir, "score-model.mjs");
+  fs.symlinkSync(script, link);
+  try {
+    const r = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [link, "--help"], { env: { ...process.env, RPGPT_DATA_DIR: tmpDataDir } });
+      let out = "";
+      child.stdout.on("data", (d) => { out += d; });
+      child.on("close", (code) => resolve({ code, out }));
+    });
+    assert.equal(r.code, 0);
+    assert.match(r.out, /Usage: node node\/scripts\/score-model\.mjs/);
+    assert.equal((await new Promise((resolve) => spawn(process.execPath, [link]).on("close", resolve))), 2); // no model: usage error, not silence
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the other scripts that run as a program compare real paths too", () => {
+  for (const f of ["../../exec/convert-gamestate-quests.mjs", "../../exec/convert-plotpoints.mjs", "../../exec/convert-turns-chapters.mjs"]) {
+    assert.match(fs.readFileSync(path.join(here, f), "utf8"), /fs\.realpathSync\(process\.argv\[1\]\)/, f);
+  }
 });

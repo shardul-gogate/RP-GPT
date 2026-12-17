@@ -9,7 +9,8 @@
 // Exit codes: 0 scored; 1 unexpected error; 2 usage (no model, or an unknown option); 3 Ollama not reachable, or a call to it failed;
 //             4 Ollama too old for structured output (needs 0.5) or it refused the format; 5 the model is not installed.
 // No model name is stored in the code: the model is whatever you pass. The kit has no model list.
-import { pathToFileURL } from "node:url";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { buildExtractionMessages, runExtraction, ExtractionError } from "../utils/worldExtract.js";
 import { buildProposals } from "../utils/worldProposals.js";
 import { samples as defaultSamples } from "./score-samples.mjs";
@@ -27,12 +28,21 @@ export const proposedUnits = (proposals, state) => {
     const created = new Map(proposals.filter((p) => p.change.op === "create").map((p) => [p.change.target, p.change.value]));
     const nameOf = (id) => [...state.plotpoints, ...created.values()].find((x) => x.id === id)?.name ?? "";
     const units = [];
-    for (const { change } of proposals) {
+    const quests = new Map();
+    for (const { change, kinds } of proposals) {
         if (change.file === "gamestate") {
             for (const k of ["timeOfDay", "day", "year"]) if (Object.hasOwn(change.value, k)) units.push({ kind: "time", field: k, value: change.value[k] });
             if (Object.hasOwn(change.value, "currentLocationId")) units.push({ kind: "location", name: nameOf(change.value.currentLocationId) });
         } else if (change.file === "quests") {
-            units.push({ kind: "quests", name: change.value.name, state: change.value.state, objectives: change.value.objectives });
+            // Quest changes of one quest are separate proposals; they are scored as one unit per quest (state of the state change, objectives of all).
+            const have = quests.get(change.target);
+            const unit = have ?? { kind: "quests", name: change.value.name, state: change.value.state, objectives: [] };
+            if (have && kinds.includes("set_quest_state")) unit.state = change.value.state;
+            for (const o of change.value.objectives) {
+                const i = unit.objectives.findIndex((x) => x.id === o.id);
+                if (i < 0) unit.objectives.push(o); else if (o.state !== "pending") unit.objectives[i] = o;
+            }
+            if (!have) { quests.set(change.target, unit); units.push(unit); }
         } else if (change.file === "plotpoints" && change.op === "create" && change.value.type === "character") {
             units.push({ kind: "characters", name: change.value.name });
         }
@@ -173,6 +183,7 @@ export const main = async (argv) => {
     }
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// realpath: import.meta.url is a real path, argv[1] is not when the script is run through a symlink (macOS /tmp is one).
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     main(process.argv.slice(2)).catch((err) => { console.error(`Unexpected error: ${err?.message ?? err}`); process.exitCode = 1; });
 }
