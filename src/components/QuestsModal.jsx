@@ -118,7 +118,7 @@ function EditQuestCard ({ quest, onSave, onCancel }) {
               {Object.values(ObjectiveStateEnum).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
             <input
-              className="quest-objective name-input"
+              className="name-input"
               type="text"
               aria-label={`Objective ${index + 1} text`}
               maxLength={L.objectiveTextMax}

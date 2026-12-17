@@ -60,8 +60,10 @@ const allowedLiterals = [
   ["background-color", "rgba(0, 0, 0, 0.7)"], // .modal-overlay
   ["box-shadow", "0 4px 6px rgba(0,0,0,0.3)"], // .notification-toast, .small-modal
 ];
+// every CSS named colour: a name is a literal colour like a hex
+const namedColours = new Set("aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen".split(" "));
 const keywords = new Set(["transparent", "none", "inherit", "currentColor", "initial", "unset"]);
-const colourProps = /^(color|background|background-color|border|border-color|border-top|border-right|border-bottom|border-left|border-top-color|border-right-color|border-bottom-color|border-left-color|outline|outline-color|box-shadow|text-shadow|fill|stroke|accent-color|caret-color)$/;
+const colourProps = /^(color|background|background-image|background-color|border|border-color|border-top|border-right|border-bottom|border-left|border-top-color|border-right-color|border-bottom-color|border-left-color|outline|outline-color|box-shadow|text-shadow|fill|stroke|accent-color|caret-color)$/;
 
 test("every colour in a rule is a var(--token), apart from the listed exceptions", () => {
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/, "");
@@ -71,7 +73,9 @@ test("every colour in a rule is a var(--token), apart from the listed exceptions
     if (!colourProps.test(prop)) continue;
     // drop var(...) calls and keywords, then look for what is left: a hex, a colour function or a named colour
     const rest = value.replace(/var\([^)]*\)/g, "").split(/\s+/).filter((w) => w && !keywords.has(w)).join(" ");
-    if (/#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla)\(|\b(white|black|red|green|blue|gray|grey|orange|yellow)\b/.test(rest)) found.push([prop, value]);
+    // gradient(...) is checked through the colours inside it, so a gradient of tokens is fine and one with a literal is not
+    const hasName = rest.toLowerCase().split(/[^a-z]+/).some((w) => namedColours.has(w));
+    if (/#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(/.test(rest) || hasName) found.push([prop, value]);
   }
   const unexpected = found.filter(([prop, value]) => !allowedLiterals.some(([p, v]) => p === prop && v === value));
   expect(unexpected).toEqual([]);

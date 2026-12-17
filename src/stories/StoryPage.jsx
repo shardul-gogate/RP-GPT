@@ -19,7 +19,7 @@ export default function StoryPage({
     <StoryLayout
       banner={banner}
       topBar={<TopAppBar saveHistory={noop} openSmallModal={noop} openLargeModal={noop} />}
-      story={<Canvas turns={turns} onEditTurn={noop} renderAfter={extras ? (t) => (t === turns[turns.length - 1] ? extras : null) : undefined} />}
+      story={<Canvas turns={turns} onEditTurn={noop} renderAfter={extras ? (t) => (t === turns[turns.length - 1] ? <div className="turn-extras">{extras}</div> : null) : undefined} />}
       side={<WorldPanel gameState={gameState} status={worldStatus} plotPoints={plotPoints} quests={quests} onEdit={noop} onRetry={noop} />}
       strip={
         <>

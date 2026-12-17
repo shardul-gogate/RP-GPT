@@ -1,8 +1,9 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import ModalShell from "./ModalShell";
 import ConfirmDialog from "./ConfirmDialog";
 import PinnedAliasFields from "./PinnedAliasFields";
 import Canvas from "./Canvas";
+import { WorldUpdateChip } from "./WorldChips";
 
 test("the shell is a labelled modal dialog, moves focus in, closes on Escape and the close button", () => {
   const onClose = jest.fn();
@@ -70,13 +71,41 @@ test("the story view says what to do first when empty, and a turn can be opened 
   expect(screen.getByDisplayValue("Hello there")).toBeTruthy();
 });
 
-test("only the last four turns are tab stops, and Enter edits one of them; older turns still edit on a click", () => {
-  const turns = Array.from({ length: 6 }, (_, i) => ({ id: `t_${i}`, role: "user", text: `turn ${i}` }));
-  const onEditTurn = jest.fn();
-  render(<Canvas turns={turns} onEditTurn={onEditTurn} />);
-  expect(screen.getAllByRole("button").map((b) => b.textContent.trim())).toEqual(["turn 2", "turn 3", "turn 4", "turn 5"]);
+const sixTurns = () => Array.from({ length: 6 }, (_, i) => ({ id: `t_${i}`, role: "user", text: `turn ${i}` }));
+
+test("the story is ONE tab stop (roving tabindex): the last turn holds it, every turn is a button", () => {
+  render(<Canvas turns={sixTurns()} onEditTurn={() => {}} />);
+  const buttons = screen.getAllByRole("button");
+  expect(buttons.map((b) => b.textContent.trim())).toEqual(["turn 0", "turn 1", "turn 2", "turn 3", "turn 4", "turn 5"]);
+  expect(buttons.filter((b) => b.getAttribute("tabindex") === "0").map((b) => b.textContent.trim())).toEqual(["turn 5"]);
+});
+
+test("the arrow keys, Home and End move the tab stop and the focus between turns", () => {
+  render(<Canvas turns={sixTurns()} onEditTurn={() => {}} />);
+  const turn = (n) => screen.getByText(`turn ${n}`);
+  act(() => turn(5).focus());
+  fireEvent.keyDown(turn(5), { key: "ArrowUp" });
+  expect(document.activeElement).toBe(turn(4));
+  expect(turn(4).getAttribute("tabindex")).toBe("0");
+  expect(turn(5).getAttribute("tabindex")).toBe("-1");
+  fireEvent.keyDown(turn(4), { key: "Home" });
+  expect(document.activeElement).toBe(turn(0));
+  fireEvent.keyDown(turn(0), { key: "ArrowDown" });
+  expect(document.activeElement).toBe(turn(1));
+  fireEvent.keyDown(turn(1), { key: "End" });
+  expect(document.activeElement).toBe(turn(5));
+  fireEvent.keyDown(turn(5), { key: "ArrowDown" }); // past the end: stays
+  expect(document.activeElement).toBe(turn(5));
+});
+
+test("Enter and Space edit any turn, including an old one", () => {
+  const { unmount } = render(<Canvas turns={sixTurns()} onEditTurn={() => {}} />);
   fireEvent.keyDown(screen.getByText("turn 5"), { key: "Enter" });
   expect(screen.getByDisplayValue("turn 5")).toBeTruthy();
+  unmount();
+  render(<Canvas turns={sixTurns()} onEditTurn={() => {}} />);
+  fireEvent.keyDown(screen.getByText("turn 1"), { key: " " });
+  expect(screen.getByDisplayValue("turn 1")).toBeTruthy();
 });
 
 test("an older turn opens its editor on a click", () => {
@@ -84,4 +113,15 @@ test("an older turn opens its editor on a click", () => {
   render(<Canvas turns={turns} onEditTurn={() => {}} />);
   fireEvent.click(screen.getByText("turn 0"));
   expect(screen.getByDisplayValue("turn 0")).toBeTruthy();
+});
+
+test("a failed world update chip carries the error class and a Retry; a running one does not", () => {
+  const run = { turnId: "t_1", status: "failed", message: "model down" };
+  const { rerender } = render(<WorldUpdateChip mode="manual" run={run} turnId="t_1" onRun={() => {}} onStop={() => {}} />);
+  const chip = screen.getByRole("status");
+  expect(chip.className).toContain("state-error");
+  expect(chip.textContent).toContain("world update failed (model down)");
+  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  rerender(<WorldUpdateChip mode="manual" run={{ ...run, status: "running" }} turnId="t_1" onRun={() => {}} onStop={() => {}} />);
+  expect(screen.getByRole("status").className).not.toContain("state-error");
 });

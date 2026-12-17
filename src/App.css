@@ -1277,6 +1277,7 @@ legend {
 
     .canvas {
         flex: 1 1 0;
+        min-height: 30vh;
     }
 
     .world-panel {
@@ -1347,16 +1348,38 @@ legend {
         width: 100%;
     }
 
+    /* state and Remove share the first row, the text gets a full row of its own */
     .quest-objective {
         flex-wrap: wrap;
+    }
+
+    .quest-objective .name-input {
+        flex: 1 1 100%;
+        order: 1;
     }
 
     .proposal-buttons button {
         flex: 1;
     }
 
+    /* the proposals and chips under a reply scroll inside their own box, so the story keeps room above them */
+    .turn-extras {
+        max-height: 18vh;
+        overflow-y: auto;
+    }
+
+    /* the chips and the summary banner scroll in their own box too, and the story always keeps a third of the screen */
+    .chip-strip {
+        max-height: 22vh;
+        overflow-y: auto;
+    }
+
     .small-modal, .confirm-dialog {
         width: calc(100vw - 32px);
+    }
+
+    .saved-games-list {
+        max-height: 50vh;
     }
 
     .saved-game {

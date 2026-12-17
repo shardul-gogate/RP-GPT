@@ -15,8 +15,17 @@ function WithTyped({ label, value, children }) {
   return <div ref={ref}>{children}</div>;
 }
 
+// Scrolls the warning into view, so the note below the fold is in the screenshot.
+function ScrolledToWarning({ children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    ref.current.querySelector('[role="alert"]').scrollIntoView({ block: "center" });
+  }, []);
+  return <div ref={ref}>{children}</div>;
+}
+
 const form = (s = settings) => <SettingsModal settings={s} saveSettings={noop} ollamaModels={models} closeModal={noop} />;
 export const Valid = { render: () => form() };
 export const Invalid = { render: () => <WithTyped label="Recent turns kept" value="0">{form()}</WithTyped> };
-export const WorldModelWarning = { render: () => form({ ...settings, worldModel: "qwen2.5:7b" }) };
+export const WorldModelWarning = { render: () => <ScrolledToWarning>{form({ ...settings, worldModel: "qwen2.5:7b" })}</ScrolledToWarning> };
 export const NoModelsLoaded = { render: () => <SettingsModal settings={settings} saveSettings={noop} ollamaModels={[]} closeModal={noop} /> };
