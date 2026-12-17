@@ -1,0 +1,191 @@
+import crypto from "crypto";
+import defaultClient from "../utils/ollamaClient.js";
+import { readFile, readFileNow, writeFileNow, withWriteLock } from "../utils/fileHelpers.js";
+import { FilePaths, ApiPaths, WorldLimits as W } from "../utils/constants.js";
+import { validateResourceBody } from "../utils/validator.js";
+import { buildProposals } from "../utils/worldProposals.js";
+import { buildExtractionMessages, runExtraction, ExtractionError } from "../utils/worldExtract.js";
+import { startRun, endRun, isStale, cancelRuns } from "../utils/worldRuns.js";
+
+// V2-S7 backend of the AI proposal engine (V2_PLAN §5). The AI only proposes: extraction writes proposals.json and nothing else.
+//   POST /api/world/extract  { runId, turnId, playerText?, replyText }  one extraction call, validated into proposals
+//   POST /api/world/cancel   { runId? }                                 cancel one run (or every run); a new story message calls it
+//   GET  /api/proposals                                                  all stored proposals
+//   POST /api/proposals/status { ids, status: declined|stale }          decline, or mark out of date (a linked group changes as a whole)
+//   POST /api/proposals/remove { ids }                                   remove (what Accept does after /api/changes succeeded; a group goes whole)
+const Chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+const newId = (prefix) => prefix + Array.from(crypto.randomBytes(8), (b) => Chars[b % Chars.length]).join("");
+const TurnIdPattern = /^t_[A-Za-z0-9]{8}$/;
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const validRunId = (id) => typeof id === "string" && id.length > 0 && id.length <= 100;
+const fail = (res, status, message, code) => res.status(status).json({ ok: false, message, code });
+
+// Same options as the story call where it matters: num_ctx is copied so the model is not reloaded. The rest is set for a short, steady JSON answer.
+const worldOptions = (settings) => {
+    const n = settings?.options?.num_ctx;
+    return { ...(Number.isInteger(n) ? { num_ctx: n } : {}), temperature: 0.2, num_predict: 1024 };
+};
+
+// A proposal's identity for "declined before": what it would change, without the ids and times that are new on every run.
+const stable = (v) => JSON.stringify(v, (_k, x) => (isObject(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+const signature = ({ change }) => {
+    const { id: _i, createdAt: _c, updatedAt: _u, rev: _r, turnId: _t, ...value } = change.value ?? {};
+    return stable([change.file, change.op, change.op === "create" ? "" : change.target, value]);
+};
+
+// existing: stored proposals. fresh: new ones for turnId. turnIds: the ids of the story's turns, oldest first (may be empty).
+// Returns { next, kept, dropped }: the new file content, the fresh proposals that were kept, and the ones left out because the owner declined them.
+export const mergeProposals = (existing, fresh, turnId, turnIds) => {
+    const pos = new Map(turnIds.map((id, i) => [id, i]));
+    const oldest = turnIds.length - W.declinedKeepTurns; // declined proposals of turns before this index are forgotten
+    const inWindow = (p) => !pos.has(p.turnId) || pos.get(p.turnId) >= oldest;
+    // A new run for a turn replaces that turn's pending and out-of-date proposals; declined ones stay.
+    let next = existing.filter((p) => !(p.turnId === turnId && p.status !== "declined"));
+    next = next.filter((p) => p.status !== "declined" || inWindow(p));
+    const declined = new Set(next.filter((p) => p.status === "declined").map(signature));
+    const blocked = new Set(fresh.filter((p) => declined.has(signature(p)) && p.groupId !== "").map((p) => p.groupId));
+    const dropped = [];
+    const kept = fresh.filter((p) => {
+        const out = declined.has(signature(p)) || (p.groupId !== "" && blocked.has(p.groupId));
+        if (out) dropped.push({ index: -1, op: p.kinds.join("+"), reason: "declined_before", detail: "The owner declined this change recently." });
+        return !out;
+    });
+    next = [...next, ...kept];
+    // Over the cap: forget the oldest declined first.
+    while (next.length > W.proposalsMax) {
+        const i = next.findIndex((p) => p.status === "declined");
+        if (i < 0) break;
+        next.splice(i, 1);
+    }
+    return { next, kept, dropped };
+};
+
+// Ids plus every member of their groups.
+const withGroups = (list, ids) => {
+    const hit = list.filter((p) => ids.includes(p.id));
+    const groups = new Set(hit.map((p) => p.groupId).filter((g) => g !== ""));
+    return list.filter((p) => ids.includes(p.id) || (p.groupId !== "" && groups.has(p.groupId)));
+};
+const validIds = (ids) => Array.isArray(ids) && ids.length > 0 && ids.length <= W.proposalsMax && ids.every((x) => typeof x === "string" && x.length <= 100);
+
+export default function register(app, { client = defaultClient } = {}) {
+    app.post(ApiPaths.Api_World_Extract, async (req, res) => {
+        const body = req.body;
+        if (!isObject(body)) return fail(res, 400, "Expected a JSON object.");
+        const { runId, turnId, playerText = "", replyText } = body;
+        if (!validRunId(runId)) return fail(res, 400, "A runId is required.");
+        if (typeof turnId !== "string" || !TurnIdPattern.test(turnId)) return fail(res, 400, "'turnId' must be a turn id.");
+        if (typeof playerText !== "string" || playerText.length > W.playerMax) return fail(res, 400, `'playerText' must be text of at most ${W.playerMax} characters.`);
+        if (typeof replyText !== "string" || replyText.trim() === "" || replyText.length > W.replyMax) return fail(res, 400, `'replyText' must be the story reply, at most ${W.replyMax} characters.`);
+
+        let handle = null;
+        try {
+            // Registered first, so a Load Game that lands while the files are read still cancels this run.
+            handle = startRun(runId);
+            if (!handle) return fail(res, 409, "That runId is already running.", "running");
+            const loaded = await withWriteLock(async () => ({
+                settings: await readFileNow(FilePaths.FilePath_OllamaSettings),
+                plotpoints: await readFileNow(FilePaths.FilePath_PlotPoints),
+                gamestate: await readFileNow(FilePaths.FilePath_GameState),
+                quests: await readFileNow(FilePaths.FilePath_Quests),
+            }));
+            const { settings } = loaded;
+            // The setting is enforced here too, so `off` can never cost a model call.
+            if ((settings.worldUpdates ?? "manual") === "off") return fail(res, 409, "World updates are off in Settings.", "off");
+            // A client that leaves (closed tab, aborted fetch) ends its run; a finished response is left alone.
+            res.on("close", () => { if (!res.writableFinished) { handle.cancelled = true; handle.stream?.abort(); } });
+
+            const model = (typeof settings.worldModel === "string" && settings.worldModel.trim()) || settings.ollamaModel;
+            const messages = buildExtractionMessages(loaded, { playerText, replyText });
+            const { output, attempts } = await runExtraction({ client, model, messages, options: worldOptions(settings), handle });
+
+            const result = await withWriteLock(async () => {
+                // Dropped when the run was cancelled, or when a Load Game happened since it started (the world it read is gone).
+                if (isStale(handle)) return null;
+                const state = {
+                    plotpoints: await readFileNow(FilePaths.FilePath_PlotPoints),
+                    gamestate: await readFileNow(FilePaths.FilePath_GameState),
+                    quests: await readFileNow(FilePaths.FilePath_Quests),
+                };
+                const built = buildProposals(state, output, { turnId, now: new Date().toISOString(), newId });
+                const existing = await readFileNow(FilePaths.FilePath_Proposals);
+                const progress = await readFileNow(FilePaths.FilePath_Progress);
+                const turnIds = Array.isArray(progress?.turns) ? progress.turns.map((t) => t?.id).filter((x) => typeof x === "string") : [];
+                const merged = mergeProposals(existing, built.proposals, turnId, turnIds);
+                const invalid = validateResourceBody("proposals", merged.next);
+                if (invalid) throw new Error(invalid);
+                await writeFileNow(FilePaths.FilePath_Proposals, merged.next);
+                return { proposals: merged.kept, dropped: [...built.dropped, ...merged.dropped], droppedTotal: built.droppedTotal + merged.dropped.length };
+            });
+            if (!result) return res.json({ ok: true, data: { status: "cancelled", turnId, proposals: [], dropped: [], droppedTotal: 0 } });
+            res.json({ ok: true, data: { status: "ok", turnId, attempts, ...result } });
+        } catch (err) {
+            if (res.headersSent) return;
+            if (err instanceof ExtractionError) {
+                if (err.code === "cancelled") return res.json({ ok: true, data: { status: "cancelled", turnId, proposals: [], dropped: [], droppedTotal: 0 } });
+                return fail(res, 502, err.message, err.code);
+            }
+            console.error("world extract failed:", err);
+            fail(res, 500, "Failed to run the world update.");
+        } finally {
+            if (handle) endRun(handle);
+        }
+    });
+
+    app.post(ApiPaths.Api_World_Cancel, (req, res) => {
+        const runId = isObject(req.body) ? req.body.runId : undefined;
+        if (runId !== undefined && !validRunId(runId)) return fail(res, 400, "'runId' must be a run id.");
+        // An unknown id is fine: the run may have just ended.
+        res.json({ ok: true, data: { cancelled: cancelRuns(runId) } });
+    });
+
+    app.get(ApiPaths.Api_Proposals, async (_req, res) => {
+        try {
+            res.json({ ok: true, message: "Proposals retrieved successfully", data: await readFile(FilePaths.FilePath_Proposals) });
+        } catch (err) {
+            res.status(500).json({ ok: false, message: "Failed to retrieve proposals", error: err.message });
+        }
+    });
+
+    app.post(ApiPaths.Api_Proposals_Status, async (req, res) => {
+        const { ids, status } = isObject(req.body) ? req.body : {};
+        if (!validIds(ids)) return fail(res, 400, "'ids' must be a list of proposal ids.");
+        if (status !== "declined" && status !== "stale") return fail(res, 400, "'status' must be declined or stale.");
+        try {
+            const out = await withWriteLock(async () => {
+                const list = await readFileNow(FilePaths.FilePath_Proposals);
+                if (!ids.every((id) => list.some((p) => p.id === id))) return { code: 404, message: "Unknown proposal id." };
+                const targets = new Set(withGroups(list, ids).map((p) => p.id));
+                // pending -> stale or declined, stale -> declined. A declined proposal stays declined.
+                const blocked = list.some((p) => targets.has(p.id) && p.status === "declined" && status !== "declined");
+                if (blocked) return { code: 409, message: "A declined proposal cannot change again." };
+                const now = new Date().toISOString();
+                const next = list.map((p) => (targets.has(p.id) && p.status !== status ? { ...p, status, decidedAt: now } : p));
+                await writeFileNow(FilePaths.FilePath_Proposals, next);
+                return { code: 200, changed: [...targets] };
+            });
+            if (out.code !== 200) return fail(res, out.code, out.message);
+            res.json({ ok: true, message: "Updated", data: { ids: out.changed, status } });
+        } catch (err) {
+            console.error("proposal status failed:", err);
+            fail(res, 500, "Failed to update proposals.");
+        }
+    });
+
+    app.post(ApiPaths.Api_Proposals_Remove, async (req, res) => {
+        const { ids } = isObject(req.body) ? req.body : {};
+        if (!validIds(ids)) return fail(res, 400, "'ids' must be a list of proposal ids.");
+        try {
+            const removed = await withWriteLock(async () => {
+                const list = await readFileNow(FilePaths.FilePath_Proposals);
+                const gone = new Set(withGroups(list, ids).map((p) => p.id));
+                if (gone.size > 0) await writeFileNow(FilePaths.FilePath_Proposals, list.filter((p) => !gone.has(p.id)));
+                return [...gone];
+            });
+            res.json({ ok: true, message: "Removed", data: { ids: removed } });
+        } catch (err) {
+            console.error("proposal remove failed:", err);
+            fail(res, 500, "Failed to remove proposals.");
+        }
+    });
+}

@@ -7,6 +7,8 @@ import { validGameName, validateResourceBody, resourceForFile } from "../utils/v
 import { checkGameStatePointers } from "../utils/worldValidator.js";
 import { trimLog } from "../utils/changeEngine.js";
 import { validateChangeLog } from "../utils/changeLogValidator.js";
+import { cancelAll } from "../utils/worldRuns.js";
+import { cancelAllStreams } from "./ollama.js";
 
 export default function register(app) {
     app.post(ApiPaths.Api_FullSave, async (req, res) => {
@@ -65,7 +67,12 @@ export default function register(app) {
             const filesToCopy = getGameFilesToCopy();
             await assertNoSymlinks(filesToCopy.flatMap((f) => [path.join(loadDir, f), path.join(dataDir, f)]));
 
-            await withWriteLock(() => swapInSave(loadDir));
+            await withWriteLock(async () => {
+                await swapInSave(loadDir);
+                // Running AI calls belong to the old game: cancel them, and any result that arrives later is dropped (worldRuns epoch).
+                cancelAll();
+                cancelAllStreams();
+            });
 
             res.json({ ok: true, message: `Game loaded successfully from '${gameName}'.` });
         } catch (err) {
