@@ -141,5 +141,5 @@ export const runExtraction = async ({ client, model, messages, options, handle, 
         const output = parse(text);
         if (output) return { output, attempts: attempt };
     }
-    throw new ExtractionError("invalid_output", format ? "The model did not return valid JSON, even after one retry." : "The model did not return a usable answer, even after one retry.");
+    throw new ExtractionError("invalid_output", format ? "The model did not return valid JSON, even after one retry." : (parse.failMessage ?? "The model did not return a usable answer, even after one retry."));
 };

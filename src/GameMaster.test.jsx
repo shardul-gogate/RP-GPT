@@ -455,6 +455,47 @@ describe("turns (V2-S2a)", () => {
     error.mockRestore();
   });
 
+  // The chapter write is held: the second click (or a Send) comes while it is in flight.
+  const holdChangesWrite = () => {
+    let release;
+    api.post.mockImplementation((url) => (url === ApiPaths.Api_Changes ? new Promise((resolve) => { release = () => resolve({}); }) : Promise.resolve(undefined)));
+    return () => act(async () => { release(); });
+  };
+
+  test("a second Erase click while the chapter write runs does not write twice", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 4)];
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+    const done = holdChangesWrite();
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    // Both clicks in one tick: no render between them, so the second still sees the chapter that ends on the turn.
+    await act(async () => { click("Delete Last Message"); click("Delete Last Message"); });
+    expect(changePosts()).toHaveLength(1);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await done();
+    expect(screen.queryByText(/a2/)).toBeNull();
+    expect(screen.getByText(/u2/)).toBeTruthy();
+    confirm.mockRestore();
+  });
+
+  test("a Send while the chapter write runs: the turn to erase is no longer the last one, so nothing is erased", async () => {
+    server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 4)];
+    finishReply("fresh reply");
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+    const done = holdChangesWrite();
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Delete Last Message"); });
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "meanwhile" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    await screen.findByText(/fresh reply/);
+    await done();
+    expect(screen.getByText(/a2/)).toBeTruthy();
+    expect(screen.getByText("meanwhile")).toBeTruthy();
+    confirm.mockRestore();
+  });
+
   test("a retry whose chapter write fails starts no reply and keeps the turn", async () => {
     server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 4)];
     finishReply();

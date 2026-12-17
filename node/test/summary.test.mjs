@@ -411,6 +411,7 @@ test("a merge answer longer than the chapters it replaces is retried once, then 
   const bad = await merge();
   assert.equal(bad.status, 502);
   assert.equal(bad.body.code, "invalid_output");
+  assert.match(bad.body.message, /merged text was longer than the chapters/);
   assert.equal(calls.length, 2);
   assert.deepEqual(readLive("proposals.json"), []);
   calls = [];
@@ -677,6 +678,7 @@ test("a second chapter that starts or ends on the same turn as another is refuse
   const sameFrom = await changes({ changes: [make("c_edit0002", 0, 5)] });
   assert.equal(sameFrom.status, 400);
   assert.match(sameFrom.body.message, /same fromTurnId/);
+  assert.match(sameFrom.body.message, /Deleting one of the two chapters repairs it/);
   const sameTo = await changes({ changes: [make("c_edit0002", 2, 3)] });
   assert.equal(sameTo.status, 400);
   assert.match(sameTo.body.message, /same toTurnId/);

@@ -122,7 +122,7 @@ const validateWork = (work, touched) => {
         for (const key of ["fromTurnId", "toTurnId"]) {
             const ids = work.summary.map((c) => c[key]);
             const dup = ids.find((id, i) => ids.indexOf(id) !== i);
-            if (dup) return fail(400, `Invalid changes: two chapters have the same ${key} '${dup}'.`);
+            if (dup) return fail(400, `Invalid changes: two chapters have the same ${key} '${dup}'. Deleting one of the two chapters repairs it.`);
         }
     }
     if (touched.has("plotpoints") || touched.has("gamestate")) {

@@ -75,7 +75,7 @@ function PendingEditor ({ pending, busy, onAccept, onDecline }) {
   );
 }
 
-export default function SummaryModal ({ chapters, turns, pending, run, busy = false, onSummarizeNow, onMerge, onAccept, onDecline, onEditChapter, onStop, closeModal }) {
+export default function SummaryModal ({ chapters, turns, pending, run, busy = false, replying = false, onSummarizeNow, onMerge, onAccept, onDecline, onEditChapter, onStop, closeModal }) {
   const dialogRef = useRef(null);
   useModalFocus(dialogRef);
   const running = run?.status === "running";
@@ -96,8 +96,8 @@ export default function SummaryModal ({ chapters, turns, pending, run, busy = fa
         {run?.status === "waiting" && <p role="status">Waiting for the world update to finish.</p>}
         {pending && <PendingEditor key={pending.members[0].id} pending={pending} busy={busy} onAccept={onAccept} onDecline={onDecline} />}
         <div className="summary-label">
-          <button className="settings-save-button" disabled={running || !!pending} onClick={onSummarizeNow}>Summarize now</button>
-          <button className="settings-save-button" disabled={running || !!pending} onClick={onMerge}>Merge older chapters</button>
+          <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onSummarizeNow}>Summarize now</button>
+          <button className="settings-save-button" disabled={running || replying || !!pending} onClick={onMerge}>Merge older chapters</button>
         </div>
         {chapters.length === 0 ? <p>No chapters yet.</p> : (
           <ul aria-label="Chapters">

@@ -57,6 +57,7 @@ export default function GameMaster() {
   const generationRef = useRef(0);
   // True from the moment Retry removes a reply until it has started the new one (or given up): Retry and Continue do nothing meanwhile.
   const retryingRef = useRef(false);
+  const [retrying, setRetrying] = useState(false); // the same flag as a state, so the Summary buttons can be off during a retry
   const erasingRef = useRef(false); // an erase is writing its chapter move: a second click waits
 
   const refetchMessages = useCallback(
@@ -292,12 +293,14 @@ export default function GameMaster() {
       return;
     }
     retryingRef.current = true;
+    setRetrying(true);
     try {
       const removed = await removeLastTurn();
       if (!removed) return;
       await finishRetry(removed, history, chapters);
     } finally {
       retryingRef.current = false;
+      setRetrying(false);
     }
   };
 
@@ -327,7 +330,14 @@ export default function GameMaster() {
 
   // ---- the summary (V2-S9) ----
   const pendingSum = pendingSummary(proposals, turns, summary);
+  // A draft or merge during a streaming reply or a retry would give Ollama two calls at once (and may swap its model under the reply).
+  const summaryBlocked = () => {
+    if (!loading && !retryingRef.current) return false;
+    toast.error("Wait for the reply to finish, then summarize.");
+    return true;
+  };
   const handleSummarizeNow = () => {
+    if (summaryBlocked()) return;
     const plan = planDraft(turns, summary, settings ?? {}, { auto: false });
     if (!plan) {
       toast.error("There is nothing to summarize yet: the last turns always stay as they are.");
@@ -336,6 +346,7 @@ export default function GameMaster() {
     summaryDraft.start("draft", plan, { manual: true });
   };
   const handleMergeChapters = () => {
+    if (summaryBlocked()) return;
     if (!pickMergeRun(summary)) {
       toast.error("There are not enough old chapters to merge.");
       return;
@@ -355,6 +366,8 @@ export default function GameMaster() {
   useEffect(() => {
     if (loading || loadBusy || retryingRef.current || !settings || proposalsStatus !== "ready") return;
     if (worldStatus === "running" || draftStatus === "running") return;
+    // A draft cancelled by a world update must be asked for again, even when the key is the same as before.
+    if (draftStatus === "cancelled") autoSummaryKey.current = "";
     const next = nextAutoSummary({ turns, chapters: summary, settings, proposals });
     if (!next) return;
     const key = `${next.kind}:${next.plan?.toTurnId ?? ""}:${turns.length}:${summary.map((c) => `${c.id}.${c.rev}`).join(",")}:${worldStatus}`;
@@ -502,6 +515,7 @@ export default function GameMaster() {
           pending={pendingSum}
           run={summaryDraft.run}
           busy={proposalsBusy}
+          replying={loading || retrying}
           onSummarizeNow={handleSummarizeNow}
           onMerge={handleMergeChapters}
           onAccept={handleAcceptSummary}

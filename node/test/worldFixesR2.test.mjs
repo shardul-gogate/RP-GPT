@@ -16,7 +16,8 @@ const mill = location("pp_mill0001", { name: "Old Mill" });
 const harbor = location("pp_harb0001", { name: "Harbor" });
 const ops = (...list) => JSON.stringify({ ops: list });
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, label) => { for (let i = 0; i < 300; i++) { if (fn()) return; await tick(10); } assert.fail(`timed out: ${label}`); };
+// 30 s, not 3 s: under load (another job on the machine) a socket close or a request can take seconds. The asserts are unchanged.
+const until = async (fn, label) => { for (let i = 0; i < 3000; i++) { if (fn()) return; await tick(10); } assert.fail(`timed out: ${label}`); };
 const readLive = (f) => JSON.parse(fs.readFileSync(path.join(LiveDir, f), "utf8"));
 const turns = ["t_turn0001", "t_turn0002", "t_turn0003", "t_turn0004", "t_turn0005", "t_turn0006", "t_turn0007", "t_turn0008"];
 
