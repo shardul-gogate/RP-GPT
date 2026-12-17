@@ -23,10 +23,12 @@ const mkStream = (chunks) => {
   return s;
 };
 const streams = {};
+let startGate = null; // when set, chat() waits for it, like Ollama still connecting
 const app = await startApp({ ollama: { client: {
   list: async () => ({ models: [] }),
   chat: async (req) => {
     lastCall = req;
+    if (startGate) await startGate;
     if (behaviour === "fail") throw new Error("connect failed http://u:p%40ss@h:1/api/chat");
     return streams.current;
   },
@@ -183,6 +185,25 @@ test("a client that disconnects mid-stream aborts upstream and frees the streamI
     assert.equal(again.status, 200, "streamId is free again");
     await again.text();
   } finally { console.error = o; behaviour = "ok"; }
+});
+
+test("a client that leaves while Ollama is still connecting gets the upstream aborted once it exists (N-A)", { timeout: 5000 }, async () => {
+  behaviour = "hold";
+  streams.current = mkStream([{ message: { role: "assistant", content: "a" }, done: false }]);
+  const s = streams.current;
+  let open; startGate = new Promise((r) => { open = r; });
+  lastCall = null;
+  const ac = new AbortController();
+  const sent = fetch(`${app.base}/api/ollama/chat-stream`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ streamId: "dc2", model: "m", messages }), signal: ac.signal }).catch(() => {});
+  await waitFor(() => lastCall);
+  ac.abort();
+  await sent;
+  await new Promise((r) => setTimeout(r, 150)); // let the server see the close
+  startGate = null; open();
+  try {
+    await waitFor(() => s.aborted);
+    assert.equal(s.aborted, true);
+  } finally { s.abort(); behaviour = "ok"; }
 });
 
 test("a normal completion is not aborted by the disconnect hook (N1)", { timeout: 5000 }, async () => {
