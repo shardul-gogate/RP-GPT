@@ -32,6 +32,18 @@ describe("useSettings", () => {
     await waitFor(() => expect(result.current.settings?.ollamaModel).toBe("m1"));
     expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { ollamaModel: "m1", summaryModel: "m1" });
   });
+  test("a blank or absent summaryModel is never rewritten, even when the story model is replaced", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "gone", summaryModel: "" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings?.ollamaModel).toBe("m1"));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { ollamaModel: "m1", summaryModel: "" });
+  });
+  test("a blank summaryModel with an installed story model changes nothing and saves nothing", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "m2", summaryModel: "" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings).toEqual({ ollamaModel: "m2", summaryModel: "" }));
+    expect(api.post).not.toHaveBeenCalled();
+  });
   test("a failed fetch leaves settings null", async () => {
     api.get.mockRejectedValue("x");
     const { result } = renderHook(() => useSettings());

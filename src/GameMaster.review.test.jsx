@@ -322,8 +322,8 @@ describe("running, skipping and failing", () => {
     // The story went on (a reply was streamed); the chip of the old reply is gone with its turn being no longer the last.
     await screen.findByText(/Reply text/);
     await act(async () => { held.release(ok({ status: "ok", turnId: REPLY.id, proposals: [{ id: "pr_late0001" }], dropped: [], droppedTotal: 0 })); });
-    // The late result did not refetch proposals nor show "done".
-    expect(api.get.mock.calls.filter(([u]) => u === ApiPaths.Api_Proposals).length).toBe(before);
+    // The server finished before the cancel reached it, so its proposals are looked up again; the chip does not show "done".
+    await waitFor(() => expect(api.get.mock.calls.filter(([u]) => u === ApiPaths.Api_Proposals).length).toBeGreaterThan(before));
     expect(screen.queryByText(/change proposed|changes proposed/)).toBeNull();
   });
 
@@ -378,7 +378,7 @@ describe("running, skipping and failing", () => {
     await click("Update world");
     const [body] = raw(ApiPaths.Api_World_Extract);
     expect(body.turnIds).toEqual([USER.id, REPLY.id]);
-    // The declined proposal is still listed (kept, collapsed) after the run's refetch.
+    // The declined proposal is still listed (kept as one line) after the run's refetch.
     expect(await screen.findByText(/declined: Location/)).toBeTruthy();
   });
 });
@@ -444,6 +444,114 @@ describe("Load Game, retry and erase", () => {
     await screen.findByText(/Reply text/);
     expect(window.confirm).not.toHaveBeenCalled();
     expect(raw(ApiPaths.Api_Proposals_Remove)).toHaveLength(0);
+  });
+});
+
+describe("review fixes (round 1)", () => {
+  const entry = (id) => ({ id, turnId: REPLY.id, groupId: "", at: T0, source: "ai", file: "gamestate", target: "gamestate", op: "set", before: gs(), after: gs({ currentLocationId: "pp_loc00002" }), status: "applied" });
+
+  test("Retry asks about the undo first, then builds the new reply from the world after the answer", async () => {
+    // The accepted change moved the story to the Market; the owner undoes it, so the new reply must see the Tavern.
+    server[ApiPaths.Api_GameState] = gs({ currentLocationId: "pp_loc00002", revision: 2 });
+    server[ApiPaths.Api_Changes] = [entry("c_one00001")];
+    handlers[ApiPaths.Api_Changes_Undo] = async (body) => {
+      server[ApiPaths.Api_Changes] = server[ApiPaths.Api_Changes].map((e) => (e.id === body.entryId ? { ...e, status: "undone" } : e));
+      server[ApiPaths.Api_GameState] = gs({ currentLocationId: "pp_loc00001", revision: 3 });
+      return ok({});
+    };
+    const order = [];
+    window.confirm = jest.fn(() => { order.push("confirm"); return true; });
+    api.postStream.mockImplementation(async (url, payload, onChunk) => {
+      order.push("stream");
+      order.push(JSON.stringify(payload));
+      onChunk(JSON.stringify({ message: { role: "assistant", content: "New." }, done: true }) + "\n");
+    });
+    render(<GameMaster />);
+    await screen.findByText("Location: Market");
+    await act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+    await waitFor(() => expect(api.postStream).toHaveBeenCalled());
+    expect(order[0]).toBe("confirm");
+    expect(order[1]).toBe("stream");
+    expect(order[2]).toMatch(/Tavern/);
+    expect(order[2]).not.toMatch(/Market/);
+  });
+
+  test("Retry where the owner declines the undo still waits for the answer before the reply starts", async () => {
+    server[ApiPaths.Api_Changes] = [entry("c_one00001")];
+    const order = [];
+    window.confirm = jest.fn(() => { order.push("confirm"); return false; });
+    api.postStream.mockImplementation(async () => { order.push("stream"); });
+    await renderGame();
+    await act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+    await waitFor(() => expect(api.postStream).toHaveBeenCalled());
+    expect(order).toEqual(["confirm", "stream"]);
+    expect(raw(ApiPaths.Api_Changes_Undo)).toHaveLength(0);
+  });
+
+  test("an Accept for a proposal that is already gone (404) refetches the list and the world, and is not repeated", async () => {
+    server[ApiPaths.Api_Proposals] = [locationProposal()];
+    await renderGame();
+    // Another tab accepted it: the files changed, but this screen still shows the card.
+    server[ApiPaths.Api_Proposals] = [];
+    server[ApiPaths.Api_GameState] = gs({ currentLocationId: "pp_loc00002", revision: 2 });
+    await clickButton("Accept change: Location");
+    await screen.findByText("Location: Market");
+    expect(screen.queryByRole("button", { name: /Accept change/ })).toBeNull();
+    expect(raw(ApiPaths.Api_Proposals_Accept)).toHaveLength(1);
+  });
+
+  test("a proposal card has the AI badge", async () => {
+    server[ApiPaths.Api_Proposals] = [locationProposal()];
+    await renderGame();
+    const card = (await screen.findByText("Location")).closest(".proposal-card");
+    expect(within(card).getByText("AI")).toBeTruthy();
+  });
+
+  test("a change declined within the last 5 turns is not proposed again by the next update (stub of the server rule)", async () => {
+    const declinedSig = (p) => JSON.stringify(p.change);
+    handlers[ApiPaths.Api_World_Extract] = async (body) => {
+      const candidate = locationProposal("pr_again001");
+      const recent = new Set(body.turnIds.slice(-WINDOW));
+      const blocked = server[ApiPaths.Api_Proposals].some((p) => p.status === "declined" && recent.has(p.turnId) && declinedSig(p) === declinedSig(candidate));
+      if (!blocked) server[ApiPaths.Api_Proposals] = [...server[ApiPaths.Api_Proposals], candidate];
+      return ok({ status: "ok", turnId: body.turnId, proposals: [], dropped: [], droppedTotal: 0 });
+    };
+    const WINDOW = 5;
+    server[ApiPaths.Api_Proposals] = [locationProposal()];
+    await renderGame();
+    await clickButton("Decline change: Location");
+    await click("Update world");
+    await waitFor(() => expect(raw(ApiPaths.Api_World_Extract)).toHaveLength(1));
+    await screen.findByText(/declined: Location/);
+    expect(screen.queryByRole("button", { name: /Accept change/ })).toBeNull();
+    expect(screen.queryByText(/pending change/)).toBeNull();
+    // Control: once the declined change is out of the window (not in the turn ids), the same change comes back.
+    server[ApiPaths.Api_Proposals] = server[ApiPaths.Api_Proposals].map((p) => ({ ...p, turnId: "t_old00000" }));
+    await click(screen.getByRole("button", { name: /Update world/ }));
+    expect(await screen.findByRole("button", { name: /Accept change/ })).toBeTruthy();
+  });
+
+  test("Erase of the reply stops its running update and forgets the run", async () => {
+    handlers[ApiPaths.Api_World_Extract] = () => new Promise(() => {});
+    await renderGame();
+    await click("Update world");
+    await screen.findByText(/updating world/);
+    const [{ runId }] = raw(ApiPaths.Api_World_Extract);
+    await act(async () => { fireEvent.click(screen.getByTitle("Delete Last Message")); });
+    await waitFor(() => expect(raw(ApiPaths.Api_World_Cancel)).toEqual([{ runId }]));
+    expect(screen.queryByText(/updating world/)).toBeNull();
+  });
+
+  test("the inbox lists the newest reply's proposals first", async () => {
+    server[ApiPaths.Api_Proposals] = [enterProposal("pr_old00001", { turnId: REPLY.id }), locationProposal("pr_new00001", { turnId: "t_repl0004" })];
+    server[ApiPaths.Api_Progress] = { schemaVersion: 2, turns: [USER, REPLY, { ...USER, id: "t_user0003", text: "I wait" }, { ...REPLY, id: "t_repl0004", text: "Dusk falls." }] };
+    render(<GameMaster />);
+    fireEvent.click(await screen.findByText("2 pending changes"));
+    const dialog = await screen.findByRole("dialog", { name: "Review" });
+    const headings = within(dialog).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toHaveLength(2);
+    expect(headings[0]).toMatch(/Dusk falls/);
+    expect(headings[1]).toMatch(/gate opens/);
   });
 });
 

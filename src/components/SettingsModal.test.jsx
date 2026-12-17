@@ -1,12 +1,37 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import SettingsModal from "./SettingsModal";
 
-test("saving keeps settings the form does not show, such as replyLength", () => {
+test("saving keeps settings the form does not show (recentShare, summaryShare and an unknown key)", () => {
   const saveSettings = jest.fn();
-  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {}, replyLength: "short" };
+  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {}, recentShare: 0.6, summaryShare: 0.2, futureKey: "kept" };
   render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
   fireEvent.click(screen.getByText("Save"));
-  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ replyLength: "short", ollamaModel: "m" }));
+  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ recentShare: 0.6, summaryShare: 0.2, futureKey: "kept", ollamaModel: "m" }));
+});
+
+test("the summary model can be blank (the story model) and stays blank on Save", () => {
+  const saveSettings = jest.fn();
+  const settings = { ollamaModel: "m", summaryModel: "", systemInstructions: "s", summaryInstructions: "x", options: {} };
+  render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }, { model: "w" }]} closeModal={() => {}} />);
+  const select = screen.getByText("Select Summary Model:", { exact: false }).parentElement.querySelector("select");
+  expect(select.value).toBe("");
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[0][0].summaryModel).toBe("");
+  fireEvent.change(select, { target: { value: "w" } });
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[1][0].summaryModel).toBe("w");
+});
+
+test("an invalid field is marked aria-invalid and tied to its message", () => {
+  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {}, contextBudgetWords: 3000 };
+  render(<SettingsModal settings={settings} saveSettings={jest.fn()} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
+  const input = screen.getByLabelText(/Context budget/);
+  expect(input.getAttribute("aria-invalid")).toBeNull();
+  fireEvent.change(input, { target: { value: "abc" } });
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  const message = document.getElementById(input.getAttribute("aria-describedby"));
+  expect(message.getAttribute("role")).toBe("alert");
+  expect(message.textContent.length).toBeGreaterThan(0);
 });
 
 describe("story, context and world fields (V2-S8)", () => {
