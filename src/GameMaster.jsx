@@ -43,6 +43,7 @@ import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack } from "
 
 export default function GameMaster() {
   const [prompt, setPrompt] = useState("");
+  const [loadBusy, setLoadBusy] = useState(false);
   const [turns, setTurnsState] = useState([]);
   // Always the latest transcript, so the autosave after a generation does not wait for a render.
   const turnsRef = useRef([]);
@@ -116,9 +117,8 @@ export default function GameMaster() {
     refetchPlotPoints();
     refetchQuests();
     refetchSummary();
-    refetchSettings();
-    refetchMessages();
-    refetchProposals();
+    // The summary check waits for the loaded story: it must not plan a draft from the old transcript.
+    Promise.all([refetchSettings(), refetchMessages(), refetchProposals()]).finally(() => setLoadBusy(false));
   });
 
   // Stop any running generation or summary before the load, so late output cannot land in the loaded game.
@@ -126,6 +126,7 @@ export default function GameMaster() {
   const loadGameSafely = (gameName) => {
     const retrying = retryingRef.current;
     generationRef.current++;
+    setLoadBusy(true);
     // A running summary draft is cancelled too; the server drops a result that arrives after the load.
     summaryDraft.cancel();
     autoSummaryKey.current = "";
@@ -133,6 +134,7 @@ export default function GameMaster() {
     world.reset();
     if (loading) stopGeneration();
     return loadGame(gameName).then((ok) => {
+      if (ok === false) setLoadBusy(false);
       // The load bumped the counter, so a retry waiting on its undo gives up and its reply is already out of the transcript.
       if (ok === false && retrying) toast.error("The load failed. The reply you were retrying was removed; press Continue to ask for a new one.");
       return ok;
@@ -338,7 +340,7 @@ export default function GameMaster() {
   const draftStatus = summaryDraft.run?.status;
   const startSummary = summaryDraft.start;
   useEffect(() => {
-    if (loading || retryingRef.current || !settings || proposalsStatus !== "ready") return;
+    if (loading || loadBusy || retryingRef.current || !settings || proposalsStatus !== "ready") return;
     if (worldStatus === "running" || draftStatus === "running") return;
     const next = nextAutoSummary({ turns, chapters: summary, settings, proposals });
     if (!next) return;
@@ -346,7 +348,7 @@ export default function GameMaster() {
     if (autoSummaryKey.current === key) return;
     autoSummaryKey.current = key;
     startSummary(next.kind, next.plan);
-  }, [turns, summary, settings, proposals, proposalsStatus, loading, worldStatus, draftStatus, startSummary]);
+  }, [turns, summary, settings, proposals, proposalsStatus, loading, loadBusy, worldStatus, draftStatus, startSummary]);
 
   const worldProposals = worldProposalsOnly(proposals);
   const proposalCtx = { plotPoints, quests, proposals: worldProposals };

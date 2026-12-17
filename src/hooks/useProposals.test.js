@@ -104,3 +104,35 @@ test("an older refetch that fails after a newer one answered does not set the er
   await act(async () => { waits[0].reject(new Error("late")); await first; });
   expect(hook.result.current.status).toBe("ready");
 });
+
+describe("summary proposals (V2-S9)", () => {
+  const sum = (id, turnId, extra = {}) => p(id, turnId, { kinds: ["summary"], change: { file: "summary", op: "create", target: "c_new00001", value: {} }, ...extra });
+
+  test("Accept sends the ids of the story's turns in order, and the owner's text when there is one", async () => {
+    list = [sum("pr_sum00001", "t_a")];
+    api.postRaw.mockResolvedValue({ ok: true, status: 200, body: { ok: true, data: {} } });
+    const { result } = await load(["t_a", "t_b", "t_c"]);
+    await act(async () => { await result.current.accept("pr_sum00001", { text: "my words" }); });
+    expect(accepts()[0][1]).toEqual({ id: "pr_sum00001", turnIds: ["t_a", "t_b", "t_c"], text: "my words" });
+    list = [sum("pr_sum00002", "t_a")];
+    await act(async () => { await result.current.refetch(); await result.current.accept("pr_sum00002"); });
+    expect(accepts()[1][1]).toEqual({ id: "pr_sum00002", turnIds: ["t_a", "t_b", "t_c"] });
+  });
+
+  test("Accept all leaves summary proposals to the summary editor", async () => {
+    list = [p("pr_world001", "t_a"), sum("pr_sum00001", "t_a")];
+    api.postRaw.mockResolvedValue({ ok: true, status: 200, body: { ok: true, data: {} } });
+    const { result } = await load();
+    await act(async () => { await result.current.acceptAll(); });
+    expect(accepts().map(([, b]) => b.id)).toEqual(["pr_world001"]);
+  });
+
+  test("retrying or erasing a turn never removes a summary proposal", async () => {
+    list = [p("pr_world001", "t_a"), sum("pr_sum00001", "t_a")];
+    api.postRaw.mockResolvedValue({ ok: true, status: 200, body: { ok: true, data: {} } });
+    const { result } = await load();
+    await act(async () => { await result.current.discardTurn("t_a"); });
+    const removed = api.postRaw.mock.calls.filter(([u]) => u === ApiPaths.Api_Proposals_Remove).map(([, b]) => b.ids);
+    expect(removed).toEqual([["pr_world001"]]);
+  });
+});
