@@ -17,3 +17,4 @@ build
 /storybook-static
 /test-results
 /playwright-report
+/e2e/__screenshots__

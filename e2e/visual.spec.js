@@ -28,7 +28,8 @@ test.describe("stories", () => {
         // Nothing leaves the machine: every request that is not the local Storybook is refused (Google Fonts, for one).
         await page.route("**/*", (route) => (/^(http:\/\/127\.0\.0\.1:|data:|blob:)/.test(route.request().url()) ? route.continue() : route.abort()));
         await page.goto(`/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`);
-        await page.waitForSelector("#storybook-root > *, #storybook-root:not(:empty)");
+        // A modal is position: fixed, so the root has no size: wait for Storybook's own "story is shown" (or "story failed") mark.
+        await page.waitForFunction(() => document.body.classList.contains("sb-show-main") || document.body.classList.contains("sb-show-errordisplay"));
         expect(await page.evaluate(() => document.body.classList.contains("sb-show-errordisplay")), "the story threw an error").toBe(false);
         await page.evaluate(() => document.fonts.ready);
         await expect(page).toHaveScreenshot(`${story.id}--${name}.png`);
