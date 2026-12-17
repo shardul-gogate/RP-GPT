@@ -294,6 +294,8 @@ Limits: the draft and merge triggers run on the client, the server checks every 
 
 Tests not run: the Android/real-Ollama browser check (gate 4). Gates run from a clean install in the story worktree: root 480 tests, node 382 tests, build compiled.
 
+Review R1 fixes (owner rulings 2026-12-17; per-finding report `/tmp/rpgpt-v2/s09-fix-report-r1.md`): S1 a world update that starts while a draft runs cancels the draft first and waits for its call to end (the draft is refused while a world run exists, as before); one wins in a race, never two Ollama calls. S2 Send cancels a running draft and the auto trigger starts it again after the reply (the old pinned test was changed; V2_PLAN §6 has a Priority row). S3 Changes disables Undo of a moved chapter end when the turn it would restore is gone, and erase or retry awaits the chapter write and does nothing when it fails. N7 `/api/changes` refuses two chapters with the same `fromTurnId` or `toTurnId`. N9 a merge answer longer than its input is retried once, then 502. Limits added: overlap and order of chapters are still checked only at draft and Accept time; the Undo block in Changes looks at the turns on screen, so a saved transcript that lags behind is not consulted; the 5 second wait for a cancelled draft to end is a cap, after which the world call goes on.
+
 ### V2-S10: Optional semantic memory search
 Depends on: V2-S5 · Branch: `feature/v2-s10-semantic-memory` · Spec: STORIES.md V2-S10
 - [ ] With a model set, Memory order changes by relevance (fake embedder in tests)

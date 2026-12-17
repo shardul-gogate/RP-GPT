@@ -118,7 +118,7 @@ The allocator counts Rules, Scene, the floor of recent turns and the player's in
 
 ## 6. Auto summary (V2-S9)
 
-Chapter: `{ id, fromTurnId, toTurnId, text, updatedAt, source: "ai" | "user" | "merge", edited, rev }` (`rev` is the revision `/api/changes` needs for `baseRev`; `updatedAt` moves only when the text changes). Chapters are contiguous and in order, and never cover the last `minRecentTurns` turns. Retry or erase that reaches into a chapter's range asks first, then moves `toTurnId` back (undoable; this does not change the chapter's `updatedAt`); it never deletes chapter text.
+Chapter: `{ id, fromTurnId, toTurnId, text, updatedAt, source: "ai" | "user" | "merge", edited, rev }` (`rev` is the revision `/api/changes` needs for `baseRev`; `updatedAt` moves only when the text changes). Chapters are contiguous and in order, and never cover the last `minRecentTurns` turns. Retry or erase that reaches into a chapter's range asks first, then moves `toTurnId` back (undoable; this does not change the chapter's `updatedAt`); it never deletes chapter text. If the write of that move fails, the turn is not erased. Changes disables Undo of that move once the turn it would restore is gone. `/api/changes` refuses two chapters that start or end on the same turn (it cannot see turn order, so it checks nothing else).
 
 | Item | Value |
 |---|---|
@@ -130,6 +130,8 @@ Chapter: `{ id, fromTurnId, toTurnId, text, updatedAt, source: "ai" | "user" | "
 | Edit | The draft is editable before accept. Accepted chapters stay editable through the change log |
 | Merge | When Summary is above `summaryShare` (default 0.2), a merge proposal covers the oldest contiguous run of chapters and leaves the newest 2 apart, with input up to about 2000 words. Range is first `fromTurnId` to last `toTurnId`, `source: "merge"`. The prompt says to keep the facts of edited chapters. It is also an editable proposal; undo restores the originals |
 | Model | `summaryModel`; runs only when no world update is running |
+| Priority | Neither call blocks play, and Ollama never gets two calls from us at once. Sending a new story message cancels a running draft or merge (as it does a world update); the auto trigger starts it again after the reply. A world update that starts while a draft runs cancels the draft first (the world update wins; the draft is asked for again later). A draft is refused while a world update runs |
+| Answer check | A draft or merge answer that is empty, or over `textMax`, is retried once; a merge answer longer than the chapters it replaces is also retried once, then refused (502 `invalid_output`) |
 
 ## 7. Load Game, saves and data rewrite
 
