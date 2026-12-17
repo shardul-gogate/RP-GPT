@@ -67,7 +67,7 @@ function PendingEditor ({ pending, busy, onAccept, onDecline }) {
       )}
       <div className="summary-label">
         {!stale && <button className="settings-save-button" disabled={busy || text.trim() === ""} onClick={() => onAccept(text.trim() === pending.text ? undefined : text.trim())}>Accept</button>}
-        <button className="settings-save-button" disabled={busy} onClick={onDecline}>Decline</button>
+        <button className="settings-save-button secondary" disabled={busy} onClick={onDecline}>Decline</button>
       </div>
     </section>
   );

@@ -57,7 +57,7 @@ One breakpoint at **700 px** (`@media (max-width: 700px)` in `src/App.css`). Bet
 | Surface | At 700 px or less (as built) |
 |---|---|
 | Top bar | The title sits above the icons, which form a grid of 6 per row (two rows), each at least 44 px. Labels are tooltips and accessible names. **Deviation from the draft:** there is no overflow menu for Save, Load and Quick save: 11 icons fit in two rows, and a menu would add a control and a click for no gain |
-| World panel | Hidden. The location and time chip above the input shows Location and Time; tapping it opens the game state editor |
+| World panel | Hidden, except for its one-line note and Retry: "Loading the world…", "Could not load the world" (with Retry) and "Could not refresh the world" show just above the chips. The location and time chip above the input shows Location and Time; tapping it opens the game state editor |
 | Chips (pending, location and time, summary) | One strip that wraps; the pending chip is first |
 | Large modals | Full screen (no border, no radius), single column; cards, settings rows and forms stack. **Deviation:** there is no back button, because lists and forms already share one column and Escape or Cancel closes a form |
 | Small modal and confirm dialog | Full width with 16 px margin on each side |
@@ -116,7 +116,7 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 - **Escape** closes the top-most layer first (a confirm, then the modal), as in `SavedGamesModal`. **Enter** confirms a single-line field (name, rename), as there.
 - Status that changes without a user action is announced: the Ollama banner uses `role="alert"`; the pending chip, the state chips and the summary banner use `role="status"` (polite).
 - Colour is never the only signal: out-of-date, declined, failed and AI each have a text label.
-- Focus is always visible. Touch targets are at least 44 px on phone width.
+- Focus is always visible. Touch targets are at least 44 px on phone width (the alias chip remove buttons too). Only the last four turns of the story are tab stops (role button, Enter or Space edits); every turn edits on a click.
 
 ## 10. Empty, loading and error states
 

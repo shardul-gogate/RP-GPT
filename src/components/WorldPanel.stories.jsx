@@ -3,7 +3,15 @@ import { gameState, emptyGameState, plotPoints, quests, noop } from "../stories/
 
 export default { title: "Screens/World panel", decorators: [(Story) => <div style={{ padding: 16, width: 300 }}><Story /></div>], parameters: { layout: "padded" } };
 
-const panel = (props) => ({ render: () => <WorldPanel plotPoints={plotPoints} quests={quests} gameState={gameState} onEdit={noop} onRetry={noop} {...props} /> });
+// The panel (desktop) and the chip row under it, as on the page. At phone width the panel shows only its one-line note, so the chip and the note are what the phone shot proves.
+const panel = (props) => ({
+  render: () => (
+    <>
+      <WorldPanel plotPoints={plotPoints} quests={quests} gameState={gameState} onEdit={noop} onRetry={noop} {...props} />
+      <div className="chip-strip"><LocationChip gameState={props.gameState ?? gameState} plotPoints={props.plotPoints ?? plotPoints} onClick={noop} /></div>
+    </>
+  ),
+});
 export const Filled = panel({});
 export const Empty = panel({ gameState: emptyGameState, plotPoints: [], quests: [] });
 export const Loading = panel({ status: "loading" });

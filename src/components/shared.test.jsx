@@ -69,3 +69,19 @@ test("the story view says what to do first when empty, and a turn can be opened 
   fireEvent.keyDown(turn, { key: "Enter" });
   expect(screen.getByDisplayValue("Hello there")).toBeTruthy();
 });
+
+test("only the last four turns are tab stops, and Enter edits one of them; older turns still edit on a click", () => {
+  const turns = Array.from({ length: 6 }, (_, i) => ({ id: `t_${i}`, role: "user", text: `turn ${i}` }));
+  const onEditTurn = jest.fn();
+  render(<Canvas turns={turns} onEditTurn={onEditTurn} />);
+  expect(screen.getAllByRole("button").map((b) => b.textContent.trim())).toEqual(["turn 2", "turn 3", "turn 4", "turn 5"]);
+  fireEvent.keyDown(screen.getByText("turn 5"), { key: "Enter" });
+  expect(screen.getByDisplayValue("turn 5")).toBeTruthy();
+});
+
+test("an older turn opens its editor on a click", () => {
+  const turns = Array.from({ length: 6 }, (_, i) => ({ id: `t_${i}`, role: "user", text: `turn ${i}` }));
+  render(<Canvas turns={turns} onEditTurn={() => {}} />);
+  fireEvent.click(screen.getByText("turn 0"));
+  expect(screen.getByDisplayValue("turn 0")).toBeTruthy();
+});

@@ -16,7 +16,7 @@ export function WorldPanel ({ gameState, status = "ready", refreshFailed = false
       {!collapsed && status === "error" && (
         <>
           <span role="alert" className="state-note state-error">Could not load the world</span>
-          <button onClick={onRetry}>Retry</button>
+          <button className="state-retry" onClick={onRetry}>Retry</button>
         </>
       )}
       {!collapsed && status === "ready" && (

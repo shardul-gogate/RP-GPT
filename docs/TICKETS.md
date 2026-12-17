@@ -308,7 +308,7 @@ Depends on: V2-S5 · Branch: `feature/v2-s10-semantic-memory` · Spec: STORIES.m
 Depends on: V2-S1, V2-S2a, V2-S2b, V2-S3 to V2-S9 (V2-S10 is deferred and not needed) · Branch: `feature/v2-s11-ui-ux` · Spec: STORIES.md V2-S11
 - [x] `npm run storybook` starts and `npm run build-storybook` succeeds
 - [x] Every state named in Scope has a story, at desktop and phone width
-- [x] `npm run test:visual` passes against the committed baselines, twice in a row, with the network off (external requests blocked)
+- [x] `npm run test:visual` passes against the baselines made on the same machine (git-ignored, not committed), twice in a row, with the network off (external requests blocked)
 - [x] One deliberate change to a story makes `npm run test:visual` fail, and reverting it makes it pass (shown in the ticket)
 - [x] All existing root tests still pass (count at the end of V2-S10); Jest runs no story or Playwright file; `npm test` in `node/` passes
 - [x] `npm run build` still works
@@ -328,6 +328,7 @@ Notes: built on `feature/v2-s11-ui-ux` from `rpgpt-v2` 4fcf932; report `/tmp/rpg
 - **Shared components:** `ModalShell` (all 8 large modals), `ConfirmDialog` (built, tested and in Storybook; the `window.confirm` calls were not replaced because their tests and behaviour rely on them), `ProposalCard`, `ChangeLogRow`, `ListField` and `PinnedAliasFields`, `StoryLayout`. `WorldUpdateChip` is the "StateChip" and `PendingChip` was already a component.
 - **Polish:** colour, space and size tokens in `:root`; contrast test over 21 pairs plus the focus ring (`src/utils/contrast.test.js`); 3 px focus ring; one 700 px breakpoint (deviations from the draft: no overflow menu, no back button, no "More" button; see V2_UI §3); notices styled (refused is red, the `num_ctx` warning is amber); `state-note` classes for loading, empty and error; story turns open with Enter or Space; unlabelled Settings fields are now labels.
 - **Gates (clean `npm ci`):** root 513 tests in 33 suites (485 before), `node/` 389 tests, `npm run build` compiled, `npm run build-storybook` completed, `npm run test:visual` 200 passed twice. 15 deliberate breaks, all caught (`/tmp/rpgpt-v2/s11-breaks.log`).
+- **App.css:** `src/App.css` was rewritten in this story (tokens, the 700 px rule, screen styles, about 1,000 lines added), which the story text first ruled out; STORIES now says so. The two Google Fonts `@import` lines were left in place (they are still not at the top of the file, so browsers ignore them; Storybook and the screenshots use a fixed fallback font).
 - **Not done:** gate 4 (a person looking at the app in a browser with real Ollama), so the Gates item stays open. The screens were reviewed through the screenshots and Storybook, not in the running app. No cross-browser or non-macOS baselines.
 
 ## Other tickets

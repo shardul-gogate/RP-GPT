@@ -52,3 +52,29 @@ test("the checker itself: black on white is 21:1 and grey on grey fails", () => 
   expect(Math.round(ratio("#000000", "#ffffff"))).toBe(21);
   expect(ratio("#777777", "#808080")).toBeLessThan(4.5);
 });
+
+// N9: a colour written straight into a rule is not covered by the pairs above, so every colour in a rule must be a var(--token) from :root.
+// The exceptions are listed here, each with its reason. Anything else fails, so a new colour is a token (and a pair above) or a new line here.
+const allowedLiterals = [
+  // overlay and shadow: translucent black over whatever is behind, so there is no single background to check
+  ["background-color", "rgba(0, 0, 0, 0.7)"], // .modal-overlay
+  ["box-shadow", "0 4px 6px rgba(0,0,0,0.3)"], // .notification-toast, .small-modal
+];
+const keywords = new Set(["transparent", "none", "inherit", "currentColor", "initial", "unset"]);
+const colourProps = /^(color|background|background-color|border|border-color|border-top|border-right|border-bottom|border-left|border-top-color|border-right-color|border-bottom-color|border-left-color|outline|outline-color|box-shadow|text-shadow|fill|stroke|accent-color|caret-color)$/;
+
+test("every colour in a rule is a var(--token), apart from the listed exceptions", () => {
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/, "");
+  const found = [];
+  for (const m of rules.matchAll(/([a-z-]+)\s*:\s*([^;{}]+?)\s*(?:;|(?=\}))/g)) {
+    const [, prop, value] = m;
+    if (!colourProps.test(prop)) continue;
+    // drop var(...) calls and keywords, then look for what is left: a hex, a colour function or a named colour
+    const rest = value.replace(/var\([^)]*\)/g, "").split(/\s+/).filter((w) => w && !keywords.has(w)).join(" ");
+    if (/#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla)\(|\b(white|black|red|green|blue|gray|grey|orange|yellow)\b/.test(rest)) found.push([prop, value]);
+  }
+  const unexpected = found.filter(([prop, value]) => !allowedLiterals.some(([p, v]) => p === prop && v === value));
+  expect(unexpected).toEqual([]);
+  // the exceptions are still in use: a stale line would hide a future literal
+  for (const [p, v] of allowedLiterals) expect(found.some(([fp, fv]) => fp === p && fv === v)).toBe(true);
+});
