@@ -23,7 +23,7 @@ export const IconButtonEnum = {
     SUMMARIZE: "summarize",
     PROMPT_PREVIEW: "promptpreview",
     CHANGES: "changes",
-  REVIEW: "review"
+    REVIEW: "review"
 };
 
 export const InputIconEnum = {

@@ -156,11 +156,12 @@ export default function GameMaster() {
   };
 
   // Takes the last turn out of the transcript by its id. A chapter that ended on it ends one turn earlier (its updatedAt does not change).
-  // Returns the chapters as they are afterwards, or null (and changes nothing) when that turn is the only turn of a chapter.
+  // Returns { chapters, discarded } or null (and changes nothing) when that turn is the only turn of a chapter.
+  // chapters: the chapters as they are afterwards. discarded: a promise that settles when the proposals and the undo offer are done; it resolves true when something was undone.
   // shortcut: V2-S9 asks the owner first when the removed turn lies inside a chapter; until then the chapter is moved back silently.
   const removeLastTurn = () => {
     const last = turnsRef.current[turnsRef.current.length - 1];
-    if (!last) return summary;
+    if (!last) return { chapters: summary, discarded: Promise.resolve(false) };
     const moved = moveChaptersBack(turnsRef.current, summary, last.id);
     if (!moved) {
       toast.error("This turn is the only turn of a summary chapter, so it cannot be removed.");
@@ -168,22 +169,24 @@ export default function GameMaster() {
     }
     if (moved.some((c, i) => c !== summary[i])) saveSummary(moved);
     setTurns((prev) => removeTurn(prev, last.id));
-    discardTurnWork(last);
-    return moved;
+    return { chapters: moved, discarded: discardTurnWork(last) };
   };
 
   // Retry or erase of a reply: its pending and out-of-date proposals go, and the owner is offered an undo of what was applied from it (newest first).
   const discardTurnWork = async (turn) => {
-    if (turn.role !== "assistant") return;
+    if (turn.role !== "assistant") return false;
     world.resetFor(turn.id);
     await discardProposalsOfTurn(turn.id);
+    let undone = false;
     for (let round = 0; round < 50; round++) {
       const entries = await api.get(ApiPaths.Api_Changes, { silent: true }).catch(() => null);
       const applied = appliedEntriesOfTurn(entries, turn.id);
-      if (applied.length === 0) return;
-      if (round === 0 && !window.confirm(`${applied.length} applied ${applied.length === 1 ? "change" : "changes"} came from the removed reply. Undo ${applied.length === 1 ? "it" : "them"}, newest first?`)) return;
-      if (!(await undoChange(applied[0].id))) return;
+      if (applied.length === 0) return undone;
+      if (round === 0 && !window.confirm(`${applied.length} applied ${applied.length === 1 ? "change" : "changes"} came from the removed reply. Undo ${applied.length === 1 ? "it" : "them"}, newest first?`)) return undone;
+      if (!(await undoChange(applied[0].id))) return undone;
+      undone = true;
     }
+    return undone;
   };
 
   const eraseLastMessage = () => { removeLastTurn(); };
@@ -206,13 +209,14 @@ export default function GameMaster() {
     });
   };
 
-  const contextFor = (history, chapters = summary) =>
-    buildContext({ settings: settings ?? {}, summary: chapters, turns: history, plotPoints, gameState, quests });
+  // world: the plot points, game state and quests to use when the screen's copies are older than the files (after an undo).
+  const contextFor = (history, chapters = summary, world = {}) =>
+    buildContext({ settings: settings ?? {}, summary: chapters, turns: history, plotPoints, gameState, quests, ...world });
 
   // The reply turn gets its id before the reply starts. Every send, retry and continue makes a new one.
   // When the never-cut parts of the prompt exceed the budget, nothing is sent or changed: the owner sees why. Returns true when it started.
-  const startReply = (history, chapters = summary) => {
-    const context = contextFor(history, chapters);
+  const startReply = (history, chapters = summary, worldNow = {}) => {
+    const context = contextFor(history, chapters, worldNow);
     if (context.refused) {
       toast.error(context.refused);
       return false;
@@ -233,7 +237,8 @@ export default function GameMaster() {
 
   // Retry replaces the last reply with a new turn (new id). When the last turn is the player's own, it only asks for a reply.
   // The prompt is checked before the reply is removed, so a refused retry changes nothing.
-  const handleRetry = () => {
+  // The owner's answer to the undo offer comes first: the new reply is built from the world as it is after that answer.
+  const handleRetry = async () => {
     const current = turnsRef.current;
     if (current.length === 0) return;
     const last = current[current.length - 1];
@@ -249,8 +254,16 @@ export default function GameMaster() {
       toast.error(context.refused);
       return;
     }
-    removeLastTurn();
-    startReply(history, chapters);
+    const removed = removeLastTurn();
+    if (!removed) return;
+    const undone = await removed.discarded;
+    let worldNow = {};
+    if (undone) {
+      // The undo changed the world; the screen's copies are one render behind, so read the files again.
+      const [gs, pp, qs] = await Promise.all([refetchGameState(), refetchPlotPoints(), refetchQuests()]);
+      worldNow = { gameState: gs ?? gameState, plotPoints: pp ?? plotPoints, quests: qs ?? quests };
+    }
+    startReply(history, chapters, worldNow);
   };
 
   const handleContinue = () => {

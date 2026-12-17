@@ -20,7 +20,8 @@ export function useSummary() {
     const { summaryModel, summaryInstructions, options } = settings;
     const payload = {
       prompt: prompt,
-      model: summaryModel,
+      // blank or absent summaryModel: the story model (V2_PLAN decision 4)
+      model: summaryModel || settings.ollamaModel,
       system: summaryInstructions,
       options: options
     };

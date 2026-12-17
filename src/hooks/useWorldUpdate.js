@@ -13,6 +13,8 @@ export function useWorldUpdate({ getTurns, onProposals }) {
   const runRef = useRef(null);
   // Every start, skip and reset gets a new token; a result with an old token is dropped (a cancelled run, or a Load Game since).
   const tokenRef = useRef(0);
+  // Tokens of runs that were skipped (not reset): the server may still have finished one, so its proposals are looked up again.
+  const skippedRef = useRef(new Set());
   const setRun = (next) => { runRef.current = next; setRunState(next); };
 
   const start = useCallback(async (turnId) => {
@@ -30,11 +32,16 @@ export function useWorldUpdate({ getTurns, onProposals }) {
       runId,
       turnId,
       playerText: (player?.text ?? "").slice(0, WorldLimits.playerMax),
-      replyText: reply.text.slice(0, WorldLimits.replyMax),
+      // The end of a long reply is kept: the scene change is usually there.
+      replyText: reply.text.slice(-WorldLimits.replyMax),
       turnIds: turns.map((t) => t.id).slice(-TurnIdsMax),
     });
-    if (token !== tokenRef.current) return;
     const data = result.body?.data;
+    if (token !== tokenRef.current) {
+      // Skipped, but the server finished before the cancel reached it: the proposals exist, so refetch (not after a reset, which is a Load or an erase).
+      if (skippedRef.current.delete(token) && result.ok && data?.status === "ok") await onProposals?.();
+      return;
+    }
     if (result.ok && data?.status === "ok") {
       setRun({ turnId, status: "done", runId, count: data.proposals.length });
       await onProposals?.();
@@ -49,6 +56,7 @@ export function useWorldUpdate({ getTurns, onProposals }) {
   const skip = useCallback(() => {
     const current = runRef.current;
     if (current?.status !== "running") return;
+    skippedRef.current.add(tokenRef.current);
     tokenRef.current++;
     setRun({ ...current, status: "skipped" });
     quietPost(ApiPaths.Api_World_Cancel, { runId: current.runId });

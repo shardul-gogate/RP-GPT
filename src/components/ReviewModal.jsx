@@ -37,7 +37,7 @@ export default function ReviewModal({ closeModal, proposals, status, refetch, bu
         {status === "ready" && proposals.length === 0 && <span>Nothing to review.</span>}
         {status === "ready" && turnIds.map((turnId) => (
           <section key={turnId} aria-label={`From: ${turnPreview(turns, turnId)}`}>
-            <h3>From: {turnPreview(turns, turnId)}</h3>
+            <h2>From: {turnPreview(turns, turnId)}</h2>
             <ProposalCards
               proposals={proposals.filter((p) => p.turnId === turnId)}
               ctx={ctx}

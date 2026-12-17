@@ -7,7 +7,7 @@ import { initialFields, validateFields, toSettingsFields, worldModelDiffers, Rep
 
 export default function SettingsModal({ settings, saveSettings, ollamaModels, closeModal}) {
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
-  const [summaryModel, setSummaryModel] = useState(settings.summaryModel);
+  const [summaryModel, setSummaryModel] = useState(settings.summaryModel ?? '');
   const [systemInstructions, setSystemInstructions] = useState(settings.systemInstructions);
   const [summaryInstructions, setSummaryInstructions] = useState(settings.summaryInstructions);
   const [options, setOptions] = useState(settings.options);
@@ -57,6 +57,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
         <div className='settings-ollama'>
           <span>Select Summary Model: </span>
           <select value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
+            <option value="">Same as the story model</option>
             {
               ollamaModels.map(model => (
                 <option key={model.model} value={model.model}>{model.model}</option>
@@ -77,28 +78,28 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
           <legend>Context</legend>
           <label className='settings-ollama'>
             <span>Context budget (words, blank = default): </span>
-            <input type="text" inputMode="numeric" value={fields.contextBudgetWords} onChange={(e) => setField('contextBudgetWords', e.target.value)} />
+            <input type="text" inputMode="numeric" value={fields.contextBudgetWords} aria-invalid={errors.contextBudgetWords ? true : undefined} aria-describedby={errors.contextBudgetWords ? 'err-contextBudgetWords' : undefined} onChange={(e) => setField('contextBudgetWords', e.target.value)} />
           </label>
-          {errors.contextBudgetWords && <span role="alert">{errors.contextBudgetWords}</span>}
+          {errors.contextBudgetWords && <span id="err-contextBudgetWords" role="alert">{errors.contextBudgetWords}</span>}
           <label className='settings-ollama'>
             <span>Recent turns kept whole (minimum): </span>
-            <input type="text" inputMode="numeric" value={fields.minRecentTurns} onChange={(e) => setField('minRecentTurns', e.target.value)} />
+            <input type="text" inputMode="numeric" value={fields.minRecentTurns} aria-invalid={errors.minRecentTurns ? true : undefined} aria-describedby={errors.minRecentTurns ? 'err-minRecentTurns' : undefined} onChange={(e) => setField('minRecentTurns', e.target.value)} />
           </label>
-          {errors.minRecentTurns && <span role="alert">{errors.minRecentTurns}</span>}
+          {errors.minRecentTurns && <span id="err-minRecentTurns" role="alert">{errors.minRecentTurns}</span>}
           <label className='settings-ollama'>
             <span>Turns scanned for mentions: </span>
-            <input type="text" inputMode="numeric" value={fields.mentionTurns} onChange={(e) => setField('mentionTurns', e.target.value)} />
+            <input type="text" inputMode="numeric" value={fields.mentionTurns} aria-invalid={errors.mentionTurns ? true : undefined} aria-describedby={errors.mentionTurns ? 'err-mentionTurns' : undefined} onChange={(e) => setField('mentionTurns', e.target.value)} />
           </label>
-          {errors.mentionTurns && <span role="alert">{errors.mentionTurns}</span>}
+          {errors.mentionTurns && <span id="err-mentionTurns" role="alert">{errors.mentionTurns}</span>}
           {['first', 'second', 'third'].map((place, i) => (
             <label key={place} className='settings-ollama'>
               <span>Cut {place}: </span>
-              <select value={fields.cutOrder[i]} onChange={(e) => setCut(i, e.target.value)}>
+              <select value={fields.cutOrder[i]} aria-invalid={errors.cutOrder ? true : undefined} aria-describedby={errors.cutOrder ? 'err-cutOrder' : undefined} onChange={(e) => setCut(i, e.target.value)}>
                 {ContextLimits.layers.map((l) => <option key={l} value={l}>{LayerLabels[l]}</option>)}
               </select>
             </label>
           ))}
-          {errors.cutOrder && <span role="alert">{errors.cutOrder}</span>}
+          {errors.cutOrder && <span id="err-cutOrder" role="alert">{errors.cutOrder}</span>}
         </fieldset>
         <fieldset className="settings-section">
           <legend>World updates</legend>

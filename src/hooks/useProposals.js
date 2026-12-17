@@ -59,9 +59,14 @@ export function useProposals({ turnIds, onAccepted }) {
       onAccepted?.();
       return "gone";
     }
-    toast.error(result.body?.message ?? "Could not accept the change.");
     // A lost answer (network failure) may still have written: look again.
-    if (result.status === 0) { await refetch(); onAccepted?.(); }
+    if (result.status === 0) {
+      toast.error("Could not confirm the change; checking.");
+      await refetch();
+      onAccepted?.();
+    } else {
+      toast.error(result.body?.message ?? "Could not accept the change.");
+    }
     return "failed";
   };
 
@@ -100,7 +105,9 @@ export function useProposals({ turnIds, onAccepted }) {
   });
 
   // Retry or erase of a turn: its pending and out-of-date proposals go (a declined one stays: it still blocks a re-proposal).
+  // The list is read again first: a run that finished on the server but whose answer was dropped left proposals this screen has not seen.
   const discardTurn = async (turnId) => {
+    await refetch();
     const ids = listRef.current.filter((p) => p.turnId === turnId && p.status !== "declined").map((p) => p.id);
     if (ids.length === 0) return;
     await quietPost(ApiPaths.Api_Proposals_Remove, { ids });
