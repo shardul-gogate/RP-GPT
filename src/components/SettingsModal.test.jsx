@@ -1,10 +1,102 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import SettingsModal from "./SettingsModal";
 
-test("saving keeps settings the form does not show, such as replyLength", () => {
+test("saving keeps settings the form does not show (recentShare, summaryShare and an unknown key)", () => {
   const saveSettings = jest.fn();
-  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {}, replyLength: "short" };
+  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {}, recentShare: 0.6, summaryShare: 0.2, futureKey: "kept" };
   render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
   fireEvent.click(screen.getByText("Save"));
-  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ replyLength: "short", ollamaModel: "m" }));
+  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ recentShare: 0.6, summaryShare: 0.2, futureKey: "kept", ollamaModel: "m" }));
+});
+
+test("the summary model can be blank (the story model) and stays blank on Save", () => {
+  const saveSettings = jest.fn();
+  const settings = { ollamaModel: "m", summaryModel: "", systemInstructions: "s", summaryInstructions: "x", options: {} };
+  render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }, { model: "w" }]} closeModal={() => {}} />);
+  const select = screen.getByText("Select Summary Model:", { exact: false }).parentElement.querySelector("select");
+  expect(select.value).toBe("");
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[0][0].summaryModel).toBe("");
+  fireEvent.change(select, { target: { value: "w" } });
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[1][0].summaryModel).toBe("w");
+});
+
+test("an invalid field is marked aria-invalid and tied to its message", () => {
+  const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: {}, contextBudgetWords: 3000 };
+  render(<SettingsModal settings={settings} saveSettings={jest.fn()} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
+  const input = screen.getByLabelText(/Context budget/);
+  expect(input.getAttribute("aria-invalid")).toBeNull();
+  fireEvent.change(input, { target: { value: "abc" } });
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  const message = document.getElementById(input.getAttribute("aria-describedby"));
+  expect(message.getAttribute("role")).toBe("alert");
+  expect(message.textContent.length).toBeGreaterThan(0);
+});
+
+describe("story, context and world fields (V2-S8)", () => {
+  const base = { ollamaModel: "m", summaryModel: "m", systemInstructions: "s", summaryInstructions: "x", options: { num_ctx: 8192 }, contextBudgetWords: 3000 };
+  const models = [{ model: "m" }, { model: "w" }];
+  const open = (settings = base) => {
+    const saveSettings = jest.fn();
+    render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={models} closeModal={() => {}} />);
+    return saveSettings;
+  };
+
+  test("it shows the stored values and saves every changed field", () => {
+    const saveSettings = open();
+    expect(screen.getByLabelText(/Context budget/).value).toBe("3000");
+    fireEvent.change(screen.getByLabelText(/Reply length/), { target: { value: "short" } });
+    fireEvent.change(screen.getByLabelText(/Context budget/), { target: { value: "4000" } });
+    fireEvent.change(screen.getByLabelText(/Recent turns kept/), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText(/Turns scanned/), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText(/World updates/), { target: { value: "review" } });
+    fireEvent.change(screen.getByLabelText(/World model/), { target: { value: "w" } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({
+      replyLength: "short", contextBudgetWords: 4000, minRecentTurns: 5, mentionTurns: 2, worldUpdates: "review", worldModel: "w",
+    }));
+  });
+
+  test("a blank budget removes the stored value (the default applies)", () => {
+    const saveSettings = open();
+    fireEvent.change(screen.getByLabelText(/Context budget/), { target: { value: "" } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(saveSettings.mock.calls[0][0]).not.toHaveProperty("contextBudgetWords");
+  });
+
+  test("the cut order is edited as three picks; choosing a layer already used swaps the two", () => {
+    const saveSettings = open();
+    fireEvent.change(screen.getByLabelText("Cut first:"), { target: { value: "mentions" } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(saveSettings.mock.calls[0][0].cutOrder).toEqual(["mentions", "summary", "memory"]);
+  });
+
+  test("an invalid value shows its message and disables Save", () => {
+    const saveSettings = open();
+    fireEvent.change(screen.getByLabelText(/Recent turns kept/), { target: { value: "0" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/whole number from 1 to 20/);
+    expect(screen.getByText("Save").disabled).toBe(true);
+    fireEvent.click(screen.getByText("Save"));
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  test("the warning shows when the world model differs from the story model, not when blank or the same", () => {
+    open();
+    expect(screen.queryByText(/world model differs/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/World model/), { target: { value: "w" } });
+    expect(screen.getByText(/world model differs from the story model/i)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/World model/), { target: { value: "m" } });
+    expect(screen.queryByText(/world model differs/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/World model/), { target: { value: "w" } });
+    fireEvent.change(screen.getByLabelText(/World model/), { target: { value: "" } });
+    expect(screen.queryByText(/world model differs/i)).toBeNull();
+  });
+
+  test("the warning follows the story model chosen in the same form", () => {
+    open({ ...base, worldModel: "w" });
+    expect(screen.getByText(/world model differs/i)).toBeTruthy();
+    fireEvent.change(screen.getByText("Select Model:").nextSibling, { target: { value: "w" } });
+    expect(screen.queryByText(/world model differs/i)).toBeNull();
+  });
 });

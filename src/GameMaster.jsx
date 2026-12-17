@@ -30,6 +30,12 @@ import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
 import LoadingIndicator from "./components/LoadingIndicator";
 import SummaryModal from "./components/SummaryModal";
+import ReviewModal from "./components/ReviewModal";
+import ProposalCards from "./components/ProposalCards";
+import { PendingChip, WorldUpdateChip } from "./components/WorldChips";
+import { useProposals } from "./hooks/useProposals";
+import { useWorldUpdate } from "./hooks/useWorldUpdate";
+import { pendingCount, appliedEntriesOfTurn } from "./utils/proposals";
 import toast from "react-hot-toast";
 import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack, nextChapter, chapterEditedAfterSummary } from "./utils/turns";
 
@@ -48,6 +54,8 @@ export default function GameMaster() {
   // Bumped when a load starts; results of older generations/summaries are dropped.
   const generationRef = useRef(0);
   const summaryRunRef = useRef(0);
+  // True from the moment Retry removes a reply until it has started the new one (or given up): Retry and Continue do nothing meanwhile.
+  const retryingRef = useRef(false);
 
   const refetchMessages = useCallback(
     () => api.get(ApiPaths.Api_Progress).then((data) => setTurns(data.turns)).catch(() => {}),
@@ -65,6 +73,24 @@ export default function GameMaster() {
     refetchPlotPoints();
     refetchQuests();
   });
+  // The AI only proposes (V2_PLAN §1.1): proposals.json is read here, and a change is written only by Accept.
+  // Accept checks that the proposal's turn is still in the story; after a write the editors, the world panel and the log refetch.
+  const getTurns = useCallback(() => turnsRef.current, []);
+  const turnIds = useCallback(() => new Set(turnsRef.current.map((t) => t.id)), []);
+  const {
+    proposals, status: proposalsStatus, busy: proposalsBusy, refetch: refetchProposals,
+    accept: acceptProposal, acceptAll: acceptAllProposals, decline: declineProposal, discardTurn: discardProposalsOfTurn,
+  } = useProposals({
+    turnIds,
+    onAccepted: () => {
+      refetchGameState();
+      refetchPlotPoints();
+      refetchQuests();
+      refetchChanges();
+    },
+  });
+  useEffect(() => { refetchProposals(); }, [refetchProposals]);
+  const world = useWorldUpdate({ getTurns, onProposals: refetchProposals });
   const ollamaStatus = useOllamaStatus();
   // A failed generation re-checks Ollama, so the banner appears if it is the cause.
   const { models, generateChat, loading, stopGeneration } = useOllama({
@@ -72,7 +98,14 @@ export default function GameMaster() {
     onGenerateError: ollamaStatus.recheck,
   });
   const { settings, saveSettings, refetch: refetchSettings } = useSettings(models);
+  // The worldUpdates mode as the last render saw it; absent means manual (V2-S7).
+  const worldMode = settings?.worldUpdates ?? "manual";
+  const worldModeRef = useRef(worldMode);
+  worldModeRef.current = worldMode;
   const { summary, saveSummary, generateSummary, refetch: refetchSummary } = useSummary();
+  // The last render's copies, for code that runs after an await (Retry builds its prompt after the undo wait).
+  const latest = useRef({});
+  latest.current = { settings, summary, plotPoints, gameState, quests };
   // shortcut: the six refetches run in parallel and each swallows its own failure (api toasts it),
   // so one failing GET leaves that resource stale. Upgrade if partial refresh needs a visible state.
   const { saveFullGame, loadGame, listGames, renameGame, deleteGame } = useFullSave(() => {
@@ -83,15 +116,23 @@ export default function GameMaster() {
     refetchSummary();
     refetchSettings();
     refetchMessages();
+    refetchProposals();
   });
 
   // Stop any running generation or summary before the load, so late output cannot land in the loaded game.
   // If the load then fails, the stopped generation or summary stays stopped.
   const loadGameSafely = (gameName) => {
+    const retrying = retryingRef.current;
     generationRef.current++;
     summaryRunRef.current++;
+    // A running world update is cancelled too; the server drops a result that arrives after the load.
+    world.reset();
     if (loading) stopGeneration();
-    return loadGame(gameName);
+    return loadGame(gameName).then((ok) => {
+      // The load bumped the counter, so a retry waiting on its undo gives up and its reply is already out of the transcript.
+      if (ok === false && retrying) toast.error("The load failed. The reply you were retrying was removed; press Continue to ask for a new one.");
+      return ok;
+    });
   };
 
   const {
@@ -125,11 +166,12 @@ export default function GameMaster() {
   };
 
   // Takes the last turn out of the transcript by its id. A chapter that ended on it ends one turn earlier (its updatedAt does not change).
-  // Returns the chapters as they are afterwards, or null (and changes nothing) when that turn is the only turn of a chapter.
+  // Returns { chapters, discarded } or null (and changes nothing) when that turn is the only turn of a chapter.
+  // chapters: the chapters as they are afterwards. discarded: a promise that settles when the proposals and the undo offer are done; it resolves true when something was undone.
   // shortcut: V2-S9 asks the owner first when the removed turn lies inside a chapter; until then the chapter is moved back silently.
   const removeLastTurn = () => {
     const last = turnsRef.current[turnsRef.current.length - 1];
-    if (!last) return summary;
+    if (!last) return { chapters: summary, discarded: Promise.resolve(false) };
     const moved = moveChaptersBack(turnsRef.current, summary, last.id);
     if (!moved) {
       toast.error("This turn is the only turn of a summary chapter, so it cannot be removed.");
@@ -137,7 +179,24 @@ export default function GameMaster() {
     }
     if (moved.some((c, i) => c !== summary[i])) saveSummary(moved);
     setTurns((prev) => removeTurn(prev, last.id));
-    return moved;
+    return { chapters: moved, discarded: discardTurnWork(last) };
+  };
+
+  // Retry or erase of a reply: its pending and out-of-date proposals go, and the owner is offered an undo of what was applied from it (newest first).
+  const discardTurnWork = async (turn) => {
+    if (turn.role !== "assistant") return false;
+    world.resetFor(turn.id);
+    await discardProposalsOfTurn(turn.id);
+    let undone = false;
+    for (let round = 0; round < 50; round++) {
+      const entries = await api.get(ApiPaths.Api_Changes, { silent: true }).catch(() => null);
+      const applied = appliedEntriesOfTurn(entries, turn.id);
+      if (applied.length === 0) return undone;
+      if (round === 0 && !window.confirm(`${applied.length} applied ${applied.length === 1 ? "change" : "changes"} came from the removed reply. Undo ${applied.length === 1 ? "it" : "them"}, newest first?`)) return undone;
+      if (!(await undoChange(applied[0].id))) return undone;
+      undone = true;
+    }
+    return undone;
   };
 
   const eraseLastMessage = () => { removeLastTurn(); };
@@ -147,26 +206,35 @@ export default function GameMaster() {
 
   const startGeneration = (messages, replyId) => {
     const id = ++generationRef.current;
-    generateChat(messages, settings, (data) => {
+    generateChat(messages, latest.current.settings, (data) => {
       if (id === generationRef.current) handleStream(replyId, data);
     }).then((ok) => {
       // Autosave the transcript once a generation has finished or been stopped. Skip a failed one (its text is
       // only an error line) and a stale one (a Load or a newer generation took over).
-      if (ok && id === generationRef.current) saveHistory(turnsRef.current);
+      if (ok && id === generationRef.current) {
+        saveHistory(turnsRef.current);
+        // review: the update runs after every reply; manual shows the Update world button; off does nothing.
+        if (worldModeRef.current === "review") world.start(replyId);
+      }
     });
   };
 
-  const contextFor = (history, chapters = summary) =>
-    buildContext({ settings: settings ?? {}, summary: chapters, turns: history, plotPoints, gameState, quests });
+  // world: the plot points, game state and quests to use when the screen's copies are older than the files (after an undo).
+  const contextFor = (history, chapters = latest.current.summary, world = {}) => {
+    const now = latest.current;
+    return buildContext({ settings: now.settings ?? {}, summary: chapters, turns: history, plotPoints: now.plotPoints, gameState: now.gameState, quests: now.quests, ...world });
+  };
 
   // The reply turn gets its id before the reply starts. Every send, retry and continue makes a new one.
   // When the never-cut parts of the prompt exceed the budget, nothing is sent or changed: the owner sees why. Returns true when it started.
-  const startReply = (history, chapters = summary) => {
-    const context = contextFor(history, chapters);
+  const startReply = (history, chapters = latest.current.summary, worldNow = {}) => {
+    const context = contextFor(history, chapters, worldNow);
     if (context.refused) {
       toast.error(context.refused);
       return false;
     }
+    // A new story message stops a running world update; its chip then says "skipped, Update world".
+    world.skip();
     const reply = makeTurn("assistant");
     setTurns([...history, reply]);
     startGeneration(context.messages, reply.id);
@@ -181,7 +249,9 @@ export default function GameMaster() {
 
   // Retry replaces the last reply with a new turn (new id). When the last turn is the player's own, it only asks for a reply.
   // The prompt is checked before the reply is removed, so a refused retry changes nothing.
-  const handleRetry = () => {
+  // The owner's answer to the undo offer comes first: the new reply is built from the world as it is after that answer.
+  const handleRetry = async () => {
+    if (retryingRef.current) return;
     const current = turnsRef.current;
     if (current.length === 0) return;
     const last = current[current.length - 1];
@@ -197,11 +267,36 @@ export default function GameMaster() {
       toast.error(context.refused);
       return;
     }
-    removeLastTurn();
-    startReply(history, chapters);
+    const removed = removeLastTurn();
+    if (!removed) return;
+    retryingRef.current = true;
+    try {
+      await finishRetry(removed, history, chapters);
+    } finally {
+      retryingRef.current = false;
+    }
+  };
+
+  const finishRetry = async (removed, history, chapters) => {
+    const gen = generationRef.current;
+    const undone = await removed.discarded;
+    // During the wait the owner may have sent, retried again, erased or loaded a game: then this retry is out of date and does nothing.
+    // A send, retry and load bump generationRef; an erase changes the last turn.
+    if (gen !== generationRef.current || turnsRef.current[turnsRef.current.length - 1]?.id !== history[history.length - 1]?.id) return;
+    // Settings, plot points, quests and chapters may have changed during the wait (an Accept, a save): use the newest copies.
+    // A chapter saved during the wait is in the newest chapters; if nothing changed they equal the moved ones.
+    chapters = latest.current.summary ?? chapters;
+    let worldNow = {};
+    if (undone) {
+      // The undo changed the world; the screen's copies are one render behind, so read the files again.
+      const [gs, pp, qs] = await Promise.all([refetchGameState(), refetchPlotPoints(), refetchQuests()]);
+      worldNow = { gameState: gs ?? latest.current.gameState, plotPoints: pp ?? latest.current.plotPoints, quests: qs ?? latest.current.quests };
+    }
+    startReply(history, chapters, worldNow);
   };
 
   const handleContinue = () => {
+    if (retryingRef.current) return;
     if (turnsRef.current.length === 0) return;
     startReply(turnsRef.current);
   };
@@ -223,6 +318,21 @@ export default function GameMaster() {
     })
   }
 
+  const proposalCtx = { plotPoints, quests, proposals };
+  const lastTurn = turns[turns.length - 1];
+  // Under a reply: its proposals, and (under the last reply, when nothing is being written) the world update chip.
+  const renderTurnExtras = (turn) => {
+    const own = proposals.filter((p) => p.turnId === turn.id);
+    const showChip = turn.role === "assistant" && turn === lastTurn && !loading && turn.text.trim() !== "";
+    if (own.length === 0 && !showChip) return null;
+    return (
+      <div className="turn-extras" data-turn-extras={turn.id}>
+        <ProposalCards proposals={own} ctx={proposalCtx} busy={proposalsBusy} onAccept={acceptProposal} onDecline={declineProposal} />
+        {showChip && <WorldUpdateChip mode={worldMode} run={world.run} turnId={turn.id} onRun={() => world.start(turn.id)} onStop={world.skip} />}
+      </div>
+    );
+  };
+
   return (
     <>
       <div className="game-master">
@@ -236,6 +346,7 @@ export default function GameMaster() {
           <Canvas
             turns={turns}
             onEditTurn={(id, newValue) => setTurns((prev) => editTurn(prev, id, newValue))}
+            renderAfter={renderTurnExtras}
           />
           <WorldPanel
             gameState={gameState}
@@ -248,6 +359,7 @@ export default function GameMaster() {
           />
         </div>
         <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
+        <PendingChip count={pendingCount(proposals)} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
         {
           loading ?
           <LoadingIndicator onStop={stopGeneration} />
@@ -300,6 +412,21 @@ export default function GameMaster() {
           refetch={refetchChanges}
           undo={undoChange}
           turnIds={new Set(turns.map((t) => t.id))}
+        />
+      }
+      {
+        isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.REVIEW &&
+        <ReviewModal
+          closeModal={closeLargeModal}
+          proposals={proposals}
+          status={proposalsStatus}
+          refetch={refetchProposals}
+          busy={proposalsBusy}
+          turns={turns}
+          ctx={proposalCtx}
+          onAccept={acceptProposal}
+          onDecline={declineProposal}
+          onAcceptAll={acceptAllProposals}
         />
       }
       {

@@ -310,6 +310,13 @@ describe("useSummary", () => {
     expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Generate_Summary, { prompt: "P", model: "m", system: "i", options: { t: 1 } });
     expect(onGenerate).toHaveBeenCalledWith("a summary");
   });
+  test("generateSummary uses the story model when the summary model is blank", async () => {
+    api.get.mockResolvedValue([]);
+    api.post.mockResolvedValue("a summary");
+    const { result } = renderHook(() => useSummary());
+    await act(() => result.current.generateSummary("P", { ollamaModel: "story", summaryModel: "", summaryInstructions: "i", options: {} }, jest.fn()));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Generate_Summary, expect.objectContaining({ model: "story" }));
+  });
   test("generateSummary reports an error string on failure", async () => {
     api.get.mockResolvedValue([]);
     api.post.mockRejectedValue(new Error("no ollama"));

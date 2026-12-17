@@ -22,7 +22,7 @@ export function useGameState() {
   const refetch = useCallback(() => {
     setStatus((s) => (s === "ready" ? s : "loading"));
     return api.get(ApiPaths.Api_GameState)
-      .then((data) => { setGameState(data); setStatus("ready"); setRefreshFailed(false); })
+      .then((data) => { setGameState(data); setStatus("ready"); setRefreshFailed(false); return data; })
       .catch(() => { setStatus((s) => (s === "ready" ? s : "error")); setRefreshFailed(true); });
   }, [setGameState]);
 

@@ -14,7 +14,7 @@ export function usePlotPoints({ onGameState, refetchGameState } = {}) {
   const latest = useRef([]);
 
   const refetch = useCallback(() => api.get(ApiPaths.Api_PlotPoints)
-    .then((data) => { latest.current = data; setPlotPoints(data); })
+    .then((data) => { latest.current = data; setPlotPoints(data); return data; })
     .catch(() => {}), []);
 
   useEffect(() => { refetch(); }, [refetch]);

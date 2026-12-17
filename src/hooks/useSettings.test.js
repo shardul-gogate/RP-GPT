@@ -27,10 +27,36 @@ describe("useSettings", () => {
     expect(result.current.settings).toEqual({ a: 2 });
   });
   test("a model that is not installed is replaced by the first one and saved", async () => {
-    api.get.mockResolvedValue({ ollamaModel: "gone", summaryModel: "m2" });
+    api.get.mockResolvedValue({ ollamaModel: "gone", summaryModel: "gone2" });
     const { result } = renderHook(() => useSettings(models));
     await waitFor(() => expect(result.current.settings?.ollamaModel).toBe("m1"));
     expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { ollamaModel: "m1", summaryModel: "m1" });
+  });
+  test("an installed summaryModel is kept when only the story model is missing", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "gone", summaryModel: "m2" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings?.ollamaModel).toBe("m1"));
+    expect(result.current.settings.summaryModel).toBe("m2");
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { ollamaModel: "m1", summaryModel: "m2" });
+  });
+  test("an installed story model is kept when only the summary model is missing", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "m2", summaryModel: "gone" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings?.summaryModel).toBe("m1"));
+    expect(result.current.settings.ollamaModel).toBe("m2");
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { ollamaModel: "m2", summaryModel: "m1" });
+  });
+  test("a blank or absent summaryModel is never rewritten, even when the story model is replaced", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "gone", summaryModel: "" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings?.ollamaModel).toBe("m1"));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, { ollamaModel: "m1", summaryModel: "" });
+  });
+  test("a blank summaryModel with an installed story model changes nothing and saves nothing", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "m2", summaryModel: "" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings).toEqual({ ollamaModel: "m2", summaryModel: "" }));
+    expect(api.post).not.toHaveBeenCalled();
   });
   test("a failed fetch leaves settings null", async () => {
     api.get.mockRejectedValue("x");

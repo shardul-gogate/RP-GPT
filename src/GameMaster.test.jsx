@@ -1,4 +1,4 @@
-import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, act, fireEvent, within } from "@testing-library/react";
 import GameMaster from "./GameMaster";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
@@ -28,6 +28,7 @@ const resetServer = () => {
     [ApiPaths.Api_Quests]: [],
     [ApiPaths.Api_Summary]: [],
     [ApiPaths.Api_Changes]: [],
+    [ApiPaths.Api_Proposals]: [],
     [ApiPaths.Api_Settings]: settings,
     [ApiPaths.Api_Ollama_Models]: [],
     [ApiPaths.Api_Ollama_Health]: { reachable: true, url: "http://localhost:11434" },
@@ -449,12 +450,12 @@ describe("turns (V2-S2a)", () => {
     render(<GameMaster />);
     await screen.findByText(/a2/);
     click("Summarize");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(within(document.querySelector(".large-modal")).queryByRole("status")).toBeNull();
     fireEvent.click(screen.getByTitle("Close"));
     await edit("a1", "a1 edited");
     click("Summarize");
-    expect((await screen.findByRole("status")).textContent).toMatch(/Chapter 1\b/);
-    expect(screen.getByRole("status").textContent).not.toMatch(/Chapter 2/);
+    expect((await within(document.querySelector(".large-modal")).findByRole("status")).textContent).toMatch(/Chapter 1\b/);
+    expect(within(document.querySelector(".large-modal")).getByRole("status").textContent).not.toMatch(/Chapter 2/);
     expect(summaryPosts()).toHaveLength(0);
     expect(progressPosts()).toHaveLength(0);
   });
@@ -465,7 +466,7 @@ describe("turns (V2-S2a)", () => {
     await screen.findByText(/a2/);
     click("Summarize");
     expect(screen.getByPlaceholderText("Current Summary").value).toContain("Chapter 2 - chapter c_aaaaaaa2");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(within(document.querySelector(".large-modal")).queryByRole("status")).toBeNull();
   });
 
   test("saving a chapter covers the turns after the last chapter, by id, with an updatedAt", async () => {
@@ -609,7 +610,7 @@ describe("context builder (V2-S5)", () => {
     render(<GameMaster />);
     await screen.findByText(/a2/);
     fireEvent.click(screen.getByTitle("Prompt preview"));
-    expect((await screen.findByRole("status")).textContent).toMatch(/more than num_ctx \(8\)/);
+    expect((await within(await screen.findByRole("dialog")).findByRole("status")).textContent).toMatch(/more than num_ctx \(8\)/);
   });
 
   test("the prompt preview has no warning when the estimate fits num_ctx", async () => {
@@ -617,7 +618,7 @@ describe("context builder (V2-S5)", () => {
     await screen.findByText(/a2/);
     fireEvent.click(screen.getByTitle("Prompt preview"));
     await screen.findByRole("dialog", { name: "Prompt preview" });
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByRole("status")).toBeNull();
   });
 
   test("while a reply is streaming the preview says it includes the reply being written; otherwise not", async () => {

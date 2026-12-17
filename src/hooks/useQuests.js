@@ -9,7 +9,7 @@ export function useQuests() {
   const latest = useRef([]);
 
   const refetch = useCallback(() => api.get(ApiPaths.Api_Quests)
-    .then((data) => { latest.current = data; setQuests(data); })
+    .then((data) => { latest.current = data; setQuests(data); return data; })
     .catch(() => {}), []);
 
   useEffect(() => { refetch(); }, [refetch]);
