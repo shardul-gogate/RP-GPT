@@ -2,12 +2,15 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { ApiPaths } from "../utils/constants";
 import api from "../utils/api";
 import { canPin } from "../utils/plotPoints";
+import { postChanges, applyEntries } from "../utils/changes";
+import { newGroupId } from "../utils/ids";
 
-// onGameState gets the game state the archive route saved; refetchGameState runs when that route fails (a stale revision gets 409).
+// onGameState gets the game state a change saved (archiving the current location also clears the pointer in the same request);
+// refetchGameState runs when that request fails (a stale revision gets 409).
 export function usePlotPoints({ onGameState, refetchGameState } = {}) {
   const [plotPoints, setPlotPoints] = useState([]);
-  // The newest list, including a change whose POST has not finished. Writers build on this, not on the render closure,
-  // so two quick actions do not drop the first one.
+  // The newest list the server confirmed. Writers read their baseRev from this, never from the render closure,
+  // and every answer is applied to it with a functional update, so two answers cannot overwrite each other.
   const latest = useRef([]);
 
   const refetch = useCallback(() => api.get(ApiPaths.Api_PlotPoints)
@@ -16,46 +19,47 @@ export function usePlotPoints({ onGameState, refetchGameState } = {}) {
 
   useEffect(() => { refetch(); }, [refetch]);
 
-  // Saves the whole array. Resolves true when saved; on a failure the list is refetched so the screen matches the file.
-  const persist = (next) => {
-    latest.current = next;
-    return api.post(ApiPaths.Api_PlotPoints, next).then(
-      () => { setPlotPoints(latest.current); return true; },
-      () => { refetch(); return false; },
-    );
-  };
+  // Sends the changes, then applies the entries the server answered with. Resolves true when saved; on a failure the list is refetched.
+  const send = (changes, options) => postChanges(changes, options).then(
+    (data) => {
+      latest.current = applyEntries(latest.current, data.entries, "plotpoints");
+      setPlotPoints(latest.current);
+      const gs = data.entries.filter((e) => e.file === "gamestate").at(-1);
+      if (gs) onGameState?.(gs.after);
+      return true;
+    },
+    () => { refetch(); if (options?.groupId) refetchGameState?.(); return false; },
+  );
 
-  // Adds a new item, or replaces the one with the same id (rev goes up by 1). A 4th pinned Character is refused here too.
+  // Adds a new item, or replaces the one with the same id (the server raises rev by 1). A 4th pinned Character is refused here too.
   const savePlotPoint = (item) => {
-    const plotPoints = latest.current;
-    const existing = plotPoints.find((p) => p.id === item.id);
-    if (item.type === "character" && item.pinned && !item.archived && !canPin(plotPoints, item.id)) return Promise.resolve(false);
-    const saved = { ...item, rev: existing ? existing.rev + 1 : item.rev, updatedAt: new Date().toISOString() };
-    return persist(existing ? plotPoints.map((p) => (p.id === item.id ? saved : p)) : [...plotPoints, saved]);
+    const existing = latest.current.find((p) => p.id === item.id);
+    if (item.type === "character" && item.pinned && !item.archived && !canPin(latest.current, item.id)) return Promise.resolve(false);
+    return send([existing
+      ? { file: "plotpoints", op: "update", target: item.id, baseRev: existing.rev, value: item }
+      : { file: "plotpoints", op: "create", value: item }]);
   };
 
-  // Items are archived, never deleted. Archiving a Character also unpins it.
+  // Items are archived, never deleted. Archiving a Character also unpins it (the server does that).
   const setPlotPointArchived = (id, archived) => {
-    const plotPoints = latest.current;
-    const existing = plotPoints.find((p) => p.id === id);
+    const existing = latest.current.find((p) => p.id === id);
     if (!existing) return Promise.resolve(false);
-    if (!archived && existing.pinned && !canPin(plotPoints, id)) return Promise.resolve(false);
-    const saved = { ...existing, archived, ...(archived && existing.type === "character" ? { pinned: false } : {}), rev: existing.rev + 1, updatedAt: new Date().toISOString() };
-    return persist(plotPoints.map((p) => (p.id === id ? saved : p)));
+    if (!archived && existing.pinned && !canPin(latest.current, id)) return Promise.resolve(false);
+    return send([archived
+      ? { file: "plotpoints", op: "archive", target: id, baseRev: existing.rev }
+      : { file: "plotpoints", op: "update", target: id, baseRev: existing.rev, value: { ...existing, archived: false } }]);
   };
 
-  // Archives an item together with a game state write that clears the pointer to it (the server refuses the plain write: 409).
+  // Archives an item together with the game state change that clears the pointer to it (one group: both or neither).
   // clearedGameState is the whole current game state with the pointer removed and its revision unchanged.
   const archiveAndClear = (id, clearedGameState) => {
-    const plotPoints = latest.current;
-    const existing = plotPoints.find((p) => p.id === id);
+    const existing = latest.current.find((p) => p.id === id);
     if (!existing) return Promise.resolve(false);
-    const saved = { ...existing, archived: true, ...(existing.type === "character" ? { pinned: false } : {}), rev: existing.rev + 1, updatedAt: new Date().toISOString() };
-    const next = plotPoints.map((p) => (p.id === id ? saved : p));
-    return api.post(ApiPaths.Api_PlotPoints_Archive, { plotPoints: next, gameState: clearedGameState }).then(
-      (data) => { latest.current = next; setPlotPoints(next); onGameState?.(data.gameState); return true; },
-      () => { refetch(); refetchGameState?.(); return false; },
-    );
+    const { revision, schemaVersion, ...value } = clearedGameState;
+    return send([
+      { file: "plotpoints", op: "archive", target: id, baseRev: existing.rev },
+      { file: "gamestate", op: "set", baseRev: revision, value },
+    ], { groupId: newGroupId() });
   };
 
   return { plotPoints, savePlotPoint, setPlotPointArchived, archiveAndClear, refetch };

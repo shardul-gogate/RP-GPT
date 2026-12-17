@@ -18,6 +18,11 @@ const api = {
       .then(handleResponse)
       .catch(handleError);
   },
+  // For callers that read the failure body themselves (undo asks questions with a 409): no toast, resolves { ok, status, body }.
+  postRaw: async (url, data) => {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    return { ok: response.ok, status: response.status, body: await response.json().catch(() => null) };
+  },
   postStream: async (url, data, onChunk, signal) => {
     try {
       const response = await fetch(url, {

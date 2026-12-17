@@ -8,7 +8,7 @@ import { CONTINUE_LINE, SHORT_REPLY_RULE } from "./utils/context";
 
 jest.mock("./utils/api", () => ({
   __esModule: true,
-  default: { get: jest.fn(), post: jest.fn(), postStream: jest.fn() },
+  default: { get: jest.fn(), post: jest.fn(), postRaw: jest.fn(), postStream: jest.fn() },
 }));
 
 const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "", summaryInstructions: "", options: {} };
@@ -27,6 +27,7 @@ const resetServer = () => {
     [ApiPaths.Api_PlotPoints]: [],
     [ApiPaths.Api_Quests]: [],
     [ApiPaths.Api_Summary]: [],
+    [ApiPaths.Api_Changes]: [],
     [ApiPaths.Api_Settings]: settings,
     [ApiPaths.Api_Ollama_Models]: [],
     [ApiPaths.Api_Ollama_Health]: { reachable: true, url: "http://localhost:11434" },
@@ -253,7 +254,7 @@ describe("world (V2-S4)", () => {
     server[ApiPaths.Api_GameState] = gs({ timeOfDay: "Night", day: "Other", currentLocationId: "pp_mill0001", revision: 4 });
     api.post.mockRejectedValue("The game state changed");
     await act(async () => { fireEvent.click(screen.getByText("Save")); });
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_GameState, expect.objectContaining({ day: "Tue", revision: 3 }));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Changes, { changes: [{ file: "gamestate", op: "set", baseRev: 3, value: expect.objectContaining({ day: "Tue" }) }] });
     await screen.findByText("Old Mill · Night");
     expect((await screen.findByLabelText("Day")).value).toBe("Other"); // the editor stays open and shows the stored value
   });
@@ -280,27 +281,33 @@ describe("world (V2-S4)", () => {
     };
     afterEach(() => jest.restoreAllMocks());
 
-    test("asks first, then archives and clears the pointer in one request", async () => {
+    const answer = (gameState, archivedId, mills) => ({ entries: [
+      { id: "c_archive1", file: "plotpoints", op: "archive", target: archivedId, after: { ...mills.find((p) => p.id === archivedId), archived: true, rev: 2 }, groupId: "g_aaaaaaaa", status: "applied" },
+      { id: "c_state001", file: "gamestate", op: "set", target: "gamestate", after: gameState, groupId: "g_aaaaaaaa", status: "applied" },
+    ] });
+
+    test("asks first, then archives and clears the pointer in one group request", async () => {
       const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
-      api.post.mockResolvedValue({ gameState: gs({ timeOfDay: "Dusk", currentLocationId: "", presentCharacterIds: ["pp_mira0001"], revision: 4 }) });
+      api.post.mockResolvedValue(answer(gs({ timeOfDay: "Dusk", currentLocationId: "", presentCharacterIds: ["pp_mira0001"], revision: 4 }), "pp_mill0001", [mill, mira]));
       render(<GameMaster />);
       await screen.findByText("Old Mill · Dusk");
       await archive("Old Mill");
       expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Old Mill"));
       const [url, body] = api.post.mock.calls.at(-1);
-      expect(url).toBe(ApiPaths.Api_PlotPoints_Archive);
-      expect(body.gameState).toMatchObject({ currentLocationId: "", presentCharacterIds: ["pp_mira0001"], revision: 3 });
-      expect(body.plotPoints.find((p) => p.id === "pp_mill0001").archived).toBe(true);
+      expect(url).toBe(ApiPaths.Api_Changes);
+      expect(body.groupId).toMatch(/^g_/);
+      expect(body.changes[0]).toEqual({ file: "plotpoints", op: "archive", target: "pp_mill0001", baseRev: 1 });
+      expect(body.changes[1]).toMatchObject({ file: "gamestate", op: "set", baseRev: 3, value: { currentLocationId: "", presentCharacterIds: ["pp_mira0001"] } });
       await screen.findByText("No location · Dusk");
     });
 
     test("a present character is removed from the present list the same way", async () => {
       jest.spyOn(window, "confirm").mockReturnValue(true);
-      api.post.mockResolvedValue({ gameState: gs({ currentLocationId: "pp_mill0001", revision: 4 }) });
+      api.post.mockResolvedValue(answer(gs({ currentLocationId: "pp_mill0001", revision: 4 }), "pp_mira0001", [mill, mira]));
       render(<GameMaster />);
       await screen.findByText("Old Mill · Dusk");
       await archive("Mira");
-      expect(api.post.mock.calls.at(-1)[1].gameState.presentCharacterIds).toEqual([]);
+      expect(api.post.mock.calls.at(-1)[1].changes[1].value.presentCharacterIds).toEqual([]);
       await screen.findByText("Present: Nobody");
     });
 
@@ -315,12 +322,14 @@ describe("world (V2-S4)", () => {
 
     test("an item that is not in the scene is archived with no question", async () => {
       const confirm = jest.spyOn(window, "confirm");
-      server[ApiPaths.Api_PlotPoints] = [mill, mira, loc("pp_inn00001", "Old Inn")];
+      const inn = loc("pp_inn00001", "Old Inn");
+      server[ApiPaths.Api_PlotPoints] = [mill, mira, inn];
+      api.post.mockResolvedValue({ entries: [{ id: "c_inn00001", file: "plotpoints", op: "archive", target: "pp_inn00001", after: { ...inn, archived: true, rev: 2 }, groupId: "", status: "applied" }] });
       render(<GameMaster />);
       await screen.findByText("Old Mill · Dusk");
       await archive("Old Inn");
       expect(confirm).not.toHaveBeenCalled();
-      expect(api.post.mock.calls.at(-1)[0]).toBe(ApiPaths.Api_PlotPoints);
+      expect(api.post.mock.calls.at(-1)[1].changes).toEqual([{ file: "plotpoints", op: "archive", target: "pp_inn00001", baseRev: 1 }]);
     });
   });
 });
