@@ -54,6 +54,8 @@ export default function GameMaster() {
   // Bumped when a load starts; results of older generations/summaries are dropped.
   const generationRef = useRef(0);
   const summaryRunRef = useRef(0);
+  // True from the moment Retry removes a reply until it has started the new one (or given up): Retry and Continue do nothing meanwhile.
+  const retryingRef = useRef(false);
 
   const refetchMessages = useCallback(
     () => api.get(ApiPaths.Api_Progress).then((data) => setTurns(data.turns)).catch(() => {}),
@@ -101,6 +103,9 @@ export default function GameMaster() {
   const worldModeRef = useRef(worldMode);
   worldModeRef.current = worldMode;
   const { summary, saveSummary, generateSummary, refetch: refetchSummary } = useSummary();
+  // The last render's copies, for code that runs after an await (Retry builds its prompt after the undo wait).
+  const latest = useRef({});
+  latest.current = { settings, summary, plotPoints, gameState, quests };
   // shortcut: the six refetches run in parallel and each swallows its own failure (api toasts it),
   // so one failing GET leaves that resource stale. Upgrade if partial refresh needs a visible state.
   const { saveFullGame, loadGame, listGames, renameGame, deleteGame } = useFullSave(() => {
@@ -117,12 +122,17 @@ export default function GameMaster() {
   // Stop any running generation or summary before the load, so late output cannot land in the loaded game.
   // If the load then fails, the stopped generation or summary stays stopped.
   const loadGameSafely = (gameName) => {
+    const retrying = retryingRef.current;
     generationRef.current++;
     summaryRunRef.current++;
     // A running world update is cancelled too; the server drops a result that arrives after the load.
     world.reset();
     if (loading) stopGeneration();
-    return loadGame(gameName);
+    return loadGame(gameName).then((ok) => {
+      // The load bumped the counter, so a retry waiting on its undo gives up and its reply is already out of the transcript.
+      if (ok === false && retrying) toast.error("The load failed. The reply you were retrying was removed; press Continue to ask for a new one.");
+      return ok;
+    });
   };
 
   const {
@@ -196,7 +206,7 @@ export default function GameMaster() {
 
   const startGeneration = (messages, replyId) => {
     const id = ++generationRef.current;
-    generateChat(messages, settings, (data) => {
+    generateChat(messages, latest.current.settings, (data) => {
       if (id === generationRef.current) handleStream(replyId, data);
     }).then((ok) => {
       // Autosave the transcript once a generation has finished or been stopped. Skip a failed one (its text is
@@ -210,12 +220,14 @@ export default function GameMaster() {
   };
 
   // world: the plot points, game state and quests to use when the screen's copies are older than the files (after an undo).
-  const contextFor = (history, chapters = summary, world = {}) =>
-    buildContext({ settings: settings ?? {}, summary: chapters, turns: history, plotPoints, gameState, quests, ...world });
+  const contextFor = (history, chapters = latest.current.summary, world = {}) => {
+    const now = latest.current;
+    return buildContext({ settings: now.settings ?? {}, summary: chapters, turns: history, plotPoints: now.plotPoints, gameState: now.gameState, quests: now.quests, ...world });
+  };
 
   // The reply turn gets its id before the reply starts. Every send, retry and continue makes a new one.
   // When the never-cut parts of the prompt exceed the budget, nothing is sent or changed: the owner sees why. Returns true when it started.
-  const startReply = (history, chapters = summary, worldNow = {}) => {
+  const startReply = (history, chapters = latest.current.summary, worldNow = {}) => {
     const context = contextFor(history, chapters, worldNow);
     if (context.refused) {
       toast.error(context.refused);
@@ -239,6 +251,7 @@ export default function GameMaster() {
   // The prompt is checked before the reply is removed, so a refused retry changes nothing.
   // The owner's answer to the undo offer comes first: the new reply is built from the world as it is after that answer.
   const handleRetry = async () => {
+    if (retryingRef.current) return;
     const current = turnsRef.current;
     if (current.length === 0) return;
     const last = current[current.length - 1];
@@ -256,21 +269,34 @@ export default function GameMaster() {
     }
     const removed = removeLastTurn();
     if (!removed) return;
+    retryingRef.current = true;
+    try {
+      await finishRetry(removed, history, chapters);
+    } finally {
+      retryingRef.current = false;
+    }
+  };
+
+  const finishRetry = async (removed, history, chapters) => {
     const gen = generationRef.current;
     const undone = await removed.discarded;
     // During the wait the owner may have sent, retried again, erased or loaded a game: then this retry is out of date and does nothing.
     // A send, retry and load bump generationRef; an erase changes the last turn.
     if (gen !== generationRef.current || turnsRef.current[turnsRef.current.length - 1]?.id !== history[history.length - 1]?.id) return;
+    // Settings, plot points, quests and chapters may have changed during the wait (an Accept, a save): use the newest copies.
+    // A chapter saved during the wait is in the newest chapters; if nothing changed they equal the moved ones.
+    chapters = latest.current.summary ?? chapters;
     let worldNow = {};
     if (undone) {
       // The undo changed the world; the screen's copies are one render behind, so read the files again.
       const [gs, pp, qs] = await Promise.all([refetchGameState(), refetchPlotPoints(), refetchQuests()]);
-      worldNow = { gameState: gs ?? gameState, plotPoints: pp ?? plotPoints, quests: qs ?? quests };
+      worldNow = { gameState: gs ?? latest.current.gameState, plotPoints: pp ?? latest.current.plotPoints, quests: qs ?? latest.current.quests };
     }
     startReply(history, chapters, worldNow);
   };
 
   const handleContinue = () => {
+    if (retryingRef.current) return;
     if (turnsRef.current.length === 0) return;
     startReply(turnsRef.current);
   };

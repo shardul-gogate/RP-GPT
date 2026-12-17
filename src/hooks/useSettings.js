@@ -14,7 +14,7 @@ export function useSettings(availableModels = []) {
           // A blank or absent summaryModel means the story model: it is never rewritten.
           const summaryModelExists = !data.summaryModel || availableModels.some(m => m.model === data.summaryModel);
           if (!ollamModelExists || !summaryModelExists) {
-            const correctedSettings = { ...data, ollamaModel: availableModels[0].model, summaryModel: data.summaryModel && !summaryModelExists ? availableModels[0].model : data.summaryModel };
+            const correctedSettings = { ...data, ollamaModel: ollamModelExists ? data.ollamaModel : availableModels[0].model, summaryModel: data.summaryModel && !summaryModelExists ? availableModels[0].model : data.summaryModel };
             setSettings(correctedSettings);
             api.post(ApiPaths.Api_Settings, correctedSettings).catch(() => {});
           } else {

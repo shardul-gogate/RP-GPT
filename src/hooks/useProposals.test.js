@@ -93,3 +93,14 @@ test("an older refetch answer that arrives after a newer one is dropped", async 
   expect(hook.result.current.proposals).toEqual([]);
   expect(hook.result.current.status).toBe("ready");
 });
+
+test("an older refetch that fails after a newer one answered does not set the error status", async () => {
+  const waits = [];
+  api.get.mockImplementation(() => new Promise((resolve, reject) => waits.push({ resolve, reject })));
+  const hook = renderHook(() => useProposals({ turnIds: () => new Set(["t_a"]), onAccepted: jest.fn() }));
+  let first, second;
+  await act(async () => { first = hook.result.current.refetch(); second = hook.result.current.refetch(); });
+  await act(async () => { waits[1].resolve([]); await second; });
+  await act(async () => { waits[0].reject(new Error("late")); await first; });
+  expect(hook.result.current.status).toBe("ready");
+});

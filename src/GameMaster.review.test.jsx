@@ -2,6 +2,7 @@ import { render, screen, waitFor, act, fireEvent, within } from "@testing-librar
 import GameMaster from "./GameMaster";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
+import toast from "react-hot-toast";
 
 // V2-S8: the review screen wired into GameMaster, with a stub server (no real Ollama, no real backend).
 jest.mock("./utils/api", () => ({
@@ -659,5 +660,63 @@ describe("retry wait window", () => {
     await act(async () => { fireEvent.click(button); });
     await done();
     expect(api.postStream).not.toHaveBeenCalled();
+  });
+
+  // R3-S1: a second click inside the wait must not start the reply before the owner's undo is done.
+  test("a double Retry click with an applied change: the undo comes before the stream, and one reply", async () => {
+    const entry = { id: "c_one00001", turnId: REPLY.id, groupId: "", at: T0, source: "ai", file: "gamestate", target: "gamestate", op: "set", before: gs(), after: gs({ currentLocationId: "pp_loc00002" }), status: "applied" };
+    server[ApiPaths.Api_Changes] = [entry];
+    const order = [];
+    handlers[ApiPaths.Api_Changes_Undo] = async (body) => {
+      order.push("undo");
+      server[ApiPaths.Api_Changes] = server[ApiPaths.Api_Changes].map((e) => (e.id === body.entryId ? { ...e, status: "undone" } : e));
+      return ok({});
+    };
+    api.postStream.mockImplementation(async (url, payload, onChunk) => {
+      order.push("stream");
+      onChunk(JSON.stringify({ message: { role: "assistant", content: "New." }, done: true }) + "\n");
+    });
+    await renderGame();
+    const done = hold();
+    await retryClick();
+    await retryClick();
+    await act(async () => { fireEvent.click(screen.getByTitle("Continue Generation")); });
+    expect(api.postStream).not.toHaveBeenCalled();
+    await done();
+    expect(order).toEqual(["undo", "stream"]);
+  });
+
+  // R3-N1: the owner is told when a failed Load took a pending retry with it.
+  test("a failed Load during the wait tells the owner the retried reply was removed", async () => {
+    await renderGame();
+    api.post.mockImplementation((url) => (url === ApiPaths.Api_LoadGame ? Promise.reject(new Error("load failed")) : Promise.resolve(undefined)));
+    const spy = jest.spyOn(toast, "error").mockImplementation(() => {});
+    const done = hold();
+    await retryClick();
+    fireEvent.click(screen.getByTitle("Load"));
+    const button = await screen.findByLabelText("Load save1");
+    await act(async () => { fireEvent.click(button); });
+    await done();
+    expect(spy).toHaveBeenCalledWith(expect.stringMatching(/load failed.*Continue/i));
+    expect(api.postStream).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  // R3-N4: an Accept that finishes during the wait is in the new reply's prompt.
+  test("an Accept that completes during the wait is in the retry's prompt", async () => {
+    const OLD = { ...REPLY, id: "t_repl0001", text: "Earlier reply." };
+    const USER2 = { ...USER, id: "t_user0002", text: "I wait" };
+    server[ApiPaths.Api_Progress] = { schemaVersion: 2, turns: [USER, OLD, USER2, REPLY] };
+    server[ApiPaths.Api_Proposals] = [locationProposal("pr_loc00001", { turnId: OLD.id })];
+    render(<GameMaster />);
+    await screen.findByText(/The gate opens wide/);
+    await screen.findByText("Location: Tavern");
+    const done = hold();
+    await retryClick();
+    await clickButton("Accept change: Location");
+    await screen.findByText("Location: Market");
+    await done();
+    expect(api.postStream).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(api.postStream.mock.calls[0][1])).toMatch(/Market/);
   });
 });

@@ -10,8 +10,8 @@ export function useFullSave(onLoaded) {
 
   const loadGame = (gameName) =>
     api.post(ApiPaths.Api_LoadGame, { gameName })
-      .then(() => onLoaded && onLoaded())
-      .catch(() => {});
+      .then(() => { onLoaded && onLoaded(); return true; })
+      .catch(() => false);
 
   const listGames = () =>
     api.get(ApiPaths.Api_SavedGames).then((saves) => (Array.isArray(saves) ? saves : []));
