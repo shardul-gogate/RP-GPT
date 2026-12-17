@@ -35,7 +35,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S4 | Game state, location, quests | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run; the screens are covered by component tests only. Set `Done` once it passes |
 | V2-S2a | Turn ids and roles | M | In review | | 2026-12-16 | 2026-12-16 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with Ollama) has not been run. Set `Done` once it passes. Real `live/` rewritten (empty transcript); backup `/tmp/rpgpt-live-backup-v2s2a` |
 | V2-S2b | Chat API | M | In review | | 2026-12-16 | 2026-12-17 | Squash-merged locally into `rpgpt-v2`, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run and the cache-reuse measurement was not made. Set `Done` once both are done |
-| V2-S5 | Context builder and prompt preview | L | Todo | | | | |
+| V2-S5 | Context builder and prompt preview | L | In review | | 2026-12-17 | | Built on `feature/v2-s05-context-builder`, not merged. Not `Done` until gate 4 (browser check with Ollama) and the cache-reuse measurement are done |
 | V2-S6 | Change log and undo | L | Todo | | | | |
 | V2-S7 | Proposal engine and scoring kit | L | Todo | | | | |
 | V2-S8 | Review screen | L | Todo | | | | |
@@ -183,23 +183,26 @@ Notes: story turns go to `POST /api/ollama/chat-stream` with `think: false`; Sto
 
 ### V2-S5: Context builder and prompt preview
 Depends on: V2-S2b, V2-S3, V2-S4 · Branch: `feature/v2-s05-context-builder` · Spec: STORIES.md V2-S5
-- [ ] The prompt sections appear in the order of the table in V2_PLAN §4
-- [ ] Scene holds time, day, year, the location card, present characters and active quests
-- [ ] Only whole words match; `Mira` does not match `Miranda`; `Mira's` matches `Mira`; a name under 3 letters is skipped; a capitalised name is case-sensitive and a lowercase-start name is not
-- [ ] Mentions scan the last `mentionTurns` turns plus the player's input, match Names and Aliases of non-archived Characters and Locations, skip anything already in Scene, and show at most about 5 cards, most recent first, each labelled "background, not in the scene"
-- [ ] A pinned Character (at most 3) is always shown first, does not count toward the ~5 cap, is not repeated when already in Scene, and is cut together with the Mentions layer
-- [ ] Memory picks Story Bytes linked to the current location or to characters present or mentioned, then the newest; hand-made bytes are always eligible; bytes inside a summarised range are skipped
-- [ ] Under pressure a Character card loses fields in the plan's order (Appearance, Skills, Age, Personality Traits, Goal; Description last)
-- [ ] Scene caps hold: at most 6 present characters and 5 active quests shown
-- [ ] `contextBudgetWords` defaults to about 55% of `num_ctx` at roughly 0.7 words per token
-- [ ] `legacyKeywords` are no longer matched but still shown on the Story Byte
-- [ ] Over budget: cuts follow Memory, Summary, Mentions, then the oldest recent turns; Rules, Scene and the player's input are never cut; the last `minRecentTurns` stay whole
-- [ ] If the never-cut parts alone exceed the budget, sending is refused with a message
-- [ ] The preview shows what was included and why, what was cut, and estimated tokens against `num_ctx`
-- [ ] Unit tests cover each layer and the allocator
+- [x] The prompt sections appear in the order of the table in V2_PLAN §4
+- [x] Scene holds time, day, year, the location card, present characters and active quests
+- [x] Only whole words match; `Mira` does not match `Miranda`; `Mira's` matches `Mira`; a name under 3 letters is skipped; a capitalised name is case-sensitive and a lowercase-start name is not
+- [x] Mentions scan the last `mentionTurns` turns plus the player's input, match Names and Aliases of non-archived Characters and Locations, skip anything already in Scene, and show at most about 5 cards, most recent first, each labelled "background, not in the scene"
+- [x] A pinned Character (at most 3) is always shown first, does not count toward the ~5 cap, is not repeated when already in Scene, and is cut together with the Mentions layer
+- [x] Memory picks Story Bytes linked to the current location or to characters present or mentioned, then the newest; hand-made bytes are always eligible; bytes inside a summarised range are skipped
+- [x] Under pressure a Character card loses fields in the plan's order (Appearance, Skills, Age, Personality Traits, Goal; Description last)
+- [x] Scene caps hold: at most 6 present characters and 5 active quests shown
+- [x] `contextBudgetWords` defaults to about 55% of `num_ctx` at roughly 0.7 words per token
+- [x] `legacyKeywords` are no longer matched but still shown on the Story Byte
+- [x] Over budget: cuts follow Memory, Summary, Mentions, then the oldest recent turns; Rules, Scene and the player's input are never cut; the last `minRecentTurns` stay whole
+- [x] If the never-cut parts alone exceed the budget, sending is refused with a message
+- [x] The preview shows what was included and why, what was cut, and estimated tokens against `num_ctx`
+- [x] Unit tests cover each layer and the allocator
 - [ ] The cache-reuse measurement is noted in the ticket
-- [ ] The prompt preview does what [V2_UI.md](V2_UI.md) describes, including the refused-send notice, as a plain screen in the existing modal system (no styling polish, no Storybook or Playwright)
+- [x] The prompt preview does what [V2_UI.md](V2_UI.md) describes, including the refused-send notice, as a plain screen in the existing modal system (no styling polish, no Storybook or Playwright)
 - [ ] Gates in STORIES §1 pass
+
+Notes: built in `src/utils/context.js` (pure, no clock or network; `buildContext` returns the messages, a `refused` message and the preview structure). `buildChatMessages`, `getTriggeredPlotPoints` and `getContextMessages` are gone from `prompt.js`; V2-S2b's route, Continue rule and `replyLength` behave as before (their tests pass unchanged apart from the system message text, which is now the Scene layer, and one `num_ctx` of 99 that would now be a 38-word budget). Settings `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder` are optional, validated server-side, in the seed (all but the budget, which follows `num_ctx`) and in `ContextLimits` in both `constants.js` files (compared by a backend test). **No data rewrite:** every new setting is optional, so the owner's real `live/ollamasettings.json` (md5 cd18487a..., `num_ctx` 12288, so a default budget of 4730 words) is untouched and validates. Mentions, Memory, Scene, the allocator, each cut-order step, card field loss, never-cut overflow and the Mira/Miranda example are table-driven unit tests; 19 deliberate breaks were tried and 18 were caught by at least one test; the survivor (scanning the hidden Continue line for names) changes nothing because that line holds no names (log in `/tmp/rpgpt-v2/s05-breaks.log`). **Not run: gate 4** (nothing was seen in a browser; the preview and the refused send are covered by component tests with a fake Ollama), so the Gates item stays open. **Cache-reuse measurement: not done**, it needs a running Ollama and no numbers exist; the open note from V2-S2b stands. What the V2-S5 layout predicts, for whoever measures: Rules and Summary come first and only change when the settings or a chapter change; Memory and Mentions change when the scene or mentions change; so a scene change moves the recompute point to the Memory layer and everything after it (recent turns) is recomputed. Limits and decisions: (1) until V2-S9 writes summaries the recent story is every turn after the last chapter, so in a long story it can fill the budget and Memory, Summary and Mentions are cut first, as the cut order says; (2) the word count is whitespace words of the text sent (headings and bullets count) and the token figure is words / 0.7, an estimate; (3) Memory has no item cap other than the budget; (4) sample items never reach the prompt through Mentions, Memory or pins; (5) a Scene card compaction uses the §4.2 field order and never removes Description, then sending is refused; (6) when a chapter covers the last turns, up to `minRecentTurns` covered turns are still sent so the model keeps the thread; (7) the chapter numbers in the Summary layer keep their place when older chapters are cut; (8) `useSettings` may deliver `null` settings before the first fetch, the builder then uses defaults; (9) Retry checks the prompt before it removes the reply, so a refused Retry changes nothing.
+
 
 ### V2-S6: Change log and undo
 Depends on: V2-S2a, V2-S3, V2-S4 · Branch: `feature/v2-s06-change-log` · Spec: STORIES.md V2-S6

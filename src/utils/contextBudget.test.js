@@ -160,6 +160,21 @@ describe("the allocator", () => {
   });
 });
 
+describe("pinned cards and the cut", () => {
+  test("a pinned card is cut together with the Mentions layer, after Memory and Summary", () => {
+    const pin = char("Pippa", { pinned: true });
+    const o = { settings: { systemInstructions: words(250) }, turns: T(["go"]), plotPoints: [pin, byte(words(30, "mem"))], summary: [] };
+    const full = build(o);
+    const mem = sec(full, "memory").words;
+    const m1 = build({ ...o, settings: { ...o.settings, contextBudgetWords: full.budget.totalWords - 1 } });
+    expect(sec(m1, "memory").included).toHaveLength(0);
+    expect(labels(m1, "mentions")).toEqual(["Pippa"]);
+    const m2 = build({ ...o, settings: { ...o.settings, contextBudgetWords: full.budget.totalWords - mem - 1 } });
+    expect(labels(m2, "mentions")).toEqual([]);
+    expect(sec(m2, "mentions").cut.at(-1)).toEqual({ label: "Pippa", reason: "over budget" });
+  });
+});
+
 describe("never-cut overflow", () => {
   test("when Rules, Scene, the floor and the input alone exceed the budget, sending is refused with a message", () => {
     const r = build({ settings: { systemInstructions: words(300), contextBudgetWords: 250 }, turns: T(["a", "b", "go"]) });

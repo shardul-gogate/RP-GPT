@@ -102,7 +102,7 @@ A pure module `src/utils/context.js` builds the chat messages. One `system` mess
 
 ### 4.3 Budget
 
-The allocator counts Rules, Scene, the floor of recent turns and the player's input first. These are never cut. Scene is capped: at most 6 present characters, at most 5 active quests shown, and compaction inside Scene in this order: Appearance, Traits, Goal. If the never-cut parts alone exceed the budget, the builder does not cut silently: the preview shows the problem and sending is refused with a clear message. Cutting inside a turn never happens; whole turns only. The preview shows each section, what was included and why, word and estimated token counts, and what was cut.
+The allocator counts Rules, Scene, the floor of recent turns and the player's input first. These are never cut. Scene is capped: at most 6 present characters, at most 5 active quests shown, and compaction inside Scene uses the card order of §4.2 (Appearance, Skills, Age, Traits, Goal; Description is never taken out of Scene) and happens only after every cuttable part is gone and before sending is refused. If the never-cut parts alone exceed the budget, the builder does not cut silently: the preview shows the problem and sending is refused with a clear message. Cutting inside a turn never happens; whole turns only. Until V2-S9 writes summaries, the recent story is every turn after the last chapter, so in a long story with no summary it can use the whole budget and Memory, Summary and Mentions are cut first, in that order. The preview shows each section, what was included and why, word and estimated token counts, and what was cut.
 
 ## 5. Change log, proposals and undo (V2-S6 to V2-S8)
 
