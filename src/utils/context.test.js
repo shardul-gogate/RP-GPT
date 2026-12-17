@@ -1,4 +1,4 @@
-import { resolveContextSettings, defaultBudgetWords, estimateTokens, countWords, CONTINUE_LINE, SHORT_REPLY_RULE, BACKGROUND_LABEL } from "./context";
+import { buildContext, resolveContextSettings, defaultBudgetWords, estimateTokens, countWords, CONTINUE_LINE, SHORT_REPLY_RULE, BACKGROUND_LABEL } from "./context";
 import { char, loc, byte, quest, T, chapter, gs, build, sec, sys, labels } from "./contextFixtures";
 
 describe("settings", () => {
@@ -174,6 +174,21 @@ describe("Mentions: whole words", () => {
     expect(run("Al", [char("Al", { aliases: ["Alf"] })])).toEqual([]);
     expect(run("Alf", [char("Al", { aliases: ["Alf"] })])).toEqual(["Al"]);
   });
+  test("the minimum length counts letters and digits, not punctuation or spaces", () => {
+    expect(run("A.B and 1 2 and !!! and a-b", [char("A.B"), char("1 2"), char("!!!"), char("a-b")])).toEqual([]);
+    expect(run("Zoë 李雷明 R2D", [char("Zoë"), char("李雷明"), char("R2D")]).sort()).toEqual(["R2D", "Zoë", "李雷明"].sort());
+  });
+  test("a name of several words cannot match across two turns", () => {
+    const lady = loc("Lady Mira");
+    expect(sec(build({ turns: T(["we met Lady", "Mira went home", "ok"]), plotPoints: [lady] }), "mentions").included).toEqual([]);
+    expect(sec(build({ turns: T(["we met Lady Mira", "ok", "go"]), plotPoints: [lady] }), "mentions").included).toHaveLength(1);
+    expect(sec(build({ turns: T(["we met", "Lady", "Mira"]), plotPoints: [lady] }), "mentions").included).toEqual([]);
+  });
+  test("with no rules, scene or layers there is no system message", () => {
+    const r = buildContext({ settings: {}, turns: T(["go"]) });
+    expect(r.messages).toEqual([{ role: "user", content: "go" }]);
+    expect(build({ turns: T(["go"]) }).messages[0].role).toBe("system");
+  });
   test("a name of several words matches as a whole phrase", () => {
     expect(run("near the Old Mill today", [loc("Old Mill")])).toEqual(["Old Mill"]);
     expect(run("the Old Millstone", [loc("Old Mill")])).toEqual([]);
@@ -183,8 +198,8 @@ describe("Mentions: whole words", () => {
     expect(run("Mill Mira", [loc("Mill", { archived: true }), char("Mira", { sample: true })])).toEqual([]);
   });
   test("regex characters in a name are matched literally", () => {
-    expect(run("see (X+Y) now", [loc("X+Y")])).toEqual(["X+Y"]);
-    expect(run("XxY", [loc("X+Y")])).toEqual([]);
+    expect(run("see (X+YZ) now", [loc("X+YZ")])).toEqual(["X+YZ"]);
+    expect(run("XxYZ", [loc("X+YZ")])).toEqual([]);
   });
   test("legacyKeywords are not matched; Story Bytes are not word-matched at all", () => {
     const b = byte("The dragon sleeps", { legacyKeywords: ["dragon", "castle"] });

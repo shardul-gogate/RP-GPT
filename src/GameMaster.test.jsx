@@ -584,6 +584,54 @@ describe("context builder (V2-S5)", () => {
     expect(screen.queryByRole("dialog", { name: "Prompt preview" })).toBeNull();
   });
 
+  test("the prompt preview lists what was cut and why", async () => {
+    const bytes = Array.from({ length: 4 }, (_, i) => ({ ...blankPlotPoint("story_byte"), plot: `event ${i} ${Array(60).fill("w").join(" ")}`, createdAt: `2026-12-1${i}T10:00:00.000Z` }));
+    server[ApiPaths.Api_PlotPoints] = bytes;
+    server[ApiPaths.Api_Settings] = { ...settings, contextBudgetWords: 200 };
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    const cutList = await screen.findByRole("list", { name: "Memory cut" });
+    expect(cutList.textContent).toMatch(/Cut: event \d.*: over budget/);
+  });
+
+  test("the prompt preview warns, in a status, when the estimate is above num_ctx", async () => {
+    server[ApiPaths.Api_Settings] = { ...settings, options: { num_ctx: 8 }, contextBudgetWords: 200000, systemInstructions: Array(60).fill("rule").join(" ") };
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    expect((await screen.findByRole("status")).textContent).toMatch(/more than num_ctx \(8\)/);
+  });
+
+  test("the prompt preview has no warning when the estimate fits num_ctx", async () => {
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    await screen.findByRole("dialog", { name: "Prompt preview" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  test("while a reply is streaming the preview says it includes the reply being written; otherwise not", async () => {
+    let finish;
+    api.postStream.mockImplementation((url, payload, onChunk) => {
+      onChunk(JSON.stringify({ message: { role: "assistant", content: "partial" } }) + "\n");
+      return new Promise((resolve) => { finish = resolve; });
+    });
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "go" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    await screen.findByText(/partial/);
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    expect((await screen.findByRole("dialog", { name: "Prompt preview" })).textContent).toMatch(/includes the reply being written/);
+    fireEvent.click(screen.getByTitle("Close"));
+    await act(async () => { finish(true); });
+    await waitFor(() => expect(screen.queryByText(/Stop/)).toBeNull());
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    expect((await screen.findByRole("dialog", { name: "Prompt preview" })).textContent).not.toMatch(/includes the reply being written/);
+  });
+
   test("the prompt preview of an empty story with no draft says to type a message", async () => {
     server[ApiPaths.Api_Progress] = prog();
     render(<GameMaster />);

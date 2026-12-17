@@ -52,8 +52,8 @@ const startsCapital = (name) => name[0] !== name[0].toLowerCase();
 const nameRegex = (name) =>
   new RegExp(`(?<![\\p{L}\\p{N}_])${name.split(/\s+/).map(escapeRegex).join("\\s+")}(?![\\p{L}\\p{N}_])`, startsCapital(name) ? "gu" : "giu");
 
-// Names and aliases an item can be matched by. Names under 3 letters are skipped.
-const namesOf = (p) => [p.name, ...(p.aliases ?? [])].map((s) => (s ?? "").trim()).filter((s) => Array.from(s).length >= L.nameMinLetters);
+// Names and aliases an item can be matched by. Names with fewer than 3 letters or digits are skipped (punctuation and spaces do not count).
+const namesOf = (p) => [p.name, ...(p.aliases ?? [])].map((s) => (s ?? "").trim()).filter((s) => (s.match(/[\p{L}\p{N}]/gu) ?? []).length >= L.nameMinLetters);
 
 // Where (offset in the text) and by which name an item was last mentioned, or null.
 const lastMention = (p, text) => {
@@ -150,7 +150,8 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
 
   // Mentions
   const scanTurns = cfg.mentionTurns > 0 ? history.slice(-cfg.mentionTurns) : [];
-  const scanText = [...scanTurns.map((t) => t.text), continuing ? "" : input].join("\n");
+  // Joined with NUL, which \s does not match, so a multi-word name cannot match across two turns.
+  const scanText = [...scanTurns.map((t) => t.text), continuing ? "" : input].join("\u0000");
   const matches = [];
   for (const p of usable.filter((x) => x.type === "character" || x.type === "location")) {
     const m = lastMention(p, scanText);
@@ -210,13 +211,24 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   let recentStart = 0;
   const cut = { summary: [], memory: memoryCut, mentions: [], recent: [], scene: [] };
   const sum = (a) => a.reduce((x, y) => x + y, 0);
-  const words = () => countWords(rules) + countWords(summaryText(summaryItems)) + countWords(memoryText(memoryItems)) + countWords(mentionsText(mentionItems, mentionLevel))
-    + countWords(sceneText(scene, sceneLevel)) + sum(recentWords.slice(recentStart)) + countWords(input);
+  // Summary, Memory and the recent turns can hold thousands of items, so their word counts are kept as running totals
+  // and reduced on each cut (linear). Mentions and Scene are capped and small, so they are recounted.
+  const sumHeader = countWords(summaryText([{ text: "x" }])) - 1;
+  const memHeader = countWords(memoryText([{ text: "x" }])) - countWords("- x");
+  const sumWords = summaryItems.map((i) => countWords(i.text));
+  const memWords = memoryItems.map((i) => countWords(`- ${i.text}`));
+  let sumTotal = sum(sumWords);
+  let memTotal = sum(memWords);
+  let recentTotal = sum(recentWords);
+  const rulesWords = countWords(rules);
+  const inputWords = countWords(input);
+  const words = () => rulesWords + (summaryItems.length ? sumHeader + sumTotal : 0) + (memoryItems.length ? memHeader + memTotal : 0)
+    + countWords(mentionsText(mentionItems, mentionLevel)) + countWords(sceneText(scene, sceneLevel)) + recentTotal + inputWords;
   const over = () => words() > cfg.budgetWords;
 
   const steps = {
-    memory: () => { const x = memoryItems.pop(); if (x) cut.memory.push({ label: x.label, reason: "over budget" }); return !!x; },
-    summary: () => { const x = summaryItems.shift(); if (x) cut.summary.push({ label: x.label, reason: "over budget" }); return !!x; },
+    memory: () => { const x = memoryItems.pop(); if (x) memTotal -= memWords.pop(); if (x) cut.memory.push({ label: x.label, reason: "over budget" }); return !!x; },
+    summary: () => { const x = summaryItems.shift(); if (x) sumTotal -= sumWords.shift(); if (x) cut.summary.push({ label: x.label, reason: "over budget" }); return !!x; },
     mentions: () => {
       if (mentionLevel < CARD_DROP_ORDER.length) {
         const before = words();
@@ -232,6 +244,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   for (const layer of cfg.cutOrder) while (over() && steps[layer]());
   while (over() && recentStart < floorStart) {
     cut.recent.push({ label: `${recent[recentStart].role} turn ${recent[recentStart].id}`, reason: "over budget (oldest first)" });
+    recentTotal -= recentWords[recentStart];
     recentStart++;
   }
   while (over() && sceneLevel < SCENE_DROP_LEVELS) {
@@ -253,7 +266,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
 
   const system = [rules, summaryText(summaryItems), memoryText(memoryItems), mentionsText(mentionItems, mentionLevel), sceneStr].filter(Boolean).join("\n\n");
   const messages = [
-    { role: "system", content: system },
+    ...(system ? [{ role: "system", content: system }] : []), // an empty system message is left out
     ...recentKept.map((t) => ({ role: t.role, content: t.text.trim() })),
     { role: "user", content: input },
   ];

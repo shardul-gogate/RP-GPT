@@ -247,6 +247,22 @@ describe("what the preview reads", () => {
     const r = build({ turns: T(["a b", "c d", "Mira e"]), plotPoints: [char("Mira")] });
     expect(r.budget.totalWords).toBe(r.messages.reduce((n, m) => n + countWords(m.content), 0));
   });
+  test.each([60, 90, 130, 200, 400])("the running word count equals the words of the messages at budget %i, cuts included", (budgetWords) => {
+    const turns = T(Array.from({ length: 12 }, (_, i) => `turn ${i} ${words(i + 3)} Mira`));
+    const plotPoints = [char("Mira", { appearance: words(8), skills: ["a", "b"], goal: words(5) }), ...Array.from({ length: 9 }, (_, i) => byte(`byte ${i} ${words(i + 1)}`, { createdAt: `2026-12-1${i}T10:00:00.000Z` }))];
+    const summary = [chapter(`first ${words(10)}`, 0, 1)];
+    const r = build({ settings: { systemInstructions: "RULES", contextBudgetWords: Math.max(budgetWords, 200) }, turns, plotPoints, summary, gameState: gs() });
+    const r2 = build({ settings: { systemInstructions: "RULES", contextBudgetWords: 200 }, turns, plotPoints, summary: [], gameState: gs() });
+    for (const x of [r, r2]) expect(x.budget.totalWords).toBe(x.messages.reduce((n, m) => n + countWords(m.content), 0));
+  });
+  test("a big story at a small budget is cut in linear time (3000 Story Bytes, 3000 words)", () => {
+    const bytes = Array.from({ length: 3000 }, (_, i) => byte(`event ${i} happened`, { createdAt: `2026-12-16T10:${String(i % 60).padStart(2, "0")}:00.000Z` }));
+    const t0 = Date.now();
+    const r = build({ settings: { systemInstructions: "RULES", contextBudgetWords: 3000 }, turns: T(["go"]), plotPoints: bytes });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(r.budget.totalWords).toBeLessThanOrEqual(3000);
+    expect(sec(r, "memory").cut.length).toBeGreaterThan(0);
+  });
   test("the cut layers are the shared ones", () => {
     expect(ContextLimits.layers).toEqual(["memory", "summary", "mentions"]);
   });

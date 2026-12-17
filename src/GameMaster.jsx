@@ -287,6 +287,7 @@ export default function GameMaster() {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.PROMPT_PREVIEW &&
         <PromptPreviewModal
           closeModal={closeLargeModal}
+          streaming={loading && turns[turns.length - 1]?.role === "assistant"}
           context={contextFor(prompt ? [...turns, { id: "t_preview", role: "user", text: prompt }] : turns)}
         />
       }
