@@ -681,6 +681,34 @@ test("a crash after the journal is written is finished at startup; a crash befor
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("a crash during a rollback (journal already gone) restores the replaced files from their backups at startup", async () => {
+  reset();
+  const dir = fs.mkdtempSync(path.join(path.dirname(LiveDir), "rollback-"));
+  try {
+    const id = "0123456789ab";
+    const [a, b, c] = files;
+    // a was renamed (new content, its backup holds the old one); b was never renamed (old file, its temp file still there, its backup half copied)
+    fs.writeFileSync(path.join(dir, a), '"new a"'); fs.writeFileSync(path.join(dir, `${a}.${id}.bak`), '"old a"');
+    fs.writeFileSync(path.join(dir, b), '"old b"'); fs.writeFileSync(path.join(dir, `${b}.${id}.tmp`), '"new b"'); fs.writeFileSync(path.join(dir, `${b}.${id}.bak`), '"ol');
+    fs.writeFileSync(path.join(dir, c), '"old c"');
+    assert.deepEqual(await recoverJournal(dir), { finished: false });
+    assert.equal(fs.readFileSync(path.join(dir, a), "utf8"), '"old a"');
+    assert.equal(fs.readFileSync(path.join(dir, b), "utf8"), '"old b"');
+    assert.equal(fs.readFileSync(path.join(dir, c), "utf8"), '"old c"');
+    assert.deepEqual(fs.readdirSync(dir).sort(), [a, b, c].sort());
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the id of an undone group is still refused (any status counts)", async () => {
+  reset();
+  assert.equal((await post({ groupId: "g_undone01", changes: [pp({ op: "create", value: character("pp_char0003") })] })).status, 200);
+  assert.equal((await undo({ entryId: log()[0].id })).status, 200);
+  assert.equal(log()[0].status, "undone");
+  const r = await post({ groupId: "g_undone01", changes: [pp({ op: "create", value: character("pp_char0004") })] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /already used/);
+});
+
 test("commitFiles refuses a name outside the batch whitelist", async () => {
   await assert.rejects(() => commitFiles(LiveDir, { "ollamasettings.json": {} }), /Not a batch file/);
   await assert.rejects(() => commitFiles(LiveDir, { "../x.json": {} }), /Not a batch file/);
