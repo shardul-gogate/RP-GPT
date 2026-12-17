@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import EditCanvasMessage from "./EditCanvasMessage";
 
-export default function Canvas({ turns, onEditTurn }) {
+// renderAfter(turn): extra content under a turn (the proposals and the world update chip of a reply).
+export default function Canvas({ turns, onEditTurn, renderAfter }) {
   // The turn being edited is found by its id, so an erase or a new turn cannot move the editor onto another turn.
   const [editingId, setEditingId] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -41,15 +42,17 @@ export default function Canvas({ turns, onEditTurn }) {
               onChange={setEditValue}
             />
           ) : (
-            <span
-              className="canvas-message"
-              key={turn.id}
-              data-turn-id={turn.id}
-              data-role={turn.role}
-              onClick={() => handleStartEdit(turn.id, turn.text)}
-            >
-              {turn.text}{' '}
-            </span>
+            <Fragment key={turn.id}>
+              <span
+                className="canvas-message"
+                data-turn-id={turn.id}
+                data-role={turn.role}
+                onClick={() => handleStartEdit(turn.id, turn.text)}
+              >
+                {turn.text}{' '}
+              </span>
+              {renderAfter?.(turn)}
+            </Fragment>
           )
         ))
       }

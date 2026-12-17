@@ -22,7 +22,8 @@ export const IconButtonEnum = {
     CLOSE: "close",
     SUMMARIZE: "summarize",
     PROMPT_PREVIEW: "promptpreview",
-    CHANGES: "changes"
+    CHANGES: "changes",
+  REVIEW: "review"
 };
 
 export const InputIconEnum = {
@@ -54,5 +55,6 @@ export const LargeModalTypeEnum = {
   PLOT_POINTS: "plotpoints",
   SUMMARIZE: "summarize",
   PROMPT_PREVIEW: "promptpreview",
-  CHANGES: "changes"
+  CHANGES: "changes",
+  REVIEW: "review"
 }

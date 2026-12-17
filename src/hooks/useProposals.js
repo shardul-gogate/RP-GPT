@@ -1,0 +1,111 @@
+import { useState, useCallback, useRef } from "react";
+import toast from "react-hot-toast";
+import { ApiPaths } from "../utils/constants";
+import api from "../utils/api";
+import { groupProposals, acceptableGroups } from "../utils/proposals";
+
+// A POST that never throws and never toasts: { ok, status, body }. Network failures are status 0.
+export const quietPost = async (url, data) => {
+  try {
+    return (await api.postRaw(url, data)) ?? { ok: false, status: 0, body: null };
+  } catch {
+    return { ok: false, status: 0, body: null };
+  }
+};
+
+// The pending proposals (proposals.json) and what the owner does with them (V2_PLAN §5). The AI only proposes: nothing is written until accept.
+// turnIds: () => Set of the ids of the turns now in the transcript. Accept checks it: a proposal whose turn is gone is out of date.
+// onAccepted: runs after something was written, so the editors, the world panel and the change log refetch.
+export function useProposals({ turnIds, onAccepted }) {
+  const [proposals, setProposalsState] = useState([]);
+  const [status, setStatus] = useState("loading"); // "loading" | "ready" | "error"
+  const [busy, setBusy] = useState(false);
+  const listRef = useRef([]);
+  const busyRef = useRef(false);
+  const setProposals = (list) => { listRef.current = list; setProposalsState(list); };
+
+  const refetch = useCallback(() => {
+    setStatus((s) => (s === "ready" ? s : "loading"));
+    return api.get(ApiPaths.Api_Proposals, { silent: true })
+      .then((data) => { setProposals(Array.isArray(data) ? data : []); setStatus("ready"); })
+      .catch(() => setStatus("error"));
+  }, []);
+
+  // Marks a proposal (and its group) out of date on the server, then refetches.
+  const markStale = async (ids) => {
+    await quietPost(ApiPaths.Api_Proposals_Status, { ids, status: "stale" });
+    await refetch();
+  };
+
+  // Accepts one proposal or its whole group. Resolves "accepted" | "stale" | "gone" | "failed".
+  const acceptGroup = async (group) => {
+    const first = group.members[0];
+    // The turn it came from must still be in the story; a retried or erased turn made its proposals meaningless.
+    if (group.members.some((m) => !turnIds().has(m.turnId))) {
+      await markStale(group.members.map((m) => m.id));
+      return "stale";
+    }
+    const result = await quietPost(ApiPaths.Api_Proposals_Accept, { id: first.id });
+    if (result.ok) {
+      await refetch();
+      onAccepted?.();
+      return "accepted";
+    }
+    const code = result.body?.code;
+    if (result.status === 409 && code === "stale") { await refetch(); toast.error("Out of date: this change no longer fits. Decline it."); return "stale"; }
+    // Gone (404) or no longer pending: another click or a lost answer already settled it. Look at what the files say now.
+    if (result.status === 404 || (result.status === 409 && code === "not_pending")) {
+      await refetch();
+      onAccepted?.();
+      return "gone";
+    }
+    toast.error(result.body?.message ?? "Could not accept the change.");
+    // A lost answer (network failure) may still have written: look again.
+    if (result.status === 0) { await refetch(); onAccepted?.(); }
+    return "failed";
+  };
+
+  const exclusive = async (fn) => {
+    if (busyRef.current) return undefined;
+    busyRef.current = true;
+    setBusy(true);
+    try { return await fn(); } finally { busyRef.current = false; setBusy(false); }
+  };
+
+  const accept = (id) => exclusive(async () => {
+    const group = groupProposals(listRef.current).find((g) => g.members.some((m) => m.id === id));
+    if (!group || group.status !== "pending") return "gone";
+    return acceptGroup(group);
+  });
+
+  // Every pending group that is not out of date, one after another. Stops at the first failure.
+  const acceptAll = () => exclusive(async () => {
+    const counts = { accepted: 0, stale: 0 };
+    for (const group of acceptableGroups(listRef.current)) {
+      const outcome = await acceptGroup(group);
+      if (outcome === "failed") break;
+      if (outcome === "accepted") counts.accepted++;
+      if (outcome === "stale") counts.stale++;
+    }
+    toast(`Accepted ${counts.accepted}${counts.stale ? `, ${counts.stale} out of date` : ""}`);
+    return counts;
+  });
+
+  // Decline keeps the proposal as declined (the server does not propose it again for 5 turns); a group is declined as a whole.
+  const decline = (id) => exclusive(async () => {
+    const result = await quietPost(ApiPaths.Api_Proposals_Status, { ids: [id], status: "declined" });
+    if (!result.ok) toast.error(result.body?.message ?? "Could not decline the change.");
+    await refetch();
+    return result.ok;
+  });
+
+  // Retry or erase of a turn: its pending and out-of-date proposals go (a declined one stays: it still blocks a re-proposal).
+  const discardTurn = async (turnId) => {
+    const ids = listRef.current.filter((p) => p.turnId === turnId && p.status !== "declined").map((p) => p.id);
+    if (ids.length === 0) return;
+    await quietPost(ApiPaths.Api_Proposals_Remove, { ids });
+    await refetch();
+  };
+
+  return { proposals, status, busy, refetch, accept, acceptAll, decline, discardTurn };
+}
