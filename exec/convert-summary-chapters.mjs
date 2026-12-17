@@ -32,7 +32,7 @@ if (isMain) {
   const dataDir = fs.realpathSync(process.argv[2]);
   const folders = [path.join(dataDir, "live")];
   const saves = path.join(dataDir, "saved_games");
-  if (fs.existsSync(saves)) for (const e of fs.readdirSync(saves, { withFileTypes: true })) if (e.isDirectory()) folders.push(path.join(saves, e.name));
+  if (fs.existsSync(saves)) for (const e of fs.readdirSync(saves, { withFileTypes: true })) if (e.isDirectory() || e.isSymbolicLink()) folders.push(path.join(saves, e.name));
   let failed = 0, converted = 0;
   for (const dir of folders) {
     const file = path.join(dir, "summary.json");

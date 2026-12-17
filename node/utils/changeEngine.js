@@ -116,6 +116,15 @@ const validateWork = (work, touched) => {
         const invalid = validateResourceBody(Resource[file], work[file]);
         if (invalid) return fail(400, invalid);
     }
+    // shortcut: /api/changes cannot see turn order, so it cannot check overlap or order of chapters (the draft and Accept do). It refuses the one case it can see:
+    // two chapters that start or end on the same turn. Upgrade if chapters can be made without a draft.
+    if (touched.has("summary")) {
+        for (const key of ["fromTurnId", "toTurnId"]) {
+            const ids = work.summary.map((c) => c[key]);
+            const dup = ids.find((id, i) => ids.indexOf(id) !== i);
+            if (dup) return fail(400, `Invalid changes: two chapters have the same ${key} '${dup}'.`);
+        }
+    }
     if (touched.has("plotpoints") || touched.has("gamestate")) {
         if (validateGameState(work.gamestate)) return fail(500, ResetMessage);
         const bad = checkGameStatePointers(work.gamestate, work.plotpoints);

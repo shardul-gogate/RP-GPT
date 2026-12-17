@@ -75,6 +75,12 @@ export const parseDraftText = (text) => {
     return t !== "" && t.length <= S.textMax ? t : null;
 };
 
+// A merge answer must also be shorter than the chapters it replaces: a model that expands them only adds noise (the caller retries once).
+export const parseMergeText = (run) => (text) => {
+    const t = parseDraftText(text);
+    return t !== null && t.length <= run.reduce((n, c) => n + c.text.trim().length, 0) ? t : null;
+};
+
 // One pending proposal that adds a chapter. The owner may edit the text before Accept (Accept takes the text).
 export const buildDraftProposal = ({ fromTurnId, toTurnId, text }, { now, newId }) => {
     const id = newId("c_");

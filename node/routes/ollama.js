@@ -78,7 +78,7 @@ export default function register(app, { client = defaultClient, healthTimeoutMs 
     }
   });
 
-  // Shared by both stream routes. start(stream payload) returns Ollama's stream; every chunk goes out as one JSON line.
+  // Used by the chat stream route. start(stream payload) returns Ollama's stream; every chunk goes out as one JSON line.
   // Each entry in activeStreams is { stream, stopped }; stopped means Stop arrived before start() returned its stream.
   const runStream = async (req, res, start, mapChunk = (c) => c) => {
     const { streamId } = req.body ?? {};

@@ -25,6 +25,9 @@ const settings = (extra = {}) => ({ ollamaModel: "story-model", summaryModel: "s
 let script = [];
 let calls = [];
 let streams = [];
+// Calls to the fake that have not finished or been aborted, and the most there ever were at once (V2-S9 R1 S1: never two from us at once).
+let active = 0;
+let maxActive = 0;
 const fake = {
   list: async () => ({ models: [] }),
   abort() {},
@@ -35,14 +38,20 @@ const fake = {
     if (entry.never) await new Promise(() => {});
     let release;
     const gate = new Promise((r) => { release = r; });
+    active++;
+    maxActive = Math.max(maxActive, active);
+    let over = false;
+    const finish = () => { if (!over) { over = true; active--; } };
     const s = {
       aborted: false, release: () => release(),
-      abort() { s.aborted = true; release(); },
+      abort() { s.aborted = true; finish(); release(); },
       async *[Symbol.asyncIterator]() {
+        try {
         const text = typeof entry === "string" ? entry : entry.text ?? entry.hold;
         if (typeof entry === "object" && entry.hold !== undefined) { await gate; if (s.aborted) return; }
         yield { message: { role: "assistant", content: text }, done: false };
         yield { message: { role: "assistant", content: "" }, done: true };
+        } finally { finish(); }
       },
     };
     streams.push(s);
@@ -81,7 +90,7 @@ const snapshot = () => Object.fromEntries(files.map((f) => [f, hash(f)]));
 const leftovers = () => fs.readdirSync(LiveDir).filter((f) => /\.(tmp|bak)$|journal/.test(f));
 
 beforeEach(() => {
-  script = []; calls = []; streams = []; requests = 0; closedSockets = 0;
+  script = []; calls = []; streams = []; active = 0; maxActive = 0; requests = 0; closedSockets = 0;
   putLive("plotpoints.json", []);
   putLive("gamestate.json", gameState());
   putLive("quests.json", [quest("q_quest001")]);
@@ -186,6 +195,36 @@ test("the draft waits while a world update runs (409 world_running) and then wor
   streams[0].release();
   assert.equal((await world).body.data.status, "ok");
   assert.equal((await draft(draftBody(1, 3))).status, 200);
+});
+
+test("a world update that starts while a draft runs cancels the draft first: the world wins and Ollama never has two calls from us", async () => {
+  script = [{ hold: "Draft that is never stored." }, { hold: '{"ops":[]}' }];
+  const pending = draft(draftBody(1, 3));
+  await until(() => streams.length === 1, "draft call");
+  const world = post(app, "/api/world/extract", { runId: `w-${++n}`, turnId: ids[11], playerText: "x", replyText: "The reply." });
+  await until(() => streams.length === 2, "world call");
+  assert.equal(streams[0].aborted, true, "the draft call was aborted");
+  assert.equal(maxActive, 1);
+  assert.deepEqual((await pending).body.data, { status: "cancelled" });
+  streams[1].release();
+  assert.equal((await world).body.data.status, "ok");
+  assert.deepEqual(readLive("proposals.json").filter((p) => p.change?.file === "summary"), [], "the cancelled draft stored nothing");
+  assert.equal((await draft(draftBody(1, 3))).status, 200, "the draft can be asked for again");
+});
+
+test("a draft and a world update that arrive together: the world update runs, the draft is cancelled or refused, never two calls at once", async () => {
+  script = [{ hold: '{"ops":[]}' }, { hold: '{"ops":[]}' }];
+  const d = draft(draftBody(1, 3));
+  const w = post(app, "/api/world/extract", { runId: `w-${++n}`, turnId: ids[11], playerText: "x", replyText: "The reply." });
+  await until(() => streams.length >= 1, "a call");
+  await tick(150);
+  assert.equal(maxActive, 1);
+  streams.forEach((x) => x.release());
+  const [dr, wr] = await Promise.all([d, w]);
+  assert.equal(wr.body.data.status, "ok");
+  assert.ok((dr.status === 200 && dr.body.data.status === "cancelled") || (dr.status === 409 && dr.body.code === "world_running"), JSON.stringify(dr.body));
+  assert.equal(maxActive, 1);
+  assert.deepEqual(readLive("proposals.json").filter((p) => p.change?.file === "summary"), []);
 });
 
 test("two drafts at once: the second is refused, the first completes; a pending draft blocks the next one", async () => {
@@ -349,6 +388,57 @@ test("pickMergeRun: newest 2 stay apart, the run is contiguous from the oldest, 
   assert.equal(pickMergeRun([c(1, 1500), c(2, 600), c(3, 5), c(4, 5)]), null, "the first two together are over 2000 words");
   assert.equal(pickMergeRun([c(1, 1000), c(2, 1000), c(3, 5), c(4, 5)]).length, 2, "exactly 2000 words fit");
   assert.equal(pickMergeRun([c(1, 1000), c(2, 1001), c(3, 5), c(4, 5)]), null);
+});
+
+test("a merge's delete changes carry each chapter's own rev, and two merges get different group ids", async () => {
+  putLive("summary.json", sixChapters(10).map((c, i) => ({ ...c, rev: i + 3 })));
+  const first = await merge();
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  const list = first.body.data.proposals;
+  assert.deepEqual(list.map((p) => p.change.baseRev), [3, 4, 5, 6]);
+  assert.deepEqual(list.map((p) => p.baseRev), [3, 4, 5, 6]);
+  putLive("proposals.json", []);
+  const second = await merge();
+  assert.equal(second.status, 200);
+  assert.notEqual(second.body.data.proposals[0].groupId, list[0].groupId);
+  assert.match(list[0].groupId, /^g_[a-z0-9]{8,}$/);
+});
+
+test("a merge answer longer than the chapters it replaces is retried once, then refused; a shorter one is kept", async () => {
+  putLive("summary.json", sixChapters(10));
+  const input = sixChapters(10).slice(0, 4).reduce((n, c) => n + c.text.trim().length, 0);
+  script = ["x".repeat(input + 1), "x".repeat(input + 5)];
+  const bad = await merge();
+  assert.equal(bad.status, 502);
+  assert.equal(bad.body.code, "invalid_output");
+  assert.equal(calls.length, 2);
+  assert.deepEqual(readLive("proposals.json"), []);
+  calls = [];
+  script = ["x".repeat(input + 1), "x".repeat(input)];
+  const ok = await merge();
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.data.attempts, 2);
+  assert.equal(ok.body.data.proposals[0].change.value.text.length, input);
+});
+
+test("a draft is not longer-checked against its input (only a merge must shrink)", async () => {
+  script = ["a much longer draft than its one short turn ".repeat(3)];
+  assert.equal((await draft(draftBody(1, 1))).status, 200);
+});
+
+test("a summary proposal that appears during the call blocks the result (the check after the call)", async () => {
+  assert.equal((await draft(draftBody(1, 3))).status, 200);
+  const saved = readLive("proposals.json");
+  putLive("proposals.json", []);
+  script = [{ hold: "Second summary." }];
+  const pending = draft(draftBody(1, 3));
+  await until(() => streams.length === 1, "call");
+  putLive("proposals.json", saved);
+  streams[0].release();
+  const r = await pending;
+  assert.equal(r.status, 409);
+  assert.equal(r.body.code, "pending");
+  assert.deepEqual(readLive("proposals.json"), saved);
 });
 
 test("a merge with nothing to merge is 409, and a pending summary blocks it", async () => {
@@ -581,6 +671,23 @@ test("a chapter change is checked: stale revision 409, source locked (except to 
   assert.deepEqual(readLive("summary.json"), []);
 });
 
+test("a second chapter that starts or ends on the same turn as another is refused (400); other chapters are fine", async () => {
+  const c = await addChapter();
+  const make = (id, from, to) => ({ file: "summary", op: "create", value: { id, fromTurnId: ids[from], toTurnId: ids[to], text: "x", source: "user", edited: false } });
+  const sameFrom = await changes({ changes: [make("c_edit0002", 0, 5)] });
+  assert.equal(sameFrom.status, 400);
+  assert.match(sameFrom.body.message, /same fromTurnId/);
+  const sameTo = await changes({ changes: [make("c_edit0002", 2, 3)] });
+  assert.equal(sameTo.status, 400);
+  assert.match(sameTo.body.message, /same toTurnId/);
+  assert.equal((await changes({ changes: [make("c_edit0002", 4, 5)] })).status, 200);
+  // an update that moves a chapter's end onto another chapter's end
+  const second = readLive("summary.json").find((x) => x.id === "c_edit0002");
+  const clash = await changes({ changes: [{ file: "summary", op: "update", target: second.id, baseRev: second.rev, value: { ...second, toTurnId: c.toTurnId } }] });
+  assert.equal(clash.status, 400);
+  assert.deepEqual(readLive("summary.json").map((x) => x.id), ["c_edit0001", "c_edit0002"]);
+});
+
 test("a deleted chapter returns to its place on undo; a delete records its place in the log", async () => {
   putLive("summary.json", [chap(1), chap(2), chap(3)]);
   const r = await changes({ changes: [{ file: "summary", op: "delete", target: "c_chap0002", baseRev: 1 }] });
@@ -672,4 +779,13 @@ test("convert-summary-chapters: adds source, edited and rev, keeps the rest, is 
   assert.equal(linked.status, 1);
   assert.match(linked.stderr, /symlink/);
   assert.deepEqual(JSON.parse(fs.readFileSync(outside, "utf8")), [oldChapter]);
+  // a symlinked save folder is reported (not silently skipped) and never written through
+  fs.rmSync(path.join(d, "saved_games", "linked"), { recursive: true });
+  const target = path.join(d, "elsewhere");
+  put(target, "summary.json", [oldChapter]);
+  fs.symlinkSync(target, path.join(d, "saved_games", "folderlink"));
+  const folder = run();
+  assert.equal(folder.status, 1);
+  assert.match(folder.stderr, /folderlink: NOT converted: the folder is missing or a symlink/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target, "summary.json"), "utf8")), [oldChapter]);
 });

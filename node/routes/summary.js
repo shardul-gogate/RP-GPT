@@ -8,7 +8,7 @@ import { startRun, endRun, isStale, cancel, cancelRuns, anyRunning } from "../ut
 import { RunTimeoutMs } from "./world.js";
 import {
     countWords, minRecentOf, checkRange, pickMergeRun, buildDraftMessages, buildMergeMessages, parseDraftText,
-    buildDraftProposal, buildMergeProposals, isSummaryProposal,
+    buildDraftProposal, buildMergeProposals, isSummaryProposal, parseMergeText,
 } from "../utils/summaryDraft.js";
 
 // V2-S9 backend of the auto summary (V2_PLAN §6). The model only proposes: a draft or a merge becomes a pending proposal in proposals.json, and
@@ -94,6 +94,7 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
             const minRecent = minRecentOf(settings);
             let messages;
             let run = null;
+            let parse = parseDraftText;
             if (kind === "draft") {
                 const bad = checkRange({ turnIds: body.turnIds, fromTurnId: body.fromTurnId, toTurnId: body.toTurnId, chapters, minRecent });
                 if (bad) return fail(res, 409, bad.message, "stale");
@@ -102,6 +103,7 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
                 run = pickMergeRun(chapters);
                 if (!run) return fail(res, 409, "There are not enough old chapters to merge.", "nothing_to_merge");
                 messages = buildMergeMessages(settings, run);
+                parse = parseMergeText(run);
             }
             res.on("close", () => { if (!res.writableFinished) cancel(handle); });
             handle.timeoutMs = timeoutMs;
@@ -109,7 +111,7 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
             const model = (typeof settings.summaryModel === "string" && settings.summaryModel.trim()) || settings.ollamaModel;
             const { output, attempts } = await runExtraction({
                 client: client ?? createWorldClient(handle.controller.signal, ollamaUrl), model, messages, options: summaryOptions(settings), handle,
-                format: null, parse: parseDraftText,
+                format: null, parse,
             });
 
             const result = await withWriteLock(async () => {

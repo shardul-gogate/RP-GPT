@@ -35,4 +35,14 @@ export const cancelRuns = (runId) => {
     list.forEach(cancel);
     return list.length;
 };
+// Cancels every run of one kind. Returns how many.
+export const cancelKind = (kind) => {
+    const list = [...runs.values()].filter((h) => h.kind === kind);
+    list.forEach(cancel);
+    return list.length;
+};
+// Resolves when no run of that kind is left (a cancelled run leaves at once when its call is aborted), or after ms.
+export const whenKindEnded = async (kind, ms = 5000) => {
+    for (let waited = 0; anyRunning(kind) && waited < ms; waited += 10) await new Promise((r) => setTimeout(r, 10));
+};
 export const cancelAll = () => { epoch++; return cancelRuns(); };
