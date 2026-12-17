@@ -245,6 +245,7 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
             </select>
           </div>
           <ListField label="Old trigger words" items={draft.legacyKeywords ?? []} onChange={set("legacyKeywords")} max={L.legacyKeywordsMax} />
+          <span>Old trigger words are no longer matched. Copy the useful ones into the aliases of a Character or Location.</span>
         </>
       )}
       <label>

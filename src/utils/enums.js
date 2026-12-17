@@ -20,7 +20,8 @@ export const IconButtonEnum = {
     FULL_SAVE: "fullsave",
     LOAD: "load",
     CLOSE: "close",
-    SUMMARIZE: "summarize"
+    SUMMARIZE: "summarize",
+    PROMPT_PREVIEW: "promptpreview"
 };
 
 export const InputIconEnum = {
@@ -50,5 +51,6 @@ export const LargeModalTypeEnum = {
   QUESTS: "quests",
   GAME_STATE: "gamestate",
   PLOT_POINTS: "plotpoints",
-  SUMMARIZE: "summarize"
+  SUMMARIZE: "summarize",
+  PROMPT_PREVIEW: "promptpreview"
 }

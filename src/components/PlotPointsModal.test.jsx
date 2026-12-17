@@ -185,6 +185,7 @@ test("a Story Byte without legacyKeywords opens in the editor and saves", async 
   open([bare, mill, mira]);
   fireEvent.click(screen.getByLabelText("Edit The king died."));
   expect(screen.getByText(/Old trigger words \(0\/50\)/)).toBeTruthy();
+  expect(screen.getByText(/no longer matched/)).toBeTruthy();
   await clickSave();
   expect(savePlotPoint).toHaveBeenCalledWith(expect.objectContaining({ id: "pp_byte0001" }));
 });

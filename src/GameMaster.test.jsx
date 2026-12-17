@@ -2,8 +2,9 @@ import { render, screen, waitFor, act, fireEvent } from "@testing-library/react"
 import GameMaster from "./GameMaster";
 import { ApiPaths } from "./utils/constants";
 import api from "./utils/api";
+import toast from "react-hot-toast";
 import { blankPlotPoint } from "./utils/plotPoints";
-import { CONTINUE_LINE, SHORT_REPLY_RULE } from "./utils/prompt";
+import { CONTINUE_LINE, SHORT_REPLY_RULE } from "./utils/context";
 
 jest.mock("./utils/api", () => ({
   __esModule: true,
@@ -336,7 +337,7 @@ describe("turns (V2-S2a)", () => {
       onChunk(JSON.stringify({ done: true }) + "\n");
     });
   };
-  const sys = { role: "system", content: "Day and Time: Old day - Old time" };
+  const sys = { role: "system", content: "Scene:\nTime: Old time\nDay: Old day" };
   const sent = (n = 0) => api.postStream.mock.calls[n][1].messages;
   const edit = async (text, newText) => {
     fireEvent.click(screen.getByText(text));
@@ -392,7 +393,7 @@ describe("turns (V2-S2a)", () => {
   });
 
   test("with replyLength short, the rule is in the system message of the chat request, with the model and options", async () => {
-    server[ApiPaths.Api_Settings] = { ...settings, systemInstructions: "RULES", replyLength: "short", options: { num_ctx: 99 } };
+    server[ApiPaths.Api_Settings] = { ...settings, systemInstructions: "RULES", replyLength: "short", options: { num_ctx: 5000 } };
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
@@ -404,7 +405,7 @@ describe("turns (V2-S2a)", () => {
     expect(payload.messages[0].content).toContain("RULES");
     expect(payload.messages[0].content).toContain(SHORT_REPLY_RULE);
     expect(payload.messages.slice(1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
-    expect(payload).toMatchObject({ model: "m", options: { num_ctx: 99 } });
+    expect(payload).toMatchObject({ model: "m", options: { num_ctx: 5000 } });
   });
 
   test("Continue sends a hidden user line that is not stored as a turn", async () => {
@@ -515,5 +516,79 @@ describe("turns (V2-S2a)", () => {
     await screen.findByText(/loaded reply/);
     expect(document.querySelector('[data-turn-id="t_old00008"]').dataset.role).toBe("assistant");
     expect(document.querySelector('[data-turn-id="t_old00002"]')).toBeNull();
+  });
+});
+
+describe("context builder (V2-S5)", () => {
+  const four = () => prog(mkTurn(1, "u1"), mkTurn(2, "a1", "assistant"), mkTurn(3, "u2"), mkTurn(4, "a2", "assistant"));
+  const click = (title) => fireEvent.click(screen.getByTitle(title));
+  const progressPosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Progress);
+  const tooBig = { ...settings, systemInstructions: Array(400).fill("rule").join(" "), contextBudgetWords: 300 };
+  const finishReply = () => api.postStream.mockImplementation(async (_u, _p, onChunk) => {
+    onChunk(JSON.stringify({ message: { role: "assistant", content: "ok" } }) + "\n");
+    onChunk(JSON.stringify({ done: true }) + "\n");
+  });
+  beforeEach(() => { server[ApiPaths.Api_Progress] = four(); jest.spyOn(toast, "error").mockImplementation(() => {}); });
+  afterEach(() => jest.restoreAllMocks());
+
+  test("a Character mentioned in the player's input reaches the system message", async () => {
+    server[ApiPaths.Api_PlotPoints] = [{ ...blankPlotPoint("character"), name: "Mira", aliases: ["the ranger"] }];
+    finishReply();
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "I greet the Ranger and Mira" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    expect(api.postStream.mock.calls[0][1].messages[0].content).toContain("Mira (background, not in the scene)");
+  });
+
+  test("when the never-cut parts exceed the budget, Send is refused with the message: nothing is sent, the text stays, the transcript is unchanged", async () => {
+    server[ApiPaths.Api_Settings] = tooBig;
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "go" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    expect(api.postStream).not.toHaveBeenCalled();
+    expect(input.value).toBe("go");
+    expect(progressPosts()).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Cannot send: the rules/));
+  });
+
+  test("a refused Retry leaves the last reply in place; a refused Continue sends nothing", async () => {
+    server[ApiPaths.Api_Settings] = tooBig;
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Regenerate Last Message"); });
+    await act(async () => { click("Continue Generation"); });
+    expect(api.postStream).not.toHaveBeenCalled();
+    expect(screen.getByText(/a2/)).toBeTruthy();
+  });
+
+  test("the prompt preview shows the sections and the refusal, uses the draft text, and calls nothing", async () => {
+    server[ApiPaths.Api_Settings] = tooBig;
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "my draft" } });
+    const calls = api.get.mock.calls.length + api.post.mock.calls.length;
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    const dialog = await screen.findByRole("dialog", { name: "Prompt preview" });
+    for (const name of ["Rules", "Summary", "Memory", "Mentions", "Scene", "Recent story", "Player's input"]) expect(dialog.querySelector(`section[aria-label="${name}"]`)).not.toBeNull();
+    expect(dialog.textContent).toContain("my draft");
+    expect(screen.getByRole("alert").textContent).toMatch(/Cannot send/);
+    expect(dialog.textContent).toMatch(/of 300 words/);
+    expect(dialog.textContent).toMatch(/tokens \(num_ctx\)/);
+    expect(api.postStream).not.toHaveBeenCalled();
+    expect(api.get.mock.calls.length + api.post.mock.calls.length).toBe(calls);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Prompt preview" })).toBeNull();
+  });
+
+  test("the prompt preview of an empty story with no draft says to type a message", async () => {
+    server[ApiPaths.Api_Progress] = prog();
+    render(<GameMaster />);
+    await waitFor(() => expect(getCalls(ApiPaths.Api_Progress)).toBeGreaterThan(0));
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    expect(await screen.findByText("Type a message to see the prompt.")).toBeTruthy();
   });
 });

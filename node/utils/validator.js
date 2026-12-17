@@ -1,13 +1,20 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
+import { ContextLimits } from "./constants.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
 
-// replyLength is optional (absent means normal); the seed has it, an older file may not.
+// replyLength and the context settings (V2-S5) are optional: an absent one means its default (the seed has them; an older file may not).
 export const ReplyLengths = ["normal", "short"];
-const validateSettings = (body) =>
-    body.replyLength !== undefined && !ReplyLengths.includes(body.replyLength)
-        ? `Invalid settings: 'replyLength' must be one of ${ReplyLengths.join(", ")}.`
-        : null;
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const validateSettings = (body) => {
+    const L = ContextLimits;
+    if (body.replyLength !== undefined && !ReplyLengths.includes(body.replyLength)) return `Invalid settings: 'replyLength' must be one of ${ReplyLengths.join(", ")}.`;
+    if (body.contextBudgetWords !== undefined && !isInt(body.contextBudgetWords, L.budgetWordsMin, L.budgetWordsMax)) return `Invalid settings: 'contextBudgetWords' must be a whole number from ${L.budgetWordsMin} to ${L.budgetWordsMax}.`;
+    if (body.minRecentTurns !== undefined && !isInt(body.minRecentTurns, L.minRecentTurnsMin, L.minRecentTurnsMax)) return `Invalid settings: 'minRecentTurns' must be a whole number from ${L.minRecentTurnsMin} to ${L.minRecentTurnsMax}.`;
+    if (body.mentionTurns !== undefined && !isInt(body.mentionTurns, 0, L.mentionTurnsMax)) return `Invalid settings: 'mentionTurns' must be a whole number from 0 to ${L.mentionTurnsMax}.`;
+    if (body.cutOrder !== undefined && !(Array.isArray(body.cutOrder) && body.cutOrder.length === L.layers.length && L.layers.every((l) => body.cutOrder.includes(l)))) return `Invalid settings: 'cutOrder' must list each of ${L.layers.join(", ")} once.`;
+    return null;
+};
 
 const MaxGameNameLength = 100;
 
