@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 11 of 12** (V2-S10 is deferred, optional and not built). Current story: none (V2-S11 is merged and `In review`). V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9 and V2-S11 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11.
+**V2 stories merged: 11 of 13** (V2-S10 is deferred, optional and not built). Current story: none (V2-S11 is merged and `In review`; V2-S12 is `Todo`). V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9 and V2-S11 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11, V2-S12.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -42,6 +42,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S9 | Auto summary | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` on 2026-12-17 after two independent reviews, but not `Done`. Gate 4 (manual browser check with real Ollama) and the owner's review are open; nothing was run against a real model. Data rewrite: the owner's live `summary.json` was `[]`, so nothing changed (backup and md5s in `/tmp/rpgpt-live-backup-v2s9`). Report: `/tmp/rpgpt-v2/s09-build-report.md` |
 | V2-S10 | Optional semantic memory search | M | Deferred | | | | Optional; deferred (conductor, 2026-12-17): needs a real embedding model to test. V2-S11 does not depend on it |
 | V2-S11 | UI/UX design and screenshot tooling | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` after two independent reviews, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Last story by owner ruling (2026-12-16). Baselines are git-ignored (6 MB, over the 3 MB rule) and valid on one machine; make them with `npm run test:visual:update` |
+| V2-S12 | UI/UX refresh and shared design system | L | Todo | | | | Owner request 2026-12-18. Docs and wireframes only so far ([V2_UI.md](V2_UI.md) section 12, [V2_WIREFRAMES.html](V2_WIREFRAMES.html)). Depends on V2-S11, which is `In review`: start only after the one-story rule allows it |
 
 ## Story tickets
 
@@ -330,6 +331,24 @@ Notes: built on `feature/v2-s11-ui-ux` from `rpgpt-v2` 4fcf932; report `/tmp/rpg
 - **Gates (clean `npm ci`):** root 513 tests in 33 suites (485 before), `node/` 389 tests, `npm run build` compiled, `npm run build-storybook` completed, `npm run test:visual` 200 passed twice. 15 deliberate breaks, all caught (`/tmp/rpgpt-v2/s11-breaks.log`).
 - **App.css:** `src/App.css` was rewritten in this story (tokens, the 700 px rule, screen styles, about 1,000 lines added), which the story text first ruled out; STORIES now says so. The two Google Fonts `@import` lines were left in place (they are still not at the top of the file, so browsers ignore them; Storybook and the screenshots use a fixed fallback font).
 - **Not done:** gate 4 (a person looking at the app in a browser with real Ollama), so the Gates item stays open. The screens were reviewed through the screenshots and Storybook, not in the running app. No cross-browser or non-macOS baselines.
+
+### V2-S12: UI/UX refresh and shared design system
+Depends on: V2-S11 · Branch: `feature/v2-s12-ui-refresh` · Spec: STORIES.md V2-S12 · Design: [V2_UI.md](V2_UI.md) section 12, [V2_WIREFRAMES.html](V2_WIREFRAMES.html)
+- [ ] Every shared component listed in Scope exists in `src/components/ui/` with a story for each state, at desktop and phone width
+- [ ] Every screen uses the shared components; the design guard test passes (no native form controls outside `ui/`, no hex colours outside the token block)
+- [ ] No one-off styles: `src/App.css` holds layout only outside the token block
+- [ ] Tokens cover colour, type, spacing, radius, elevation and motion; the contrast test covers every pair and the focus ring (AA)
+- [ ] With `prefers-reduced-motion: reduce`, no transition or animation runs
+- [ ] Keyboard: every control is reachable and operable; Tabs, modals, popovers and toasts follow V2_UI.md (component tests)
+- [ ] Flows: Accept and Decline from the chip popover; top-bar groups; Undo from one place (component tests)
+- [ ] Phone and desktop screenshots exist for every story; none scrolls sideways
+- [ ] `npm run test:visual` passes twice in a row; one deliberate token change fails it
+- [ ] Every existing root and `node/` test still passes; none deleted, skipped or loosened (test-file diff listed here)
+- [ ] `npm run build` and `npm run build-storybook` work; `dependencies` unchanged
+- [ ] V2_UI.md section 12 and V2_WIREFRAMES.html match the built screens
+- [ ] Gates in STORIES §1 pass
+
+Notes: planning only (docs and wireframes added on `docs/v2-s12-ui-refresh`). No app code yet.
 
 ## Other tickets
 

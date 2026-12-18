@@ -8,7 +8,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 
 **One story in flight at a time.**
 
-**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10 → V2-S11**. V2-S10 is **deferred** (optional; it needs a real embedding model to test), and V2-S11 does not depend on it. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
+**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10 → V2-S11 → V2-S12**. V2-S10 is **deferred** (optional; it needs a real embedding model to test), and V2-S11 and V2-S12 do not depend on it. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
 
 **Branching (S1 to S7).** Each story worked on `feature/sNN-short-name`, branched from `main`, and merged by squash.
 
@@ -18,7 +18,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 3. `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
 5. V2 stories also: AGENTS.md, the Architecture sections of AGENTS.md and both `constants.js` files are updated when paths, routes or file formats change. A story that changes a file format also rewrites the existing `live/` and `saved_games/` data once, done by the worker as part of the story, after copying the originals to `/tmp` as a backup (never into `node/data/`): no migration code in the server and no stray files in `node/data/`.
-6. Visual tests: V2-S11 added them. For a story that touches the UI, `npm run test:visual` passes against the baselines made by `npm run test:visual:update` on the same machine. The baseline folder (`e2e/__screenshots__/`, about 6 MB) is over the 3 MB limit, so it is git-ignored, not committed (decision recorded in V2-S11's ticket). Stories V2-S1 to V2-S10 had no visual gate.
+6. Visual tests: V2-S11 added them; V2-S12 updates them. For a story that touches the UI, `npm run test:visual` passes against the baselines made by `npm run test:visual:update` on the same machine. The baseline folder (`e2e/__screenshots__/`, about 6 MB) is over the 3 MB limit, so it is git-ignored, not committed (decision recorded in V2-S11's ticket). Stories V2-S1 to V2-S10 had no visual gate.
 
 **Each story must** include its own tests (S1 adds the first root test; later stories add tests for what they change), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
@@ -120,7 +120,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 
 ## 3. Version 2 stories
 
-Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point there). Gates are those in §1, plus item 5 (and item 6 for V2-S11 only). Sizes: M about a day, L several days. Functionality comes first and UI/UX polish last (owner ruling, 2026-12-16). The screens of V2-S3 to V2-S9 are plain, working, accessible-enough screens built in the existing modal system (`useSmallModal`, `useLargeModal`): they do what [V2_UI.md](V2_UI.md) (a draft design) says each screen must do, with no styling polish and no Storybook or Playwright dependency. V2-S11 designs and polishes the UI of everything built. Unless a story says otherwise, new backend files get a seed in `node/data/seed/` and an entry in the full-save file list.
+Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point there). Gates are those in §1, plus item 5 (and item 6 for V2-S11 and V2-S12). Sizes: M about a day, L several days. Functionality comes first and UI/UX polish last (owner ruling, 2026-12-16). The screens of V2-S3 to V2-S9 are plain, working, accessible-enough screens built in the existing modal system (`useSmallModal`, `useLargeModal`): they do what [V2_UI.md](V2_UI.md) (a draft design) says each screen must do, with no styling polish and no Storybook or Playwright dependency. V2-S11 designs and polishes the UI of everything built. Unless a story says otherwise, new backend files get a seed in `node/data/seed/` and an entry in the full-save file list.
 
 ### V2-S1: Foundations
 **Problem:** Hooks edit plot points and quests by array index. A failed write can leave a half-written file. Resource routes accept any body. `activeStream` in `node/routes/ollama.js` is one global, so Stop can end the wrong stream. Load Game copies files one by one, fails on a save that lacks a file, and can leave the live files mixed (B-002). The transcript is saved only on demand. The prompt is written to the console.
@@ -364,3 +364,34 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9 (all built stories; V2-S10 is deferred and not needed).
+
+### V2-S12: UI/UX refresh and shared design system
+**Problem:** V2-S11 made every screen consistent and tested, but the look is still a plain dark form UI. It does not feel like a game master's table: the scene, the quests and the characters have no visual weight, the review and change flows take several clicks, and each screen still has some styles of its own. The shared components of V2-S11 cover proposals, change rows, modals and list fields only; buttons, inputs, chips, cards, tabs, toasts and empty or error states are plain elements styled per screen in `src/App.css`.
+
+**Scope:** Redesign the look and the main flows, and build one shared component library that every screen uses. Docs and wireframes come first (done with this story's planning: [V2_UI.md](V2_UI.md) section 12 and [V2_WIREFRAMES.html](V2_WIREFRAMES.html)), then tokens, then components, then each screen. No backend change, no new data files, no new runtime dependency, no change to what the data or the prompt contains.
+- **Look:** a game-master feel. A scene header above the story shows the location and time as a title with a calm background tone, so the owner sees where the story is at a glance. Quests, characters and locations get one recognisable card each (name, type mark, state). The accent colour marks "your move". Atmosphere comes from tokens only (colour, surface depth, type, a small set of line icons drawn in SVG in the repo); no image files over 50 KB and no web fonts (system and serif fallbacks only, so screenshots stay stable and offline).
+- **Flows:** fewer steps for the common jobs: Accept or Decline a proposal from the chip's popover without opening the inbox (the inbox stays for the full list); Edit from the world panel opens the editor on the right item; the top bar groups into Story (Prompt, Changes), World (Plot points, Quests, Game state) and Game (Save, Load, Settings, Summary) so the 11 icons are no longer one row; one place for Undo. Every flow that exists keeps working, and nothing the AI proposes looks done before the owner accepts it.
+- **Design tokens** (CSS variables in `:root`, listed in [V2_UI.md](V2_UI.md) section 12): colour (surface levels, text, accent, state colours for pending, accepted, declined, out of date, error), type scale, spacing scale, radius, elevation, motion (durations and easing) with a `prefers-reduced-motion` rule that turns movement off. Changing a token changes every screen; `src/utils/contrast.test.js` is extended to all new pairs.
+- **Shared component library** in `src/components/ui/`, props in, callbacks out, no backend hooks: `Button` (primary, secondary, quiet, danger; icon-only), `IconButton`, `TextField`, `TextArea`, `Select`, `Checkbox`, `Chip` (state, filter, removable), `Card` (character, location, quest, story byte, generic), `Tabs`, `Modal` (large window and small dialog, built on `ModalShell` and `ConfirmDialog`), `Toast` (replaces direct `react-hot-toast` styling), `EmptyState`, `ErrorState` (with Retry), `LoadingState`, `ListRow` and `List`, `ReviewRow` (a proposal or a change-log entry), `Badge` (AI, locked, sample, group). Existing V2-S11 components are moved into this folder or rebuilt on it, keeping their tests.
+- **Rule:** no screen declares its own colours, sizes or fonts. Screen CSS only lays out shared components with spacing tokens. A test (`src/utils/designGuard.test.js`) fails when `src/components/*.jsx` (outside `ui/`) uses a native `<button>`, `<input>`, `<select>` or `<textarea>`, or when `src/App.css` outside the token block holds a hex colour.
+- **Keyboard and screen reader:** each shared component documents its keys and roles in V2_UI.md; Tabs use the arrow-key pattern with `role="tablist"`; Toasts use `role="status"` (errors `role="alert"`); focus ring, 44 px phone targets and "colour is never the only signal" stay.
+- **Phone and desktop:** the 700 px rule stays; the top-bar groups become a bottom bar on the phone; modals are full screen on the phone.
+- **Storybook and screenshots:** one story file per shared component with every state; every screen's stories and screenshots are updated for the new look at 1280 x 800 and 375 x 667; baselines stay git-ignored.
+- **Not in this story:** new features, new data, dark/light theme switching (one dark theme only), animation beyond short transitions, themes chosen by the owner.
+
+**Acceptance:**
+- [ ] Every shared component listed in Scope exists in `src/components/ui/` with a story for each state, at desktop and phone width
+- [ ] Every screen (story view, world panel, review inbox and pending chip, changes log, prompt preview, Settings, plot point, character and location editors, quests, game state, summary draft and merge, saved games dialog) uses the shared components; the design guard test passes (no native form controls outside `ui/`, no hex colours outside the token block)
+- [ ] No one-off styles: a grep for the old per-screen colour and size rules finds none, and `src/App.css` holds layout only outside the token block
+- [ ] Tokens cover colour, type, spacing, radius, elevation and motion; the contrast test covers every text and background pair and the focus ring (AA)
+- [ ] With `prefers-reduced-motion: reduce`, no transition or animation runs (test on the token rule and a screenshot run with reduced motion)
+- [ ] Keyboard: every control is reachable and operable; Tabs, modals, popovers and toasts follow the rules in V2_UI.md (component tests)
+- [ ] Flows: Accept and Decline work from the chip popover; the top bar groups work with keyboard and touch; Undo is reachable from one place (component tests)
+- [ ] Phone (375 x 667) and desktop (1280 x 800) screenshots exist for every story and none scrolls sideways
+- [ ] `npm run test:visual` passes against baselines made on the same machine, twice in a row, and one deliberate token change fails it
+- [ ] Every existing root and `node/` test still passes, and none was deleted, skipped or loosened (the diff of test files shows only additions and renamed selectors, listed in the ticket)
+- [ ] `npm run build` and `npm run build-storybook` work; `package.json` `dependencies` is unchanged
+- [ ] [V2_UI.md](V2_UI.md) section 12 matches the built components, and [V2_WIREFRAMES.html](V2_WIREFRAMES.html) is updated where the built screens differ
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S11 (and so every built story). V2-S10 is deferred and not needed.
