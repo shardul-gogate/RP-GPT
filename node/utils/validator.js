@@ -1,6 +1,6 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
-import { ContextLimits, WorldLimits, SummaryLimits, PromptLimits } from "./constants.js";
+import { ContextLimits, WorldLimits, SummaryLimits, PromptLimits, ThemeLimits } from "./constants.js";
 import { validateChangeLog } from "./changeLogValidator.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
 import { validateProposals } from "./proposalValidator.js";
@@ -11,6 +11,8 @@ export const ReplyLengths = PromptLimits.replyLengths;
 const BadGenreChars = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u;
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const validateSettings = (body) => {
+    // theme (V2-S13) is optional: absent means the default theme, so an older file stays valid and is never rewritten.
+    if (body.theme !== undefined && !ThemeLimits.themes.includes(body.theme)) return `Invalid settings: 'theme' must be one of ${ThemeLimits.themes.join(", ")}.`;
     const L = ContextLimits;
     if (body.replyLength !== undefined && !ReplyLengths.includes(body.replyLength)) return `Invalid settings: 'replyLength' must be one of ${ReplyLengths.join(", ")}.`;
     if (body.genre !== undefined && !(typeof body.genre === "string" && !BadGenreChars.test(body.genre) && [...body.genre.trim()].length <= PromptLimits.genreMax)) return `Invalid settings: 'genre' must be one line of text of at most ${PromptLimits.genreMax} characters, with no control or invisible characters.`;

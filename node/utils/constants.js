@@ -120,3 +120,5 @@ export const ApiPaths = {
 // System prompt options (V2-S15). Keep in sync by hand with PromptLimits in src/utils/constants.js (a backend test compares them).
 // Genre is one line of text; the form hints when num_predict is smaller than long/very_long need (hintNumPredictLong, hintNumPredictVeryLong).
 export const PromptLimits = { "replyLengths": ["very_short", "short", "normal", "long", "very_long"], "perspectives": ["", "first", "second", "third"], "genreMax": 100, "hintNumPredictLong": 700, "hintNumPredictVeryLong": 1200 };
+// Visual themes (V2-S13). Keep in sync by hand with ThemeLimits in src/utils/constants.js (a backend test compares them).
+export const ThemeLimits = { "themes": ["tavern", "hud", "storybook", "terminal"], "default": "storybook" };

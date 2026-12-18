@@ -4,62 +4,87 @@
    token block fails src/utils/designGuard.test.js. One breakpoint: 700px (phone), see the end of the file. */
 
 :root {
-    /* surface: a higher number sits closer to the viewer and is lighter */
-    --surface-0: #15171c; /* page */
-    --surface-1: #1d2027; /* panels */
-    --surface-2: #262a33; /* cards, controls */
-    --surface-3: #313642; /* popovers, modals, hover */
-    --border: #4b5160;
+    /* These are the Storybook theme, the default (V2-S13). src/themes.css holds the three other themes as [data-theme] blocks
+       that only override the values below. Every pair of text and background is checked by src/utils/contrast.test.js for all four. */
+    /* surface: a higher number sits closer to the viewer. In a dark theme it is lighter; Storybook is light: page cream, panels white */
+    --surface-0: #fdf1d3; /* page */
+    --surface-1: #ffffff; /* panels */
+    --surface-2: #fff8e4; /* cards, controls */
+    --surface-3: #ffffff; /* popovers, modals, hover */
+    --border: #1c1b33;
     /* text */
-    --text: #eef0f4;
-    --text-muted: #b3b9c6;
-    --text-disabled: #8a90a0;
-    --text-on-accent: #14161a;
+    --text: #1c1b33;
+    --text-muted: #4a4967;
+    --text-disabled: #6b6a85;
+    --text-on-accent: #ffffff;
     /* accent: your move, the main button */
-    --accent: #f0a24b;
-    --accent-quiet: #3a2f20; /* selected row, a pressed filter */
-    --focus: #8cc8ff;
+    --accent: #c7252b;
+    --accent-quiet: #ffd9cf; /* selected row, a pressed filter */
+    --focus: #1747d6;
     /* state: each one also has a word and a shape where it is used, colour is never the only signal */
-    --state-pending: #8cc8ff;
-    --state-accepted: #8fdc94;
-    --state-stale: #c4b5fd;
-    --state-error: #ff9a9a;
-    --state-warning: #ffd37a;
-    --state-error-bg: #3d2323;
-    --state-warning-bg: #3b3220;
+    --state-pending: #1747d6;
+    --state-accepted: #12633a;
+    --state-stale: #6a3bb0;
+    --state-error: #b3121f;
+    --state-warning: #7a4600;
+    --state-error-bg: #ffe1e1;
+    --state-warning-bg: #ffeab3;
     /* solid toasts */
     --white: white;
     --success-color: #2e7d32;
     --error-color: #d32f2f;
     /* shadow, elevation and the dimmed page behind a window */
-    --overlay: rgba(0, 0, 0, 0.7);
-    --elev-1: 0 1px 3px rgba(0, 0, 0, 0.35);
-    --elev-2: 0 3px 8px rgba(0, 0, 0, 0.4);
-    --elev-3: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --overlay: rgba(28, 27, 51, 0.6);
+    --elev-1: 2px 2px 0 #1c1b33;
+    --elev-2: 4px 4px 0 #1c1b33;
+    --elev-3: 7px 7px 0 #1c1b33;
     /* type: system fonts only, so the app works offline and a screenshot does not depend on the machine's web fonts */
-    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-ui: ui-rounded, "Avenir Next", "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
     --font-story: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
-    --font-mono: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
-    --lh: 1.4;
-    --fs-small: 14px;
-    --fs-body: 18px;
-    --fs-large: 21px;
-    --fs-story: 24px;
-    --fs-title: 28px;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+    --lh: 1.45;
+    --fs-small: 15px;
+    --fs-body: 19px;
+    --fs-large: 23px;
+    --fs-story: 25px;
+    --fs-title: 32px;
+    --fs-story-phone: 21px;
     /* space, radius, motion, touch */
-    --space-1: 4px;
-    --space-2: 8px;
-    --space-3: 12px;
-    --space-4: 16px;
-    --space-5: 24px;
-    --space-6: 32px;
-    --radius-s: 6px;
-    --radius-m: 12px;
-    --radius-l: 20px;
-    --dur-fast: 120ms;
-    --dur: 200ms;
+    --space-1: 5px;
+    --space-2: 10px;
+    --space-3: 14px;
+    --space-4: 20px;
+    --space-5: 28px;
+    --space-6: 40px;
+    --radius-s: 12px;
+    --radius-m: 20px;
+    --radius-l: 30px;
+    --dur-fast: 100ms;
+    --dur: 180ms;
     --ease: ease-out;
     --touch: 44px;
+    /* the tokens the four themes differ in beyond colour (V2-S13) */
+    --border-w: 3px; /* line width of cards, panels and fields */
+    --label-case: none; /* text-transform of small labels (chips, group labels) */
+    --label-ls: 0; /* letter-spacing of the same */
+    --label-variant: normal; /* font-variant of the same (Tavern: small-caps) */
+    --pop: #ffcf3f; /* the scene banner and window heads (Storybook); the accent block of the other themes */
+    --paper: #ffffff; /* the story page; Tavern makes it parchment with dark ink */
+    --ink: #1c1b33;
+    --paper-edge: #1c1b33;
+    --you-bg: #d6e4ff; /* the background and the text of your own turns in the story */
+    --you-ink: #1c1b33;
+    --glow: 0 0 0 0 transparent; /* a glow around the main button (HUD) */
+    --glow-chip: 0 0 0 0 transparent; /* around a pending chip (HUD) */
+    --glow-field: 0 0 0 0 transparent; /* around a text area (HUD) */
+    --glow-text: none; /* a text glow (Terminal) */
+    --sheen: transparent; /* a faint highlight on the top of panels (HUD) */
+    --page-glow: transparent; /* a soft light in the top left of the page (HUD) */
+    --scan: transparent; /* the scan lines over the page (Terminal) */
+    --radius-btn: 999px; /* buttons and chips: pills in Storybook */
+    --radius-chip: 999px;
+    --scene-bg: var(--pop); /* the scene header and the colour of its quest line */
+    --scene-quest: var(--text);
 }
 
 label {
@@ -246,6 +271,11 @@ legend {
 
 .world-panel > button {
     align-self: flex-start;
+}
+
+/* the cards keep their height and the panel scrolls (a card would otherwise shrink and cut its text) */
+.world-panel > * {
+    flex-shrink: 0;
 }
 
 .world-card {
@@ -686,8 +716,9 @@ legend {
 /* ---- phone: one breakpoint, 700px (V2_UI §3) ---- */
 
 @media (max-width: 700px) {
-    :root {
-        --fs-story: 20px;
+    /* html:root[data-theme] beats the [data-theme] blocks of themes.css (one more element in the selector) */
+    :root, html:root[data-theme] {
+        --fs-story: var(--fs-story-phone);
     }
     .game-master {
         padding: var(--space-2) var(--space-3);

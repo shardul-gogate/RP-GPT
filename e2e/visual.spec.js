@@ -45,3 +45,29 @@ test.describe("stories", () => {
     }
   }
 });
+
+// V2-S13: the other three themes get a reduced set (the default, Storybook, has every story above). The toolbar global is set in the URL.
+const THEME_STORIES = ["screens-story-view--filled", "screens-story-view--with-proposals-and-chips", "screens-story-view--player-character-and-reply-length", "screens-review-inbox--pending", "screens-settings--valid", "screens-plot-points--filled", "screens-plot-points--edit-character"];
+const OTHER_THEMES = ["tavern", "hud", "terminal"];
+test.describe("themes", () => {
+  test.skip(browserMissing, "Chromium is not installed. Run `npx playwright install chromium`, then `npm run test:visual:update` to make the baselines.");
+  for (const theme of OTHER_THEMES) {
+    for (const id of THEME_STORIES.filter((s) => stories.some((e) => e.id === s))) {
+      for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+        test(`${id} @ ${name} in ${theme}`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await page.route("**/*", (route) => (/^(http:\/\/127\.0\.0\.1:|data:|blob:)/.test(route.request().url()) ? route.continue() : route.abort()));
+          await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story&globals=theme:${theme}`);
+          await page.waitForFunction(() => document.body.classList.contains("sb-show-main") || document.body.classList.contains("sb-show-errordisplay"));
+          expect(await page.evaluate(() => document.body.classList.contains("sb-show-errordisplay")), "the story threw an error").toBe(false);
+          // Storybook reads the URL globals after the first render, so the theme lands a moment later: wait for it, then for a paint.
+          await page.waitForFunction((t) => document.documentElement.getAttribute("data-theme") === t, theme, { timeout: 5000 });
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+          await page.evaluate(() => document.fonts.ready);
+          if (name !== "desktop") expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "the page scrolls sideways").toBe(true);
+          await expect(page).toHaveScreenshot(`${id}--${name}--${theme}.png`);
+        });
+      }
+    }
+  }
+});
