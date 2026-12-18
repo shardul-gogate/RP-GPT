@@ -1,5 +1,5 @@
 import { Button } from "./ui/Button"
-import { TextField, TextArea, Select } from "./ui/Fields"
+import { TextField, Select } from "./ui/Fields"
 import ModalShell from './ModalShell';
 import ThemePicker from './ThemePicker';
 import { useState } from 'react';
@@ -10,8 +10,6 @@ import { initialFields, validateFields, toSettingsFields, worldModelDiffers, Wor
 export default function SettingsModal({ settings, saveSettings, ollamaModels, closeModal}) {
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
   const [summaryModel, setSummaryModel] = useState(settings.summaryModel ?? '');
-  const [systemInstructions, setSystemInstructions] = useState(settings.systemInstructions);
-  const [summaryInstructions, setSummaryInstructions] = useState(settings.summaryInstructions);
   const [options, setOptions] = useState(settings.options);
   const [theme, setTheme] = useState(settings.theme); // undefined until the user picks one: an untouched Save adds no theme
   const [fields, setFields] = useState(() => initialFields(settings));
@@ -21,11 +19,15 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
 
   const handleSave = () => {
     if (invalid) return;
-    const next = { ...settings, ollamaModel, summaryModel, systemInstructions, summaryInstructions, options, ...toSettingsFields(fields) };
+    const next = { ...settings, ollamaModel, summaryModel, options, ...toSettingsFields(fields) };
+    // V2-S16: an old file may still hold the two removed fields; the server refuses a POST that has them, so they are dropped here.
+    delete next.systemInstructions;
+    delete next.summaryInstructions;
     if (theme !== undefined) next.theme = theme;
     // A blank budget means the default, so a stored value must go.
     if (fields.contextBudgetWords.trim() === "") delete next.contextBudgetWords;
     if (fields.genre.trim() === "") delete next.genre;
+    if (fields.houseRules.trim() === "") delete next.houseRules;
     saveSettings(next);
     closeModal();
   };
@@ -53,7 +55,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
         </Select>
       </label>
       <ThemePicker value={theme} onChange={setTheme} />
-      <PromptOptionsSection fields={fields} setField={setField} errors={errors} systemInstructions={systemInstructions} setSystemInstructions={setSystemInstructions} />
+      <PromptOptionsSection fields={fields} setField={setField} errors={errors} />
       <fieldset className="settings-section">
         <legend>Context</legend>
         <label className='settings-ollama'>
@@ -126,14 +128,6 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
         </label>
         {errors.summaryShare && <span id="err-summaryShare" role="alert">{errors.summaryShare}</span>}
       </fieldset>
-      <TextArea
-        className='settings-system-instructions'
-        rows={10}
-        value={summaryInstructions}
-        onChange={(e) => setSummaryInstructions(e.target.value)}
-        placeholder='Summary Instructions'
-          aria-label='Summary instructions'
-      />
       <label className='settings-ollama'>
         <span>temperature: </span>
         <TextField

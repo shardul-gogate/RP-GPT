@@ -1,15 +1,19 @@
 import { TextField, TextArea, Select } from "./ui/Fields";
 import { PromptLimits } from "../utils/constants";
 import { buildRules } from "../utils/rules";
-import { PerspectiveLabels } from "../utils/settingsForm";
+import { PerspectiveLabels, PersonaLabels } from "../utils/settingsForm";
 
-// The Story section of the Settings form (V2-S15): the prompt options, the owner's typed text as amendments, and a live preview of
-// the Rules text built from the unsaved values (the same buildRules the prompt and the preview use).
-export default function PromptOptionsSection({ fields, setField, errors, systemInstructions, setSystemInstructions }) {
-  const rules = buildRules({ genre: fields.genre, perspective: fields.perspective, systemInstructions });
+// The Story section of the Settings form (V2-S16): persona, genre, point of view and house rules, and a live preview of the Rules text
+// built from the unsaved values (the same buildRules the prompt and the preview use). The fixed rule texts are in utils/instructions.mjs.
+export default function PromptOptionsSection({ fields, setField, errors }) {
+  const rules = buildRules({ persona: fields.persona, genre: fields.genre, perspective: fields.perspective, houseRules: fields.houseRules });
+  const count = [...fields.houseRules.trim()].length;
   return (
     <fieldset className="settings-section">
       <legend>Story</legend>
+      <Select label="Persona" value={fields.persona} onChange={(e) => setField("persona", e.target.value)}>
+        {PromptLimits.personas.map((p) => <option key={p} value={p}>{PersonaLabels[p]}</option>)}
+      </Select>
       <TextField
         label="Genre"
         hint={`Optional, one line, at most ${PromptLimits.genreMax} characters. Example: Medieval fantasy.`}
@@ -22,17 +26,17 @@ export default function PromptOptionsSection({ fields, setField, errors, systemI
       </Select>
       <TextArea
         className="settings-system-instructions"
-        label="Amendments (added after the options)"
-        hint="Your own rules. Text that repeats or contradicts an option above is still sent, so the model sees both."
-        rows={10}
-        value={systemInstructions}
-        onChange={(e) => setSystemInstructions(e.target.value)}
-        placeholder="Amendments"
+        label="House rules"
+        hint={`Optional. Your own short rules, added at the end of the rules text. ${count} of ${PromptLimits.houseRulesMax} characters.`}
+        error={errors.houseRules}
+        rows={5}
+        value={fields.houseRules}
+        onChange={(e) => setField("houseRules", e.target.value)}
       />
       <TextArea
         className="settings-system-instructions"
         label="Rules text sent to the model"
-        hint="Changing the genre, the perspective or the amendments changes the start of the prompt, so Ollama recomputes the whole prompt on the next reply, once."
+        hint={`Parts in order: ${rules.parts.map((p) => p.label).join(", ")}. Changing the persona, genre, perspective or house rules changes the start of the prompt, so Ollama recomputes the whole prompt on the next reply, once.`}
         rows={8}
         readOnly
         value={rules.text}

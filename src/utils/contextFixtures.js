@@ -1,5 +1,6 @@
 // Shared builders for the context builder tests. Not a test file.
-import { buildContext } from "./context";
+import { buildContext, countWords } from "./context";
+import { buildRules } from "./rules";
 
 export const T0 = "2026-12-16T10:00:00.000Z";
 export const words = (n, w = "w") => Array(n).fill(w).join(" ");
@@ -15,7 +16,11 @@ export const tid = (i) => `t_${String(i).padStart(8, "0")}`;
 export const T = (texts) => texts.map((text, i) => ({ id: tid(i), role: i % 2 ? "assistant" : "user", text, createdAt: T0, updatedAt: T0 }));
 export const chapter = (text, from, to) => ({ id: "c_00000001", fromTurnId: tid(from), toTurnId: tid(to), text, updatedAt: T0 });
 export const gs = (o = {}) => ({ timeOfDay: "", day: "", year: "", currentLocationId: "", presentCharacterIds: [], ...o });
-export const build = (o) => buildContext({ settings: { systemInstructions: "RULES" }, ...o });
+// The fixed Rules text (Common and Persona) is about 190 words and cannot be shortened by a test. To make the Rules text longer by n words,
+// spread extra(n) into the settings (it uses house rules, at most 1000 characters, so n is at most 500).
+export const BASE_RULES = countWords(buildRules({}).text);
+export const extra = (n) => ({ houseRules: words(n, "r") });
+export const build = (o) => buildContext({ settings: {}, ...o });
 export const sec = (r, key) => r.sections.find((s) => s.key === key);
 export const sys = (r) => r.messages[0].content;
 export const labels = (r, key) => sec(r, key).included.map((i) => i.label);

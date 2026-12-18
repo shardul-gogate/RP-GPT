@@ -91,3 +91,18 @@ test("Load Game with the same theme in both leaves the file as the save wrote it
   await saveAs("th-same", "hud");
   await loadKeeps("th-same", "hud");
 });
+
+// V2-S16 review r1 S1: Load Game drops the two removed instruction fields, so a later settings write is not refused.
+test("Load Game drops systemInstructions and summaryInstructions from an old save, and a settings write then succeeds", async () => {
+  const dir = path.join(LiveDir, "..", "saved_games", "old-instr");
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: "old-instr" })).status, 200);
+  const file = path.join(dir, "ollamasettings.json");
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), systemInstructions: "OLD", summaryInstructions: "S", genre: "Noir" }));
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: "old-instr" })).status, 200);
+  const got = JSON.parse(live());
+  assert.equal("systemInstructions" in got, false);
+  assert.equal("summaryInstructions" in got, false);
+  assert.equal(got.genre, "Noir");
+  const loaded = (await app.call("GET", "/api/settings")).body.data;
+  assert.equal((await app.call("POST", "/api/settings", { ...loaded, replyLength: "long" })).status, 200);
+});

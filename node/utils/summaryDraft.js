@@ -1,6 +1,7 @@
 // Pure helpers of the auto summary (V2_PLAN §6, V2-S9): which turns and chapters a draft may cover, the prompts, the answer check and the proposals.
 // No file access and no clock: routes/summary.js reads the files, calls these and stores the result. Accept (utils/proposalAccept.js) uses checkRange again.
 import { SummaryLimits as S, ContextLimits as C } from "./constants.js";
+import { SUMMARY_RULES, MERGE_RULES } from "../../src/utils/instructions.mjs";
 
 export const countWords = (text) => {
     const t = (text ?? "").trim();
@@ -43,11 +44,8 @@ export const pickMergeRun = (chapters) => {
     return run.length >= S.mergeMinChapters ? run : null;
 };
 
-const DefaultInstructions = "You summarize a story. Write one or two short paragraphs. Keep the names, places and facts that matter. Do not add anything that is not in the text.";
-const instructionsOf = (settings) => (typeof settings?.summaryInstructions === "string" && settings.summaryInstructions.trim() ? settings.summaryInstructions : DefaultInstructions);
-
 // turns: the turns the chapter covers { role, text }. chapters: the chapters so far (the last one is given as background so the new chapter follows on).
-export const buildDraftMessages = (settings, chapters, turns) => {
+export const buildDraftMessages = (chapters, turns) => {
     const last = chapters[chapters.length - 1];
     const lines = [
         ...(last ? ["The story so far (the last chapter):", last.text, ""] : []),
@@ -55,17 +53,17 @@ export const buildDraftMessages = (settings, chapters, turns) => {
         "",
         ...turns.map((t) => `${t.role === "user" ? "Player" : "Story"}: ${t.text.trim()}`),
     ];
-    return [{ role: "system", content: instructionsOf(settings) }, { role: "user", content: lines.join("\n") }];
+    return [{ role: "system", content: SUMMARY_RULES }, { role: "user", content: lines.join("\n") }];
 };
 
 // run: the chapters to merge, oldest first. A chapter the owner edited is marked: the prompt asks to keep its facts.
-export const buildMergeMessages = (settings, run) => {
+export const buildMergeMessages = (run) => {
     const lines = [
-        "Merge these chapters of a story into one chapter. Keep every fact that matters. Keep the facts of chapters the owner edited.",
+        "Merge these chapters into one chapter.",
         "",
         ...run.flatMap((c, i) => [`Chapter ${i + 1}${c.edited ? " (edited by the owner)" : ""}:`, c.text.trim(), ""]),
     ];
-    return [{ role: "system", content: instructionsOf(settings) }, { role: "user", content: lines.join("\n") }];
+    return [{ role: "system", content: MERGE_RULES }, { role: "user", content: lines.join("\n") }];
 };
 
 // The model's answer as chapter text, or null (empty, or longer than a chapter may be: the caller retries once).

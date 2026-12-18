@@ -1,6 +1,6 @@
 import { readFile, writeFile } from '../utils/fileHelpers.js';
 import { FilePaths, ApiPaths } from '../utils/constants.js';
-import { validateResourceBody } from '../utils/validator.js';
+import { validateResourceBody, removedSettingsError } from '../utils/validator.js';
 
 export default function register(app) {
   app.get(ApiPaths.Api_Settings, async (req, res) => {
@@ -21,7 +21,7 @@ export default function register(app) {
   });
 
   app.post(ApiPaths.Api_Settings, async (req, res) => {
-    const invalid = validateResourceBody('settings', req.body);
+    const invalid = removedSettingsError(req.body) ?? validateResourceBody('settings', req.body);
     if (invalid) return res.status(400).json({ ok: false, message: invalid });
     try {
       await writeFile(FilePaths.FilePath_OllamaSettings, req.body);

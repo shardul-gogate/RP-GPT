@@ -10,6 +10,8 @@ import { io, recoverJournal, JournalName } from "../utils/commitFiles.js";
 import { mergeProposals } from "../routes/world.js";
 import { validateResourceBody } from "../utils/validator.js";
 import { SummaryLimits } from "../utils/constants.js";
+import { SUMMARY_RULES, MERGE_RULES } from "../../src/utils/instructions.mjs";
+import { buildDraftMessages, buildMergeMessages } from "../utils/summaryDraft.js";
 import { pickMergeRun, checkRange } from "../utils/summaryDraft.js";
 import { gameState, quest, turn, progress, chapter } from "./plotPointFixtures.mjs";
 
@@ -19,7 +21,7 @@ const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, label) => { for (let i = 0; i < 300; i++) { if (fn()) return; await tick(10); } assert.fail(`timed out: ${label}`); };
 const readLive = (f) => JSON.parse(fs.readFileSync(path.join(LiveDir, f), "utf8"));
 const hash = (f) => crypto.createHash("md5").update(fs.readFileSync(path.join(LiveDir, f))).digest("hex");
-const settings = (extra = {}) => ({ ollamaModel: "story-model", summaryModel: "sum-model", summaryInstructions: "SUMMARIZE WELL", options: { num_ctx: 8192, temperature: 0.9, num_predict: 300 }, ...extra });
+const settings = (extra = {}) => ({ ollamaModel: "story-model", summaryModel: "sum-model", options: { num_ctx: 8192, temperature: 0.9, num_predict: 300 }, ...extra });
 
 // ---- a fake Ollama client: each call takes the next script entry (a string, { hold }, { fail }, { never }) ----
 let script = [];
@@ -121,7 +123,7 @@ test("a draft becomes one pending proposal and nothing else is written; it runs 
   assert.equal(calls[0].format, undefined, "plain text, no JSON schema");
   assert.equal(calls[0].think, false);
   assert.equal(calls[0].options.num_ctx, 8192);
-  assert.equal(calls[0].messages[0].content, "SUMMARIZE WELL");
+  assert.equal(calls[0].messages[0].content, SUMMARY_RULES);
   assert.match(calls[0].messages[1].content, /Player: turn 1 text\nStory: turn 2 text\nPlayer: turn 3 text\nStory: turn 4 text/);
   assert.doesNotMatch(calls[0].messages[1].content, /turn 5 text/);
   assert.deepEqual(leftovers(), []);
@@ -373,7 +375,7 @@ test("a merge covers the oldest run, leaves the newest 2 apart and reads at most
   assert.deepEqual(list.map((p) => p.turnId), [ids[3], ids[3]]);
   const prompt = calls[0].messages[1].content;
   assert.match(prompt, /Chapter 2 \(edited by the owner\)/);
-  assert.match(prompt, /Keep the facts of chapters the owner edited/);
+  assert.equal(calls[0].messages[0].content, MERGE_RULES);
   assert.doesNotMatch(prompt, /w3/);
   assert.equal(calls[0].model, "sum-model");
   assert.equal(validateResourceBody("proposals", readLive("proposals.json")), null);
@@ -790,4 +792,24 @@ test("convert-summary-chapters: adds source, edited and rev, keeps the rest, is 
   assert.equal(folder.status, 1);
   assert.match(folder.stderr, /folderlink: NOT converted: the folder is missing or a symlink/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target, "summary.json"), "utf8")), [oldChapter]);
+});
+
+test("the draft and merge messages use the fixed rules as the system message, with no settings text", () => {
+  const d = buildDraftMessages([], [{ role: "user", text: "hi" }]);
+  assert.deepEqual(d[0], { role: "system", content: SUMMARY_RULES });
+  const m = buildMergeMessages([{ text: "a" }, { text: "b", edited: true }]);
+  assert.deepEqual(m[0], { role: "system", content: MERGE_RULES });
+  assert.match(m[1].content, /Chapter 2 \(edited by the owner\)/);
+  for (const t of [SUMMARY_RULES, MERGE_RULES]) assert.doesNotMatch(t, /\b(never|don't|do not|avoid|must not)\b/i);
+});
+
+// V2-S16 review r1 S3: the summary rule names the labels the draft prompt uses.
+test("SUMMARY_RULES names the 'Player:' and 'Story:' labels and the section the draft message uses", async () => {
+  const { buildDraftMessages } = await import("../utils/summaryDraft.js");
+  const { SUMMARY_RULES } = await import("../../src/utils/instructions.mjs");
+  const [, user] = buildDraftMessages([{ text: "Before." }], [{ role: "user", text: "go" }, { role: "assistant", text: "ok" }]);
+  for (const label of ["Player:", "Story:", "The story so far"]) {
+    assert.ok(user.content.includes(label), label);
+    assert.ok(SUMMARY_RULES.includes(`'${label}'`) || SUMMARY_RULES.includes(label), label);
+  }
 });

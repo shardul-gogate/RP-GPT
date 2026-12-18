@@ -226,9 +226,12 @@ const swapInSave = async (loadDir) => {
             if (file === "ollamasettings.json") {
                 // The theme is a player preference, not game data: Load Game keeps the live one (none stays none), whatever the save holds.
                 const keep = await liveTheme();
-                if (parsed[file].theme !== keep) {
-                    const { theme, ...rest } = parsed[file];
-                    parsed[file] = keep === undefined ? rest : { ...rest, theme: keep };
+                // The two fields removed in V2-S16 (an old save may still hold them) are dropped too, so a later settings write is not refused.
+                const { systemInstructions, summaryInstructions, ...rest } = parsed[file];
+                const hadOld = "systemInstructions" in parsed[file] || "summaryInstructions" in parsed[file];
+                if (hadOld || parsed[file].theme !== keep) {
+                    const { theme, ...bare } = rest;
+                    parsed[file] = keep === undefined ? bare : { ...bare, theme: keep };
                     out = JSON.stringify(parsed[file], null, 2);
                 }
             }

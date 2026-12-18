@@ -1,8 +1,9 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import SettingsModal from "./SettingsModal";
 import { buildRules } from "../utils/rules";
+import { COMMON_RULES, PersonaRules } from "../utils/instructions.mjs";
 
-const base = { ollamaModel: "m", summaryModel: "m", systemInstructions: "Be brief.\nAlways write in third person.", summaryInstructions: "x", options: { num_predict: 512 } };
+const base = { ollamaModel: "m", summaryModel: "m", options: { num_predict: 512 } };
 const open = (settings = base) => {
   const saveSettings = jest.fn();
   render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
@@ -10,27 +11,28 @@ const open = (settings = base) => {
 };
 const preview = () => screen.getByLabelText("Rules text sent to the model").value;
 
-test("the options sit above the Amendments text area, which holds the stored text unchanged", () => {
+test("the Story section has Persona, Genre, Player perspective and House rules, and no Amendments or Summary instructions", () => {
   open();
-  const reply = screen.getByLabelText("Genre");
+  for (const label of ["Persona", "Genre", "Player perspective", "House rules", "Rules text sent to the model"]) expect(screen.getByLabelText(label)).toBeTruthy();
+  expect(screen.queryByLabelText(/Amendments/)).toBeNull();
+  expect(screen.queryByLabelText("Summary instructions")).toBeNull();
   expect(screen.queryByLabelText("Reply length")).toBeNull();
-  const amend = screen.getByLabelText("Amendments (added after the options)");
-  expect(reply.compareDocumentPosition(amend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByLabelText("Genre").compareDocumentPosition(amend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByLabelText("Player perspective").compareDocumentPosition(amend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(amend.value).toBe(base.systemInstructions);
-  expect(screen.getByText(/repeats or contradicts an option/)).toBeTruthy();
+  expect(screen.getByLabelText("Persona").value).toBe("game_master");
   expect(screen.getByText(/recomputes the whole prompt/)).toBeTruthy();
+  expect(screen.getByText(/0 of 1000 characters/)).toBeTruthy();
 });
 
 test("the live preview follows the unsaved fields and equals buildRules", () => {
   open();
-  expect(preview()).toBe(base.systemInstructions);
+  expect(preview()).toBe([COMMON_RULES, PersonaRules.game_master].join("\n\n"));
+  fireEvent.change(screen.getByLabelText("Persona"), { target: { value: "storyteller" } });
   fireEvent.change(screen.getByLabelText("Genre"), { target: { value: " Noir " } });
   fireEvent.change(screen.getByLabelText("Player perspective"), { target: { value: "second" } });
-  fireEvent.change(screen.getByLabelText("Amendments (added after the options)"), { target: { value: "Mine." } });
-  expect(preview()).toBe(buildRules({ genre: "Noir", perspective: "second", systemInstructions: "Mine." }).text);
+  fireEvent.change(screen.getByLabelText("House rules"), { target: { value: "Mine.\nTwo." } });
+  expect(preview()).toBe(buildRules({ persona: "storyteller", genre: "Noir", perspective: "second", houseRules: "Mine.\nTwo." }).text);
   expect(screen.getByLabelText("Rules text sent to the model").readOnly).toBe(true);
+  expect(screen.getByText(/Parts in order: Common, Persona, Genre, Point of view, House rules/)).toBeTruthy();
+  expect(screen.getByText(/10 of 1000 characters/)).toBeTruthy();
 });
 
 test("Settings keeps the stored reply length when saving", () => {
@@ -52,10 +54,31 @@ test("a bad genre shows a message and disables Save; a blank genre removes the s
   expect(saveSettings.mock.calls[0][0]).not.toHaveProperty("genre");
 });
 
-test("Save sends the options and the amendments text unchanged", () => {
-  const saveSettings = open();
+test("bad house rules show a message and disable Save; blank house rules remove the stored text", () => {
+  const saveSettings = open({ ...base, houseRules: "Old." });
+  const box = screen.getByLabelText("House rules");
+  expect(box.value).toBe("Old.");
+  for (const bad of ["a\tb", "a\u200bb", "a\u2028b", "a\u202eb", "x".repeat(1001)]) {
+    fireEvent.change(box, { target: { value: bad } });
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Save").disabled).toBe(true);
+  }
+  fireEvent.change(box, { target: { value: "x".repeat(1000) } });
+  expect(screen.getByText("Save").disabled).toBe(false);
+  fireEvent.change(box, { target: { value: " \n " } });
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[0][0]).not.toHaveProperty("houseRules");
+});
+
+test("Save sends persona, genre, perspective and house rules, and drops the two removed fields of an old file", () => {
+  const saveSettings = open({ ...base, systemInstructions: "OLD", summaryInstructions: "OLD2" });
+  fireEvent.change(screen.getByLabelText("Persona"), { target: { value: "storyteller" } });
   fireEvent.change(screen.getByLabelText("Genre"), { target: { value: " Noir " } });
   fireEvent.change(screen.getByLabelText("Player perspective"), { target: { value: "first" } });
+  fireEvent.change(screen.getByLabelText("House rules"), { target: { value: " Be kind. " } });
   fireEvent.click(screen.getByText("Save"));
-  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ genre: "Noir", perspective: "first", systemInstructions: base.systemInstructions }));
+  const saved = saveSettings.mock.calls[0][0];
+  expect(saved).toMatchObject({ persona: "storyteller", genre: "Noir", perspective: "first", houseRules: "Be kind." });
+  expect(saved).not.toHaveProperty("systemInstructions");
+  expect(saved).not.toHaveProperty("summaryInstructions");
 });

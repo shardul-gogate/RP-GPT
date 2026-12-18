@@ -1,6 +1,6 @@
 import { estimateTokens, countWords, CARD_DROP_ORDER } from "./context";
 import { ContextLimits } from "./constants";
-import { char, loc, byte, words, T, tid, chapter, gs, build, sec, sys, labels } from "./contextFixtures";
+import { char, loc, byte, words, extra, BASE_RULES, T, tid, chapter, gs, build, sec, sys, labels } from "./contextFixtures";
 
 describe("Memory", () => {
   test("linked bytes come first (location, present, mentioned), then the newest", () => {
@@ -61,7 +61,7 @@ describe("Memory", () => {
 describe("character cards under pressure", () => {
   const full = char("Mira", { age: "AGEWORD", skills: ["SKILLWORD"], traits: ["TRAITWORD"], appearance: "APPEARWORD", goal: "GOALWORD", description: "DESCWORD" });
   const fieldOrder = ["APPEARWORD", "SKILLWORD", "AGEWORD", "TRAITWORD", "GOALWORD", "DESCWORD"];
-  const pad = { systemInstructions: words(300) };
+  const pad = { ...extra(300) };
   const turns = T(["Mira"]);
   // Shrinks the budget one word at a time and lists the fields in the order they first disappear from the section.
   const vanishOrder = (key, state) => {
@@ -92,8 +92,8 @@ describe("the allocator", () => {
   const kay = char("Kay");
   const bytes = [byte("alpha ".repeat(12).trim(), { createdAt: "2026-12-03T00:00:00.000Z" }), byte("beta ".repeat(12).trim(), { createdAt: "2026-12-02T00:00:00.000Z" })];
   const turnTexts = ["Tom met Kay", "t1 " + words(9), "t2 " + words(9), "t3 " + words(9), "t4 " + words(9), "t5 " + words(9), "go Tom Kay"];
-  const world = (budget, extra = {}, rules = 250) => ({
-    settings: { systemInstructions: words(rules, "rule"), contextBudgetWords: budget, ...extra },
+  const world = (budget, more = {}, rules = 250) => ({
+    settings: { ...extra(rules), contextBudgetWords: budget, ...more },
     summary: [chapter(words(11, "sone"), 0, 0), chapter(words(11, "stwo"), 1, 1)],
     turns: T(turnTexts),
     plotPoints: [mill, tom, kay, ...bytes],
@@ -133,8 +133,8 @@ describe("the allocator", () => {
     expect(labels(build(world(total - W("memory") - W("summary") - 1)), "mentions")).toEqual(["Kay"]);
   });
   test("recent turns go oldest first and whole, and the last minRecentTurns stay", () => {
-    // 160 rule words + three 10-word turns + the input + the scene leave no room for t2 (and the scene is only a Day line).
-    const r = build(world(200, {}, 160));
+    // The fixed rules + three 10-word turns + the input + the scene leave no room for t2 (and the scene is only a Day line).
+    const r = build(world(BASE_RULES + 40, {}, 0));
     expect(r.refused).toBeNull();
     const kept = r.messages.slice(1, -1).map((m) => m.content);
     expect(kept.map((c) => c.split(" ")[0])).toEqual(["t3", "t4", "t5"]);
@@ -163,7 +163,7 @@ describe("the allocator", () => {
 describe("pinned cards and the cut", () => {
   test("a pinned card is cut together with the Mentions layer, after Memory and Summary", () => {
     const pin = char("Pippa", { pinned: true });
-    const o = { settings: { systemInstructions: words(250) }, turns: T(["go"]), plotPoints: [pin, byte(words(30, "mem"))], summary: [] };
+    const o = { settings: { ...extra(250) }, turns: T(["go"]), plotPoints: [pin, byte(words(30, "mem"))], summary: [] };
     const full = build(o);
     const mem = sec(full, "memory").words;
     const m1 = build({ ...o, settings: { ...o.settings, contextBudgetWords: full.budget.totalWords - 1 } });
@@ -177,32 +177,32 @@ describe("pinned cards and the cut", () => {
 
 describe("never-cut overflow", () => {
   test("when Rules, Scene, the floor and the input alone exceed the budget, sending is refused with a message", () => {
-    const r = build({ settings: { systemInstructions: words(300), contextBudgetWords: 250 }, turns: T(["a", "b", "go"]) });
+    const r = build({ settings: { ...extra(300), contextBudgetWords: 250 }, turns: T(["a", "b", "go"]) });
     expect(r.refused).toMatch(/^Cannot send: the rules, the scene, the last 3 turns and your message use \d+ words, more than the budget of 250 words\./);
     expect(r.budget.neverCutWords).toBeGreaterThan(250);
-    expect(sec(r, "rules").words).toBe(300);
+    expect(sec(r, "rules").words).toBe(BASE_RULES + 300);
     expect(sec(r, "input").text).toBe("go");
   });
   test("exactly at the budget is allowed; one word less is refused", () => {
-    const settings = { systemInstructions: words(250) };
-    expect(build({ settings, turns: T(["go"]) }).budget.totalWords).toBe(251);
-    expect(build({ settings: { ...settings, contextBudgetWords: 251 }, turns: T(["go"]) }).refused).toBeNull();
-    expect(build({ settings: { ...settings, contextBudgetWords: 250 }, turns: T(["go"]) }).refused).not.toBeNull();
+    const settings = { ...extra(250) };
+    expect(build({ settings, turns: T(["go"]) }).budget.totalWords).toBe(BASE_RULES + 251);
+    expect(build({ settings: { ...settings, contextBudgetWords: BASE_RULES + 251 }, turns: T(["go"]) }).refused).toBeNull();
+    expect(build({ settings: { ...settings, contextBudgetWords: BASE_RULES + 250 }, turns: T(["go"]) }).refused).not.toBeNull();
   });
   test("a huge player's input alone is refused and is not trimmed", () => {
-    const r = build({ settings: { systemInstructions: "R", contextBudgetWords: 300 }, turns: T([words(400)]) });
+    const r = build({ settings: { contextBudgetWords: 300 }, turns: T([words(400)]) });
     expect(r.refused).not.toBeNull();
     expect(sec(r, "input").words).toBe(400);
   });
   test("a long floor turn makes sending refused instead of cutting inside a turn", () => {
-    const r = build({ settings: { systemInstructions: "R", contextBudgetWords: 300 }, turns: T([words(200), words(200), "go"]) });
+    const r = build({ settings: { contextBudgetWords: 300 }, turns: T([words(200), words(200), "go"]) });
     expect(r.refused).not.toBeNull();
     expect(r.messages.slice(1, -1).map((m) => countWords(m.content))).toEqual([200, 200]);
   });
   test("Scene cards are compacted before sending is refused", () => {
     const mira = char("Mira", { appearance: words(100, "look") });
     const state = gs({ presentCharacterIds: [mira.id] });
-    const settings = { systemInstructions: words(150) };
+    const settings = { ...extra(150) };
     const need = build({ settings, turns: T(["go"]), plotPoints: [mira], gameState: state }).budget.totalWords;
     const r = build({ settings: { ...settings, contextBudgetWords: need - 50 }, turns: T(["go"]), plotPoints: [mira], gameState: state });
     expect(r.refused).toBeNull();
@@ -214,14 +214,14 @@ describe("never-cut overflow", () => {
 describe("Recent story and summary ranges", () => {
   test("turns inside the last chapter are not in the prompt; the chapter text is", () => {
     const turns = T(["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "latest"]);
-    const r = build({ turns, summary: [chapter("Hero begins", 0, 3)], settings: { systemInstructions: "R", minRecentTurns: 2 } });
+    const r = build({ turns, summary: [chapter("Hero begins", 0, 3)], settings: { minRecentTurns: 2 } });
     expect(sys(r)).toContain("Previous story summary:\nChapter 1 - Hero begins");
     expect(r.messages.slice(1).map((m) => m.content)).toEqual(["m4", "m5", "m6", "m7", "latest"]);
     expect(sec(r, "recent").cut).toEqual([{ label: "4 older turns", reason: "covered by the summary" }]);
   });
   test("the range follows the turn id, not the position", () => {
     const turns = T(["a", "b", "c", "d", "e", "f", "go"]).filter((t) => t.id !== tid(0));
-    const r = build({ turns, summary: [chapter("S", 0, 2)], settings: { systemInstructions: "R", minRecentTurns: 1 } });
+    const r = build({ turns, summary: [chapter("S", 0, 2)], settings: { minRecentTurns: 1 } });
     expect(r.messages.slice(1).map((m) => m.content)).toEqual(["d", "e", "f", "go"]);
   });
   test("when a chapter covers nearly everything, the last minRecentTurns turns are still sent", () => {
@@ -238,7 +238,7 @@ describe("Recent story and summary ranges", () => {
 describe("what the preview reads", () => {
   test("every section reports its words, what was included and why, and the budget against num_ctx", () => {
     const mira = char("Mira", { pinned: true });
-    const r = build({ settings: { systemInstructions: "RULES", options: { num_ctx: 12288 } }, turns: T(["go"]), plotPoints: [mira] });
+    const r = build({ settings: { options: { num_ctx: 12288 } }, turns: T(["go"]), plotPoints: [mira] });
     for (const s of r.sections) expect(s).toEqual(expect.objectContaining({ key: expect.any(String), label: expect.any(String), words: expect.any(Number), included: expect.any(Array), cut: expect.any(Array) }));
     expect(sec(r, "mentions").included).toEqual([{ label: "Mira", reason: "pinned" }]);
     expect(r.budget).toMatchObject({ numCtx: 12288, budgetWords: 4730, budgetIsDefault: true, estimatedTokens: estimateTokens(r.budget.totalWords) });
@@ -251,14 +251,14 @@ describe("what the preview reads", () => {
     const turns = T(Array.from({ length: 12 }, (_, i) => `turn ${i} ${words(i + 3)} Mira`));
     const plotPoints = [char("Mira", { appearance: words(8), skills: ["a", "b"], goal: words(5) }), ...Array.from({ length: 9 }, (_, i) => byte(`byte ${i} ${words(i + 1)}`, { createdAt: `2026-12-1${i}T10:00:00.000Z` }))];
     const summary = [chapter(`first ${words(10)}`, 0, 1)];
-    const r = build({ settings: { systemInstructions: "RULES", contextBudgetWords: Math.max(budgetWords, 200) }, turns, plotPoints, summary, gameState: gs() });
-    const r2 = build({ settings: { systemInstructions: "RULES", contextBudgetWords: 200 }, turns, plotPoints, summary: [], gameState: gs() });
+    const r = build({ settings: { contextBudgetWords: Math.max(budgetWords, 200) }, turns, plotPoints, summary, gameState: gs() });
+    const r2 = build({ settings: { contextBudgetWords: 200 }, turns, plotPoints, summary: [], gameState: gs() });
     for (const x of [r, r2]) expect(x.budget.totalWords).toBe(x.messages.reduce((n, m) => n + countWords(m.content), 0));
   });
   test("a big story at a small budget is cut in linear time (3000 Story Bytes, 3000 words)", () => {
     const bytes = Array.from({ length: 3000 }, (_, i) => byte(`event ${i} ${words(20)}`, { createdAt: `2026-12-16T10:${String(i % 60).padStart(2, "0")}:00.000Z` }));
     const t0 = Date.now();
-    const r = build({ settings: { systemInstructions: "RULES", contextBudgetWords: 3000 }, turns: T(["go"]), plotPoints: bytes });
+    const r = build({ settings: { contextBudgetWords: 3000 }, turns: T(["go"]), plotPoints: bytes });
     expect(Date.now() - t0).toBeLessThan(750);
     expect(r.budget.totalWords).toBeLessThanOrEqual(3000);
     expect(sec(r, "memory").cut.length).toBeGreaterThan(0);
@@ -269,7 +269,7 @@ describe("what the preview reads", () => {
 });
 
 describe("the reply length line counts toward the budget (V2-S15 review S1)", () => {
-  const settings = (replyLength, budget) => ({ systemInstructions: words(250, "rule"), replyLength, ...(budget ? { contextBudgetWords: budget } : {}) });
+  const settings = (replyLength, budget) => ({ ...extra(250), replyLength, ...(budget ? { contextBudgetWords: budget } : {}) });
   const turns = T(["go"]);
   const mem = [byte(words(5, "memo"))];
   test("a budget that a normal reply just fits cuts Memory when a very long reply adds its line", () => {

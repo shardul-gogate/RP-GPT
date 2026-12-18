@@ -12,7 +12,7 @@ export const tid = (i) => `t_turn${String(i).padStart(4, "0")}`;
 // n turns of `words` words each; odd ones are the player's. The first word of each turn is its number.
 export const story = (n, words = 100) => Array.from({ length: n }, (_, i) => ({ id: tid(i + 1), role: i % 2 ? "assistant" : "user", text: `turn${i + 1} ${word(words - 1)}`, createdAt: T0, updatedAt: T0 }));
 export const chapter = (i, from, to, extra = {}) => ({ id: `c_chap${String(i).padStart(4, "0")}`, fromTurnId: tid(from), toTurnId: tid(to), text: `Chapter ${i} text.`, updatedAt: T0, source: "ai", edited: false, rev: 1, ...extra });
-export const baseSettings = { ollamaModel: "m", summaryModel: "sm", systemInstructions: "", summaryInstructions: "", options: {}, worldUpdates: "manual", contextBudgetWords: 1000, minRecentTurns: 3 };
+export const baseSettings = { ollamaModel: "m", summaryModel: "sm", options: {}, worldUpdates: "manual", contextBudgetWords: 1000, minRecentTurns: 3 };
 const gs = () => ({ schemaVersion: 2, timeOfDay: "Morning", day: "D1", year: "1", currentLocationId: "", presentCharacterIds: [], revision: 1 });
 
 export const kit = { server: null, handlers: {}, drafts: [], n: 0 };

@@ -18,6 +18,23 @@ describe("useSettings", () => {
     await waitFor(() => expect(result.current.settings).toEqual({ ollamaModel: "x", summaryModel: "x" }));
     expect(api.get).toHaveBeenCalledWith(ApiPaths.Api_Settings);
   });
+  // V2-S16 review r1 S1: old fields from a loaded old save never reach state or a POST.
+  const old = { ollamaModel: "m1", summaryModel: "m1", systemInstructions: "OLD", summaryInstructions: "S", genre: "Noir" };
+  test("the two removed fields are dropped on fetch, so a quick control posts neither", async () => {
+    api.get.mockResolvedValue(old);
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => expect(result.current.settings).toEqual({ ollamaModel: "m1", summaryModel: "m1", genre: "Noir" }));
+    act(() => result.current.saveSettings({ ...result.current.settings, replyLength: "long" }));
+    expect(api.post.mock.calls[0][1]).toEqual({ ollamaModel: "m1", summaryModel: "m1", genre: "Noir", replyLength: "long" });
+  });
+  test("saveSettings and the model auto-correct strip the two fields from what they post", async () => {
+    api.get.mockResolvedValue({ ...old, ollamaModel: "gone" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    expect(api.post.mock.calls[0][1]).toEqual({ ollamaModel: "m1", summaryModel: "m1", genre: "Noir" });
+    act(() => result.current.saveSettings(old));
+    expect(api.post.mock.calls.at(-1)[1]).toEqual({ ollamaModel: "m1", summaryModel: "m1", genre: "Noir" });
+  });
   test("saveSettings sets and saves", async () => {
     api.get.mockResolvedValue({ a: 1 });
     const { result } = renderHook(() => useSettings());
