@@ -40,7 +40,7 @@ const byType = {
         fields: {
             name: nameField, aliases: listField(L.listMax), age: textField(L.textMax), skills: listField(L.listMax),
             traits: listField(L.listMax), appearance: textField(L.textMax), goal: textField(L.textMax),
-            description: textField(L.textMax), pinned: bool,
+            description: textField(L.textMax), pinned: bool, isPlayer: bool,
         },
         required: ["name", "aliases", "age", "skills", "traits", "appearance", "goal", "description", "pinned"],
     },
@@ -79,6 +79,7 @@ const check = (items) => {
         byId.set(item.id, item);
     }
     let pinned = 0;
+    let players = 0;
     for (const item of items) {
         const shape = typeof item.type === "string" && own(byType, item.type) ? byType[item.type] : null;
         if (!shape) return `Invalid plotpoints: '${item.id}' has an unknown type.`;
@@ -89,6 +90,13 @@ const check = (items) => {
         for (const [key, value] of Object.entries(item)) {
             if (!own(fields, key)) return `Invalid plotpoints: '${item.id}' has an unknown field '${key}' for type ${item.type}.`;
             if (!fields[key](value)) return `Invalid plotpoints: '${item.id}' has an invalid '${key}'.`;
+        }
+        if (item.type === "character" && item.isPlayer === true) {
+            // V2-S14: the Player Character is always in the prompt, so it is never pinned, archived or a sample; at most one holds the flag.
+            if (item.archived) return `Invalid plotpoints: '${item.id}' is archived, so it cannot be the Player Character.`;
+            if (item.sample) return `Invalid plotpoints: '${item.id}' is a sample, so it cannot be the Player Character.`;
+            if (item.pinned) return `Invalid plotpoints: '${item.id}' is the Player Character, which is always in the prompt, so it cannot also be pinned.`;
+            if (++players > 1) return "Invalid plotpoints: only one character can be the Player Character.";
         }
         if (item.type === "character" && item.pinned && !item.archived) pinned++;
         if (item.type === "story_byte") {

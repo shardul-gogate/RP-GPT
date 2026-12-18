@@ -96,13 +96,16 @@ const questText = (q) => {
   return [`Quest: ${q.name}`, q.description && `Description: ${q.description}`, objectives && `Objectives: ${objectives}`].filter(Boolean).join("\n");
 };
 
-const sceneText = (scene, level) => {
-  const { gameState: gs, location, present, quests } = scene;
+export const PLAYER_LABEL = "Player character (the character the player controls)";
+
+const sceneText = (scene, level, playerLevel = 0) => {
+  const { gameState: gs, location, player, present, quests } = scene;
   const lines = [
     gs.timeOfDay && `Time: ${gs.timeOfDay}`,
     gs.day && `Day: ${gs.day}`,
     gs.year && `Year: ${gs.year}`,
     location && card(location, `Location: ${location.name}`, 0),
+    player && `${PLAYER_LABEL}:\n` + card(player, player.name, playerLevel),
     present.length > 0 && "Present characters:\n" + present.map((c) => card(c, c.name, level)).join("\n\n"),
     quests.length > 0 && "Active quests:\n" + quests.map(questText).join("\n\n"),
   ].filter(Boolean);
@@ -138,15 +141,19 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
 
   // Scene (capped: 6 present characters, 5 active quests)
   const presentAll = (gameState.presentCharacterIds ?? []).map((id) => byId.get(id)).filter((p) => p?.type === "character");
+  // V2-S14: the Player Character's card is always in Scene under its own label, once, and is not one of the present characters.
+  const player = live.find((p) => p.type === "character" && p.isPlayer === true && !p.sample);
+  const presentRest = presentAll.filter((p) => p !== player);
   const activeAll = quests.filter((q) => q.state === QuestStateEnum.ACTIVE && !q.sample);
   const location = gameState.currentLocationId ? byId.get(gameState.currentLocationId) : undefined;
   const scene = {
     gameState,
     location: location?.type === "location" ? location : undefined,
-    present: presentAll.slice(0, GameStateLimits.presentMax),
+    player,
+    present: presentRest.slice(0, GameStateLimits.presentMax),
     quests: activeAll.slice(0, L.sceneQuestsMax),
   };
-  const inScene = new Set([...(scene.location ? [scene.location.id] : []), ...presentAll.map((p) => p.id)]);
+  const inScene = new Set([...(scene.location ? [scene.location.id] : []), ...(player ? [player.id] : []), ...presentAll.map((p) => p.id)]);
 
   // Mentions
   const scanTurns = cfg.mentionTurns > 0 ? history.slice(-cfg.mentionTurns) : [];
@@ -207,6 +214,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
 
   // Allocator
   let sceneLevel = 0;
+  let playerLevel = 0;
   let mentionLevel = 0;
   let recentStart = 0;
   const cut = { summary: [], memory: memoryCut, mentions: [], recent: [], scene: [] };
@@ -223,7 +231,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   const rulesWords = countWords(rules);
   const inputWords = countWords(input);
   const words = () => rulesWords + (summaryItems.length ? sumHeader + sumTotal : 0) + (memoryItems.length ? memHeader + memTotal : 0)
-    + countWords(mentionsText(mentionItems, mentionLevel)) + countWords(sceneText(scene, sceneLevel)) + recentTotal + inputWords;
+    + countWords(mentionsText(mentionItems, mentionLevel)) + countWords(sceneText(scene, sceneLevel, playerLevel)) + recentTotal + inputWords;
   const over = () => words() > cfg.budgetWords;
 
   const steps = {
@@ -252,10 +260,16 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
     sceneLevel++;
     if (words() < before) cut.scene.push({ label: `${CARD_DROP_ORDER[sceneLevel - 1]} from character cards`, reason: "over budget" });
   }
-  for (const p of presentAll.slice(scene.present.length)) cut.scene.push({ label: p.name, reason: `scene cap (${GameStateLimits.presentMax} characters)` });
+  // The Player Character's card is compacted last, after the present characters' cards.
+  while (over() && player && playerLevel < SCENE_DROP_LEVELS) {
+    const before = words();
+    playerLevel++;
+    if (words() < before) cut.scene.push({ label: `${CARD_DROP_ORDER[playerLevel - 1]} from the Player character card`, reason: "over budget" });
+  }
+  for (const p of presentRest.slice(scene.present.length)) cut.scene.push({ label: p.name, reason: `scene cap (${GameStateLimits.presentMax} characters)` });
   for (const q of activeAll.slice(scene.quests.length)) cut.scene.push({ label: q.name, reason: `scene cap (${L.sceneQuestsMax} quests)` });
 
-  const sceneStr = sceneText(scene, sceneLevel);
+  const sceneStr = sceneText(scene, sceneLevel, playerLevel);
   const recentKept = recent.slice(recentStart);
   const total = words();
   const neverCut = countWords(rules) + countWords(sceneStr) + sum(recentWords.slice(floorStart)) + countWords(input);
@@ -275,6 +289,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   const sceneIncluded = [
     ...(scene.gameState.timeOfDay || scene.gameState.day || scene.gameState.year ? [{ label: "Time, day, year", reason: "game state" }] : []),
     ...(scene.location ? [{ label: scene.location.name, reason: "current location" }] : []),
+    ...(scene.player ? [{ label: scene.player.name, reason: "Player character" }] : []),
     ...scene.present.map((c) => ({ label: c.name, reason: "present" })),
     ...scene.quests.map((q) => ({ label: q.name, reason: "active quest" })),
   ];

@@ -74,6 +74,13 @@ const parseRequest = (body) => {
     return { list };
 };
 
+// Archiving a Character unpins it and, since V2-S14, clears the Player Character flag.
+const archivedCopy = (item) => {
+    if (item.type !== "character") return { ...item, archived: true };
+    const { isPlayer, ...rest } = item;
+    return { ...rest, archived: true, pinned: false };
+};
+
 // Applies one change to the working copy. Returns { before, after } (after is null for a delete).
 const applyOne = (work, ch, now) => {
     const { file, op, target, value } = ch;
@@ -97,7 +104,7 @@ const applyOne = (work, ch, now) => {
     }
     let item;
     if (op === "archive") {
-        item = { ...before, archived: true, ...(before.type === "character" ? { pinned: false } : {}) };
+        item = archivedCopy(before);
     } else {
         item = { ...clone(value), id: target };
         if (file === "plotpoints") Object.assign(item, { type: before.type, createdAt: before.createdAt });
@@ -304,7 +311,7 @@ const undoOne = (work, e, current, now, cleared) => {
         return;
     }
     if (e.op === "create") {
-        list[index] = { ...current, archived: true, ...(current.type === "character" ? { pinned: false } : {}), rev: current.rev + 1, updatedAt: now };
+        list[index] = { ...archivedCopy(current), rev: current.rev + 1, updatedAt: now };
         clearLinks(work, e.target, now, cleared);
         return;
     }

@@ -90,7 +90,7 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
     const link = (a, b) => { if (created.has(a) || created.has(b)) edges.push([a, b]); };
     const check = (file) => {
         const bad = file === "plotpoints" ? validatePlotPoints(work.plotpoints) : file === "quests" ? validateQuests(work.quests) : validateGameState(work.gamestate) ?? checkGameStatePointers(work.gamestate, work.plotpoints);
-        if (bad) drop(/pinned/.test(bad) ? "pinned_limit" : "invalid", bad);
+        if (bad) drop(/characters may be pinned/.test(bad) ? "pinned_limit" : "invalid", bad);
     };
     const appendList = (current, add, max, partial) => {
         const out = [...current];
@@ -117,6 +117,8 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
         try {
             if (!isObj(raw)) drop("not_an_object", "The change is not an object.");
             applyOp(op);
+            // V2-S14: the AI never sets or clears the Player Character flag. The field is never read; it is listed so the owner sees it was ignored.
+            if ((op === "create" || op === "update") && Object.hasOwn(raw, "isPlayer")) partial("player_flag_ignored", "The AI may not set or clear the Player Character; that field was ignored.");
         } catch (err) {
             work = snapshot;
             touched.clear(); savedTouched.forEach((x) => touched.add(x));
@@ -126,7 +128,7 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
             created.clear(); savedCreated.forEach((x) => created.add(x));
             refs.clear(); savedRefs.forEach((v, k) => refs.set(k, v));
             creates = savedCreates;
-            if (err instanceof Drop) note({ index, op, reason: err.reason, detail: err.detail });
+            if (err instanceof Drop) note({ index, op, reason: err.reason, detail: err.detail + ((op === "create" || op === "update") && isObj(raw) && Object.hasOwn(raw, "isPlayer") ? " The AI may not set or clear the Player Character." : "") });
             else { console.error("world op failed:", err); note({ index, op, reason: "internal_error", detail: "The change could not be read." }); }
         }
 
@@ -179,7 +181,7 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
             if (item.type !== "story_byte") {
                 for (const k of item.type === "character" ? CharacterScalars : ["ambience"]) { const v = str(raw, k); if (v !== "") item[k] = v; }
                 for (const k of item.type === "character" ? CharacterLists : ["aliases"]) item[k] = appendList(item[k], strList(raw, k, L.listItemMax), L.listMax, partial);
-                if (item.type === "character" && typeof get(raw, "pinned") === "boolean") item.pinned = get(raw, "pinned");
+                if (item.type === "character" && !item.isPlayer && typeof get(raw, "pinned") === "boolean") item.pinned = get(raw, "pinned");
             } else {
                 const plot = str(raw, "plot");
                 if (plot !== "") item.plot = plot;

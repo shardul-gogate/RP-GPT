@@ -129,6 +129,29 @@ describe("usePlotPoints", () => {
     expect(result.current.plotPoints[0]).toMatchObject({ name: "Mira", rev: 2 });
     expect(result.current.plotPoints[1]).toEqual(two[1]);
   });
+  test("making a second Character the Player Character is one group: the old flag is cleared, the new one set, one groupId", async () => {
+    const hero = char("pp_aaaaaaaa", { isPlayer: true });
+    const { result } = await load([hero, two[1]]);
+    api.post.mockResolvedValue({ entries: [] });
+    await act(async () => { await result.current.savePlotPoint({ ...two[1], isPlayer: true }); });
+    const body = api.post.mock.calls.at(-1)[1];
+    expect(body.groupId).toMatch(/^g_/);
+    expect(body.changes).toEqual([
+      { file: "plotpoints", op: "update", target: "pp_aaaaaaaa", baseRev: 1, value: two[0] },
+      { file: "plotpoints", op: "update", target: "pp_bbbbbbbb", baseRev: 1, value: { ...two[1], isPlayer: true } },
+    ]);
+    expect(body.changes[0].value.isPlayer).toBeUndefined();
+  });
+  test("saving the current Player Character, or turning the flag off, is a single plain update with no group", async () => {
+    const hero = char("pp_aaaaaaaa", { isPlayer: true });
+    const { result } = await load([hero, two[1]]);
+    api.post.mockResolvedValue({ entries: [] });
+    await act(async () => { await result.current.savePlotPoint({ ...hero, name: "Mira" }); });
+    expect(api.post.mock.calls.at(-1)[1]).not.toHaveProperty("groupId");
+    expect(api.post.mock.calls.at(-1)[1].changes).toHaveLength(1);
+    await act(async () => { await result.current.savePlotPoint({ ...hero, isPlayer: false }); });
+    expect(api.post.mock.calls.at(-1)[1].changes).toHaveLength(1);
+  });
   test("two quick actions: both answers end up in the list, even when the second answer comes first", async () => {
     const { result } = await load();
     let releaseFirst;
