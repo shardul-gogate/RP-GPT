@@ -147,7 +147,18 @@ legend {
 .game-state {
     align-items: center;
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
     width: 100%;
+}
+
+/* V2-S15: the Reply length field beside the icons. It has a fixed width on a desktop, and its hint wraps inside it. */
+.game-state > .ui-field {
+    flex: 0 1 16rem;
+    max-width: 100%;
+}
+.game-state .ui-field__hint {
+    overflow-wrap: anywhere;
 }
 
 .canvas-input-icons, .user-input-icons {
@@ -698,6 +709,10 @@ legend {
         width: 100%;
         justify-content: space-between;
         gap: 0;
+    }
+    /* the Reply length field takes its own full row above the four icons (a row beside them pushed Continue off a 360px screen) */
+    .game-state > .ui-field {
+        flex: 1 1 100%;
     }
     /* the world panel gives way to the location and time chip; only its one-line note ("Loading", "Could not load", "Could not refresh") and Retry stay, just above the chips */
     .story-row {

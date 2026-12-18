@@ -127,3 +127,17 @@ test("on a phone the chip strip fades at its right edge (a sticky ::after, not a
 test("no comment in ui.css claims the story keeps a third of the screen (the rule is gone)", () => {
   expect(read("components", "ui", "ui.css")).not.toMatch(/keeps a third/);
 });
+
+// V2-S15 review B1: at 360px the Reply length select sat in the same row as the four icons and pushed Continue off the screen.
+test("on a phone the Reply length field takes its own full row above the icons, and on a desktop it has a fixed width", () => {
+  const css = read("App.css");
+  expect(bodyOf(css, ".game-state")).toMatch(/flex-wrap:\s*wrap/);
+  expect(bodyOf(css, ".game-state > .ui-field")).toMatch(/flex:\s*0 1 16rem/);
+  expect(bodyOf(phoneBlocks(css), ".game-state > .ui-field")).toMatch(/flex:\s*1 1 100%/);
+  expect(bodyOf(css, ".game-state .ui-field__hint")).toMatch(/overflow-wrap:\s*anywhere/);
+  expect(bodyOf(phoneBlocks(css), ".user-input-icons")).toMatch(/width:\s*100%/);
+});
+
+test("the input row's Reply length label is not larger than body text (V2-S15 review N2)", () => {
+  expect(bodyOf(read("components", "ui", "ui.css"), ".game-state .ui-field__label")).toMatch(/font-size:\s*var\(--fs-body\)/);
+});

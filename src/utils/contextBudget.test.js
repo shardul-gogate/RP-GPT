@@ -267,3 +267,24 @@ describe("what the preview reads", () => {
     expect(ContextLimits.layers).toEqual(["memory", "summary", "mentions"]);
   });
 });
+
+describe("the reply length line counts toward the budget (V2-S15 review S1)", () => {
+  const settings = (replyLength, budget) => ({ systemInstructions: words(250, "rule"), replyLength, ...(budget ? { contextBudgetWords: budget } : {}) });
+  const turns = T(["go"]);
+  const mem = [byte(words(5, "memo"))];
+  test("a budget that a normal reply just fits cuts Memory when a very long reply adds its line", () => {
+    const fits = build({ settings: settings("normal"), turns, plotPoints: mem });
+    expect(labels(fits, "memory")).toHaveLength(1);
+    const exact = fits.budget.totalWords;
+    expect(exact).toBeGreaterThanOrEqual(ContextLimits.budgetWordsMin);
+    expect(labels(build({ settings: settings("normal", exact), turns, plotPoints: mem }), "memory")).toHaveLength(1);
+    const tipped = build({ settings: settings("very_long", exact), turns, plotPoints: mem });
+    expect(labels(tipped, "memory")).toEqual([]);
+    expect(sec(tipped, "memory").cut).toHaveLength(1);
+  });
+  test("when only never-cut parts are left, the line can make the prompt refused", () => {
+    const exact = build({ settings: settings("normal"), turns }).budget.totalWords;
+    expect(build({ settings: settings("normal", exact), turns }).refused).toBeNull();
+    expect(build({ settings: settings("very_long", exact), turns }).refused).toMatch(/Cannot send/);
+  });
+});

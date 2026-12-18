@@ -46,7 +46,7 @@ export const validateFields = (f) => {
   if (fraction(f.recentShare, S.recentShareMin, S.recentShareMax) === null) errors.recentShare = `Use a number from ${S.recentShareMin} to ${S.recentShareMax}.`;
   if (fraction(f.summaryShare, S.summaryShareMin, S.summaryShareMax) === null) errors.summaryShare = `Use a number from ${S.summaryShareMin} to ${S.summaryShareMax}.`;
   if (BadGenreChars.test(f.genre)) errors.genre = "Use one line of plain text, with no tabs, new lines or invisible characters.";
-  else if (f.genre.trim().length > P.genreMax) errors.genre = `At most ${P.genreMax} characters.`;
+  else if ([...f.genre.trim()].length > P.genreMax) errors.genre = `At most ${P.genreMax} characters.`;
   if (f.worldModel.length > W.modelMax) errors.worldModel = `At most ${W.modelMax} characters.`;
   return errors;
 };

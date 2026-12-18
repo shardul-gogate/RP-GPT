@@ -18,14 +18,14 @@ export const PerspectiveRules = {
   second: "Write the story in the second person: address the player's character as \"you\".",
   third: "Write the story in the third person.",
 };
-// The server refuses a genre with a control or format character (new line, tab, zero-width, direction marks, U+2028, U+2029).
-export const BadGenreChars = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+// The server refuses a genre with a control or format character (new line, tab, zero-width, direction marks, U+2028, U+2029, lone surrogate, no-break space).
+export const BadGenreChars = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u;
 
 // The trimmed genre when it is a usable value, else "" (a stored invalid value counts as unset).
 export const cleanGenre = (genre) => {
   if (typeof genre !== "string" || BadGenreChars.test(genre)) return "";
   const t = genre.trim();
-  return t.length <= P.genreMax ? t : "";
+  return [...t].length <= P.genreMax ? t : "";
 };
 
 const own = (map, key) => (typeof key === "string" && Object.hasOwn(map, key) ? map[key] : "");

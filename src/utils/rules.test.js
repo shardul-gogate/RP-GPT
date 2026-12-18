@@ -39,6 +39,9 @@ describe("buildRules", () => {
   test("a stored invalid value counts as unset and nothing throws", () => {
     const bad = [{ genre: "a\nb" }, { genre: "x".repeat(101) }, { genre: 5 }, { genre: null }, { genre: "a\u202eb" }, { perspective: "fourth" }, { perspective: "constructor" }, { perspective: "__proto__" }, { perspective: 3 }, { systemInstructions: 5 }, { systemInstructions: null }];
     for (const s of bad) expect(buildRules(s).text).toBe("");
+    for (const genre of ["a\ud800b", "a\u00a0b", "a\u3000b"]) expect(buildRules({ genre }).text).toBe(""); // V2-S15 review N5
+    expect(cleanGenre("😀".repeat(100))).toHaveLength(200); // N4: 100 characters, 200 UTF-16 units
+    expect(cleanGenre("😀".repeat(101))).toBe("");
     expect(buildRules(null).text).toBe("");
     expect(cleanGenre("g".repeat(100))).toHaveLength(100);
   });

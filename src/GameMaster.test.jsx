@@ -453,6 +453,42 @@ describe("turns (V2-S2a)", () => {
     expect(JSON.stringify(turns)).not.toContain(CONTINUE_LINE);
   });
 
+  test("V2-S15 review S2: with a non-normal length, Continue puts the rule before the Continue line and stores neither", async () => {
+    server[ApiPaths.Api_Settings] = { ...settings, replyLength: "short" };
+    finishReply("more");
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Continue Generation"); });
+    await screen.findByText(/more/);
+    expect(sent().at(-1)).toEqual({ role: "user", content: `${SHORT_REPLY_RULE}\n\n${CONTINUE_LINE}` });
+    expect(sent().slice(0, -1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
+    await waitFor(() => expect(progressPosts()).toHaveLength(1));
+    expect(JSON.stringify(progressPosts()[0][1].turns)).not.toContain(SHORT_REPLY_RULE);
+  });
+
+  test("V2-S15 review S2: with a non-normal length, Retry puts the rule on the re-sent player's turn and does not store it", async () => {
+    server[ApiPaths.Api_Settings] = { ...settings, replyLength: "short" };
+    finishReply("fresh");
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    await act(async () => { click("Regenerate Last Message"); });
+    await screen.findByText(/fresh/);
+    expect(sent().at(-1)).toEqual({ role: "user", content: `${SHORT_REPLY_RULE}\n\nu2` });
+    expect(sent().slice(0, -1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
+    await waitFor(() => expect(progressPosts()).toHaveLength(1));
+    expect(progressPosts()[0][1].turns.map((t) => t.text)).toEqual(["u1", "a1", "u2", "fresh"]);
+  });
+
+  test("V2-S15 review N3: a failed save of the Reply length puts the saved value back", async () => {
+    server[ApiPaths.Api_Settings] = { ...settings, replyLength: "long" };
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    const select = await screen.findByLabelText("Reply length");
+    api.post.mockImplementation((url, body) => (url === ApiPaths.Api_Settings ? Promise.reject("refused") : Promise.resolve(body)));
+    await act(async () => { fireEvent.change(select, { target: { value: "very_short" } }); });
+    await waitFor(() => expect(screen.getByLabelText("Reply length").value).toBe("long"));
+  });
+
   test("editing a turn sets its updatedAt, keeps its id and role, and changes no other turn", async () => {
     finishReply();
     render(<GameMaster />);

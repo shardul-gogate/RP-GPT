@@ -101,6 +101,11 @@ describe("order and shape", () => {
     expect(build({ settings: {}, turns: T(["go"]) }).sections.find((x) => x.key === "replyLength").text).toBe("");
     expect(r.budget.neverCutWords).toBeGreaterThan(build({ settings: {}, turns: T(["go"]) }).budget.neverCutWords);
   });
+  test("the Rules section lists its parts by label (Genre, Player perspective, Amendments)", () => {
+    const rules = (settings) => build({ settings, turns: T(["go"]) }).sections.find((x) => x.key === "rules").included.map((i) => i.label);
+    expect(rules({ genre: "Noir", perspective: "first", systemInstructions: "A" })).toEqual(["Genre", "Player perspective", "Amendments"]);
+    expect(rules({ systemInstructions: "A" })).toEqual(["Amendments"]);
+  });
   test("blank turns are left out of the history", () => {
     expect(build({ turns: T(["a", "  ", "go"]) }).messages.slice(1).map((m) => m.content)).toEqual(["a", "go"]);
   });
