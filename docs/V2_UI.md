@@ -103,9 +103,10 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 
 ## 8. Forms and editors
 
-- **Settings form** (V2-S8): sections Story (model, `replyLength`, `num_ctx`), Context (`contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`), World updates (`worldUpdates`, `worldModel`), Summary (`summaryModel`, `recentShare`, `summaryShare`; V2-S9). A warning line appears when `worldModel` differs from the story model. A field with an invalid value shows its message under the field and disables Save.
+- **Settings form** (V2-S8; V2-S15 and V2-S13 add to it): sections Story (model, `replyLength`, `num_ctx`; from V2-S15 Reply length with five values, Genre (one line, 100 characters), Player perspective, a text area labelled "Amendments (added after the options)" with a note that repeated or contradicting text is sent as written, a note that any change slows the next reply once, a hint when `long` or `very long` is chosen with a low `num_predict`, and a read-only "Rules text sent to the model" box that updates as the fields change), Appearance (V2-S13 stage 2: a Theme select with the four themes, applied at once, saved on Save, reverted on Cancel), Context (`contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`), World updates (`worldUpdates`, `worldModel`), Summary (`summaryModel`, `recentShare`, `summaryShare`; V2-S9). A warning line appears when `worldModel` differs from the story model. A field with an invalid value shows its message under the field and disables Save.
 - **Summary editor** (V2-S9): a list of chapters (turn range, text, "edited after summary" mark) and, above them, the pending draft with an editable text area, Accept and Decline. The pending banner names the turns that await a summary.
 - **Character, Location, Story Byte editors** (V2-S3): one form per type with the fields and limits of V2_PLAN §3.1. Lists (aliases, skills, traits) are an input plus chips with a remove button; the limit (8 items, 40 characters) is shown as a counter. Archived items are hidden unless the filter says otherwise.
+- **Player Character** (V2-S14): a checkbox "Player Character (the one you play)" on the Character form, above Pinned. Choosing it while another Character holds it asks "Mira is the Player Character. Make Tomas the Player Character instead?" and switches both in one undoable change. The Pinned checkbox is disabled on the Player Character with the text "Always in the prompt". A "Player" badge (text) shows on the list row and on every card of that Character. The prompt preview lists its Scene card with the reason "Player character".
 - **Pinned and alias fields:** "Pinned" is a checkbox on Characters; when 3 are already pinned the checkbox is disabled with the text "3 of 3 pinned". Aliases show under the name in the list.
 - **Locked and AI badges:** a lock icon for `locked`, an "AI" badge for `source: "ai"`, "sample" for seed items.
 
@@ -166,6 +167,10 @@ All are CSS variables in `:root` of `src/App.css`. Names below are the built nam
 | Motion | `--dur-fast` 120 ms, `--dur` 200 ms, `--ease` | Only opacity, transform and colour move. Under `prefers-reduced-motion: reduce` all durations are 0 and no animation runs |
 | Size | `--touch` 44 | Minimum target on the phone |
 
+### 12.2a Themes (planned, V2-S13 stage 2)
+
+Not built yet. Exactly four themes, Tavern (A), HUD (B), Storybook (C) and Terminal (D); the mockups are in `docs/mockups/` on `feature/v2-s13-style-mockups`. The default is **Storybook**: when V2-S13 stage 2 lands, the tokens in `:root` of `src/App.css` become Storybook's and the V2-S12 neutral look is gone (there is no Classic or fifth theme). Tavern, HUD and Terminal are `[data-theme="..."]` blocks of token values in `src/themes.css`, set on `<html>` from the `theme` setting (absent means Storybook). The picker is in Settings, Appearance. New tokens (`--border-w`, `--label-case`, `--label-ls`, `--fs-story-phone`, and per theme `--paper`, `--ink`, `--paper-edge`, `--glow`, `--pop`, `--glow-text`) get Storybook's values in `:root`. Skin rules in `ui.css` use tokens only. The contrast test runs every pair for each theme. The token table in 12.2 holds the V2-S12 values until then.
+
 ### 12.3 Components
 
 All live in `src/components/ui/`, take props and callbacks, and call no backend hook. Every one has a story for each state and a phone and desktop screenshot.
@@ -206,7 +211,7 @@ All live in `src/components/ui/`, take props and callbacks, and call no backend 
 | Review inbox, pending chip | `Modal`, `ReviewRow`, `Popover`, `Chip`, `Button` |
 | Changes log | `Modal`, `Tabs` (source), `ReviewRow`, `Select` (file), `EmptyState` |
 | Prompt preview | `Modal`, `Card`, `Badge`, `ErrorState` |
-| Settings | `Modal`, `TextField`, `TextArea`, `Select`, `Button` (sections stay fieldsets, no Tabs) |
+| Settings | `Modal`, `TextField`, `TextArea`, `Select`, `Button` (sections stay fieldsets, no Tabs); V2-S15 adds the prompt builder fields and V2-S13 the Theme select |
 | Plot point, character, location, story byte editors | `Modal`, `Tabs` (type), `Card`, `TextField`, `TextArea`, `Checkbox`, `Chip`, `Badge` |
 | Quests | `Modal`, `Card`, `Select`, `TextField` |
 | Game state | `Modal`, `TextField`, `Select`, `Chip` |

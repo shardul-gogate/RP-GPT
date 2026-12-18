@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 12 of 14** (V2-S10 is deferred, optional and not built). V2-S12 is merged locally into `rpgpt-v2` and `In review` (gate 4 open). Next story: V2-S13 (`Todo`), which starts after V2-S12 is `Done`. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S11 and V2-S12 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11, V2-S12, V2-S13.
+**V2 stories merged: 12 of 16** (V2-S10 is deferred, optional and not built). V2-S12 is merged locally into `rpgpt-v2` and `In review` (gate 4 open). Next story: V2-S14 Player Character (`Todo`), then V2-S15 System prompt builder, then V2-S13 Visual themes (last, owner ruling: UI polish last). Each starts after the one before it is `Done` (V2-S14 after V2-S12). V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S11 and V2-S12 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11, V2-S12, V2-S14, V2-S15, V2-S13.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -43,7 +43,9 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S10 | Optional semantic memory search | M | Deferred | | | | Optional; deferred (conductor, 2026-12-17): needs a real embedding model to test. V2-S11 does not depend on it |
 | V2-S11 | UI/UX design and screenshot tooling | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` after two independent reviews, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Last story by owner ruling (2026-12-16). Baselines are git-ignored (6 MB, over the 3 MB rule) and valid on one machine; make them with `npm run test:visual:update` |
 | V2-S12 | UI/UX refresh and shared design system | L | In review | 2026-12-18 | | 2026-12-18 | Built on `feature/v2-s12-ui-refresh` (from `rpgpt-v2` 3d90135), squash-merged locally into `rpgpt-v2`, not `Done`: gate 4 (browser check with real Ollama) was not run. One neutral dark theme; style variants are V2-S13. Report `/tmp/rpgpt-v2/s12-build-report.md`. Review r2 fixes: light checks only (clean npm ci, root tests, build, build-storybook, one break per fix). The screenshot suite was run in full while fixing (twice, baselines regenerated, git-ignored), then not run again as the owner ruled; it is not a gate for this round. After the merge the screenshot suite was not run (owner ruling 2026-12-18); the baselines are git-ignored, so a fresh machine needs `npm run test:visual:update` before `npm run test:visual`. Review r3 nit N1 fixed (`designGuard.test.js` pins the desktop saved-games list `max-height: 320px`; a break to 260px fails it). N2 (Delete wraps to a second line at 320 px) skipped: it fits and reads fine |
-| V2-S13 | Visual style exploration and theme | M | Todo | | | | Branch `feature/v2-s13-styles`. 3 to 4 HTML style mockups in `docs/mockups/`, the owner picks, then tokens and component styles only. The screenshot suite runs once at the end of this story |
+| V2-S14 | Player Character | M | Todo | | | | Branch `feature/v2-s14-player-character`. Optional `isPlayer` on one Character; its card is always in Scene; the AI cannot set it. Owner request 2026-12-18. The screenshot suite is not run (owner ruling 2026-12-18) |
+| V2-S15 | System prompt builder | M | Todo | | | | Branch `feature/v2-s15-prompt-builder`. Rules built from options (reply length x5, genre, perspective) plus the typed text as amendments; one pure function. Owner request 2026-12-18. The screenshot suite is not run (owner ruling 2026-12-18) |
+| V2-S13 | Visual themes (four styles, Storybook by default) | L | Todo | | | | Last story. Branches: stage 1 `feature/v2-s13-style-mockups` (80dc137, built, not merged), stage 2 `feature/v2-s13-themes`. Four themes (Tavern, HUD, Storybook, Terminal), default Storybook (the V2-S12 look is replaced), picker in Settings, saved in settings. The screenshot suite runs once at the end of this story |
 
 ## Story tickets
 
@@ -358,21 +360,60 @@ Notes: built on `feature/v2-s12-ui-refresh` from `rpgpt-v2` 3d90135; report `/tm
 - **Gates of the first build (superseded):** root 617 tests in 36 suites (523 before the new tests were added, 513 at V2-S11); `node/` tests not run, no node file changed; `npm run build` compiled; `npm run build-storybook` completed; `npm run test:visual` 310 passed twice in a row (155 stories, desktop 1280 x 800 and phone 375 x 667). A deliberate token change (`--accent`) made 169 of 310 fail and reverting it passed. Eight deliberate code breaks (Tabs arrows, Popover focus return, a hex in App.css, a native button in WorldPanel, the reduced-motion rule, the wrong id on Decline, the TopBar arrow wrap, aria-invalid) were each caught by a test. **Not run:** gate 4 (browser check with real Ollama), a clean `npm ci` of the final head, `node/` tests, real-phone check, other browsers.
 - **Deviations:** the static `Toast` component has no screen of its own (`ToastHost` gives it to every toast), and `List` is not used for plot points and quests (those are cards in a grid). Settings keeps its fieldsets, no Tabs. The world panel Edit button opens the Game state editor, not the editor of one item (review r1 N8: not built). The phone has a two-row bottom bar of icons, not Story, World, Game and More buttons. Icons are the existing FontAwesome set, not new SVG files. The Card type mark is an icon only. `window.confirm` calls are kept.
 
-### V2-S13: Visual style exploration and theme
-Depends on: V2-S12 · Branch: `feature/v2-s13-styles` · Spec: STORIES.md V2-S13
-- [ ] 3 or 4 mockup files in `docs/mockups/`, offline, five key screens at 1280 and 375 width, no `http(s)://` apart from `xmlns`
-- [ ] The styles differ in palette, type and surface treatment; `docs/mockups/README.md` names each
-- [ ] Every mockup text and background pair meets WCAG AA (result recorded here)
-- [ ] The owner's pick is recorded here before any code changes
-- [ ] The style is applied in `src/App.css` `:root` and `src/components/ui/ui.css` only (other files and markup changes listed here)
-- [ ] `contrast.test.js` covers the new pairs and the focus ring; `designGuard.test.js` passes
-- [ ] No behaviour change: every existing root and `node/` test passes, none deleted, skipped or loosened
-- [ ] `npm run test:visual:update`, then `npm run test:visual` twice in a row; one deliberate token change fails it
-- [ ] `npm run build` and `npm run build-storybook` work; `dependencies` unchanged
-- [ ] V2_UI.md section 12 names the chosen style and its token values
-- [ ] Gates in STORIES §1 pass
+### V2-S14: Player Character
+Depends on: V2-S3, V2-S5, V2-S6, V2-S7, V2-S12 · Branch: `feature/v2-s14-player-character` (from `rpgpt-v2`) · Spec: STORIES.md V2-S14
+- [ ] Validator: two Player Characters, a non-Character, an archived, sample or pinned Player Character and a non-boolean are rejected; no `isPlayer` is accepted unchanged
+- [ ] The pinned limit of 3 does not count the Player Character
+- [ ] Switching is one `/api/changes` group (clear the old, set the new and unpin it); stale `baseRev` writes neither; one Undo restores both
+- [ ] An undo that would create two Player Characters is refused and writes nothing
+- [ ] Archiving the Player Character clears the flag in the same change
+- [ ] Extraction drops and lists `isPlayer` on create or update; no AI proposal sets or clears it
+- [ ] Scene holds the Player Character's full card, labelled, whether or not it is in `presentCharacterIds`; shown once; not in the 6 present, never a Mention, not repeated as pinned
+- [ ] Compaction in the plan's field order after the present Characters; never-cut floor includes the card; an oversize card refuses the send
+- [ ] With none set, the built messages equal the V2-S5 output (golden test)
+- [ ] The prompt preview shows the card with the reason "Player character"
+- [ ] The extraction prompt names the Player Character when set and is unchanged when not set
+- [ ] Load Game with and without the flag; an old save has none
+- [ ] Editor tests (checkbox, switch confirm, disabled Pinned checkbox, badge, keyboard)
+- [ ] V2_UI.md section 8 and V2_WIREFRAMES.html (Character editor) updated
+- [ ] Gates in STORIES section 1 pass; the screenshot suite was not run (owner ruling 2026-12-18)
 
-Notes: owner request 2026-12-18. The look is a set of token values, so it can become a switchable theme later; a theme setting is out of scope unless the owner asks.
+Notes: owner request 2026-12-18. Defaults chosen by the planner, all editable later: flag name `isPlayer`, absent means false, no data rewrite; the Player Character's `pinned` is forced off; the card sits after the location card and before the present Characters and is compacted last; Memory selection is not changed.
+
+### V2-S15: System prompt builder
+Depends on: V2-S5, V2-S7, V2-S12, V2-S14 · Branch: `feature/v2-s15-prompt-builder` (from `rpgpt-v2`) · Spec: STORIES.md V2-S15
+- [ ] `buildRules` with `normal`, no genre and no perspective returns exactly the amendments; with `short` and no amendments it returns the existing short rule
+- [ ] Each option adds its text in the order genre, perspective, reply length, then the amendments; a blank genre adds nothing
+- [ ] The system message, the preview's Rules section and the form's live preview show the same text (one test)
+- [ ] Five reply lengths accepted, others get a JSON 400; front and back lists equal (sync test)
+- [ ] Genre limits and hostile input (101 characters, newline, tab, NUL, ANSI escape, zero-width, U+2028, direction override) rejected by the server and the form
+- [ ] Perspective accepts "", first, second, third only
+- [ ] A stored invalid value is treated as unset; the builder does not throw
+- [ ] The Settings form: options above the Amendments text area, the repeat note, the cache note, the `num_predict` hint, the live preview; Save disabled on an invalid field
+- [ ] `systemInstructions` is saved and loaded unchanged; no file rewrite, no migration code
+- [ ] The extraction prompt has the perspective line for first and second person only
+- [ ] V2_UI.md section 8 and V2_WIREFRAMES.html (Settings) updated
+- [ ] Gates in STORIES section 1 pass; the screenshot suite was not run (owner ruling 2026-12-18)
+
+Notes: owner request 2026-12-18. Reply length today is `normal` or `short` only (no Ollama limit on more values; the real cap is `num_predict`, 512 in the seed), so `very_short`, `long` and `very_long` are added with a hint when `num_predict` is low. Rules is the first layer, so any change invalidates Ollama's cache once. For an owner on `short`, the short rule moves from after their text to before it. The owner's typed text may repeat what the options now say.
+
+### V2-S13: Visual themes (four styles, Storybook by default)
+Depends on: V2-S12, V2-S14, V2-S15, and the stage 1 mockups merged · Branches: `feature/v2-s13-style-mockups` (stage 1), `feature/v2-s13-themes` (stage 2) · Spec: STORIES.md V2-S13
+- [ ] Stage 1: four mockups in `docs/mockups/`, offline, five key screens at 1280 and 375 width; README names each style (built, 80dc137, not merged; contrast numbers in its README)
+- [ ] Four themes (`tavern`, `hud`, `storybook`, `terminal`) and no `classic` or fifth theme; the V2-S12 look is replaced by Storybook's tokens in `:root`
+- [ ] With no `theme` in settings the app shows Storybook; no settings file is rewritten
+- [ ] The Theme picker lists the four, applies at once, keeps on Save, reverts on Cancel; a reload shows the saved theme
+- [ ] The server rejects any other `theme`; front and back lists match (sync test)
+- [ ] `contrast.test.js` covers every pair and the focus ring for each theme; `designGuard.test.js` passes (hex only in `:root` and `themes.css`)
+- [ ] Skin rules in `ui.css` use tokens only; every markup change and every difference from a mockup is listed here
+- [ ] No behaviour change: every existing root and `node/` test passes, none deleted, skipped or loosened
+- [ ] Reduced motion: no animation in any theme
+- [ ] Storybook toolbar switches the theme; `npm run build` and `npm run build-storybook` work; `dependencies` unchanged
+- [ ] `npm run test:visual:update`, then `npm run test:visual` twice in a row; one deliberate token change per theme fails it
+- [ ] V2_UI.md section 12 and V2_WIREFRAMES.html updated
+- [ ] Gates in STORIES section 1 pass
+
+Notes: owner request 2026-12-18 ("add all these themes and an option in the settings to choose one on the fly"); owner correction the same day: exactly four themes, default Storybook (C), no Classic theme, so the look changes to Storybook when stage 2 lands. The previous plan (the owner picks one style) is replaced. Last story in the order (owner ruling: UI polish last). The screenshot suite runs once, at the end of this story.
 
 ## Other tickets
 
