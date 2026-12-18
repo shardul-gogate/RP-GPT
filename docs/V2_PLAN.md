@@ -20,9 +20,13 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 10. **One change log** covers owner edits and accepted AI changes for plot points, game state and quests. Undo goes newest first. Pending proposals live in `proposals.json`, not in the capped log (§5).
 11. **Load Game** also loads proposals and cancels running AI calls. A file missing from an old save resets to its seed. A load is all or nothing (§7). Existing data is rewritten once to the new format by the worker of the story that changes the format. The worker first copies the originals to `/tmp` (never into `node/data/`) as a backup. There is no server migration code, and no stray files are left in `node/data/`.
 12. **Auto summary** (V2-S9) replaces dropping old turns with summarising them (§6).
-13. **Story order:** V2-S1, S3, S4, S2a, S2b, S5, S6, S7, S8, S9, S10, S11, S12.
+13. **Story order:** V2-S1, S3, S4, S2a, S2b, S5, S6, S7, S8, S9, S10, S11, S12, S14, S15, S13 (themes last).
 14. **Embedding search** (V2-S10) stays optional.
 15. **Functionality first, UI/UX last** (owner ruling, 2026-12-16; replaces "UI design first"). V2-S3 to V2-S9 build plain, working screens in the existing modal system, with no styling polish and no Storybook or Playwright dependency. [V2_UI.md](V2_UI.md) is the draft design of what each screen must do. V2-S11, the last story, designs and polishes the UI of everything built, adds Storybook stories and Playwright screenshot baselines for the existing and new screens, and revises the screens.
+
+16. **Player Character** (V2-S14, owner request 2026-12-18): one Character may be marked `isPlayer`. Optional, at most one, absent means false (no data rewrite). Its card is always in Scene; the AI never sets or clears the flag. Defaults, all editable later: see §3.1 and §4.1.
+17. **System prompt builder** (V2-S15, owner request 2026-12-18): Rules are built from options (reply length with five values, genre, player perspective) and the typed `systemInstructions` text is appended as amendments. One pure function builds the text for the prompt, the preview and the Settings form. Unset options add nothing.
+18. **Themes** (V2-S13 stage 2, owner request and correction 2026-12-18): exactly four themes, Tavern, HUD, Storybook and Terminal, chosen in Settings and applied live. The default is Storybook: the V2-S12 neutral look is replaced (its tokens become Storybook's), there is no fifth or Classic theme, and the look changes to Storybook when V2-S13 stage 2 lands. The `theme` setting is optional (absent means Storybook, no data rewrite).
 
 ## 2. Story turns and the chat API (V2-S2a, V2-S2b)
 
@@ -32,7 +36,7 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 - **Continue** (no new player input) sends a hidden synthetic user line. It is not stored as a turn, so the last message is never an assistant message.
 - New route `POST /api/ollama/chat-stream` calls `ollama.chat({ stream: true, messages })`. It uses the same newline-delimited stream and an absolute frontend URL on port 3001, like the old route. The frontend reads `chunk.message.content`. Every call sets `think: false` and drops any thinking text. The rule "a stream that ends without `done: true` is a failed generation" carries over.
 - Stop is per request: the client sends a request id, and the story, world and summary calls each have their own abort. The old `generate-stream` route stays in V2-S2b because the summary modal still uses it; V2-S9 removed it (and `POST /api/summary/generate`); a summary draft is `POST /api/summary/draft`.
-- Setting `replyLength`: `normal` or `short`. `short` adds a rule to Rules: a few paragraphs, ending on the player's choice.
+- Setting `replyLength`: `normal` or `short` (V2-S2b). `short` adds a rule to Rules: a few paragraphs, ending on the player's choice. V2-S15 extends it to `very_short`, `short`, `normal`, `long`, `very_long` (§3.4, §4.1).
 
 ## 3. Data model
 
@@ -44,11 +48,13 @@ Common fields: `id` (`pp_` + 8 chars; Characters, Locations and Story Bytes shar
 
 | Type | Fields |
 |---|---|
-| Character | Name; Aliases (list); Age (free text); Skills (list of short items); Personality Traits (list); Appearance; Goal; Description (free text for anything that does not warrant its own field, for example allegiance); Pinned (true or false, set by hand) |
+| Character | Name; Aliases (list); Age (free text); Skills (list of short items); Personality Traits (list); Appearance; Goal; Description (free text for anything that does not warrant its own field, for example allegiance); Pinned (true or false, set by hand); `isPlayer` (optional, V2-S14: the Player Character; absent means false) |
 | Location | Name; Aliases (list); Ambience |
 | Story Byte | Plot; Timestamp `{ year, day, timeOfDay }`; optional `locationId`; optional `characterIds` (list); `turnId` (empty for hand-made bytes); optional `legacyKeywords` (list of the old trigger words, editable; matched only by the stop-gap matcher between V2-S3 and V2-S5, shown but never matched from V2-S5 on) |
 
 Limits: name 80 characters; text fields 600; lists at most 8 items of 40 characters each, except `legacyKeywords` (at most 50 items of 40 characters, so no old trigger is lost). A pinned Character card is placed first in the Mentions layer, whatever the scene, and is cut with that layer (§4.2). At most 3 Characters may be pinned; the UI refuses a 4th and the shared validator rejects a 4th; the editor, `/api/changes` and extraction `update` all use it.
+
+**Player Character (V2-S14).** `isPlayer` is an optional boolean on Characters. At most one non-archived Character has it. An archived or sample Character may not have it, and a Player Character is not pinned (the editor unpins it when the flag is set; the pinned limit does not count it). Switching the flag to another Character is one `/api/changes` group (one undo). Archiving the Player Character clears the flag in the same change. The AI cannot set or clear it: the extraction schema has no such field and the validator drops it. An old file has no `isPlayer`, which means no Player Character.
 
 ### 3.2 Game state (`gamestate.json`)
 
@@ -65,7 +71,7 @@ Day and Year are free text. `currentLocationId` is empty or points to a non-arch
 
 ### 3.4 Settings (`ollamasettings.json`)
 
-New: `worldUpdates` (`off` | `manual` | `review`), `worldModel`, `summaryModel`, `replyLength`, `contextBudgetWords`, `minRecentTurns` (default 3), `mentionTurns` (default 3), `cutOrder` (default `memory, summary, mentions`), `recentShare`, `summaryShare` (§6). Which story adds what (storage and validation): V2-S2b `replyLength`; V2-S5 `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`; V2-S7 `worldUpdates`, `worldModel`, `summaryModel` (fields and validation); V2-S8 the Settings form: it shows `replyLength`, `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder` and the three world settings, with the warning when `worldModel` differs from the story model (until then the owner edits `replyLength` and the context settings in the settings file); V2-S9 `recentShare`, `summaryShare` and their fields in the same form. `contextBudgetWords` defaults from `num_ctx` (about 55% of it, converted at roughly 0.7 words per token), so room is left for `num_predict`. V2-S5 tests the default. A word count is an estimate; the preview shows estimated tokens against `num_ctx`.
+New: `worldUpdates` (`off` | `manual` | `review`), `worldModel`, `summaryModel`, `replyLength`, `contextBudgetWords`, `minRecentTurns` (default 3), `mentionTurns` (default 3), `cutOrder` (default `memory, summary, mentions`), `recentShare`, `summaryShare` (§6); V2-S15 `genre` (text, at most 100 characters, trimmed, one line, blank means unset) and `perspective` (`first`, `second`, `third`, or unset) and the new `replyLength` values; V2-S13 `theme` (`tavern`, `hud`, `storybook`, `terminal`; absent means `storybook`). `systemInstructions` keeps its name and text and, from V2-S15, is the amendments appended to the built Rules. Which story adds what (storage and validation): V2-S2b `replyLength`; V2-S5 `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder`; V2-S7 `worldUpdates`, `worldModel`, `summaryModel` (fields and validation); V2-S8 the Settings form: it shows `replyLength`, `contextBudgetWords`, `minRecentTurns`, `mentionTurns`, `cutOrder` and the three world settings, with the warning when `worldModel` differs from the story model (until then the owner edits `replyLength` and the context settings in the settings file); V2-S9 `recentShare`, `summaryShare` and their fields in the same form. `contextBudgetWords` defaults from `num_ctx` (about 55% of it, converted at roughly 0.7 words per token), so room is left for `num_predict`. V2-S5 tests the default. A word count is an estimate; the preview shows estimated tokens against `num_ctx`.
 
 ## 4. Context builder (V2-S5)
 
@@ -85,10 +91,10 @@ A pure module `src/utils/context.js` builds the chat messages. One `system` mess
 
 ### 4.1 Layers
 
-- **Rules:** the `systemInstructions` setting plus the reply-length rule.
+- **Rules:** built by one pure function `buildRules(settings)` (V2-S15): the options (genre, player perspective, reply length, in that order) followed by the `systemInstructions` text as amendments. Unset genre, unset perspective and `normal` add nothing, so with no options the Rules are the old `systemInstructions` text unchanged. Rules is the first layer, so any change to an option or to the amendments invalidates Ollama's cached prompt from the first token (one slow reply). Until V2-S15 the Rules are the `systemInstructions` text plus the reply-length rule.
 - **Summary:** chapters, oldest first.
 - **Memory:** Story Bytes only (not chapters). Bytes are not word-matched. Memory picks those linked to the current location or to characters present or mentioned, then the newest. Hand-made bytes (no `turnId`) are always eligible; a byte whose `turnId` lies inside a summarised range is skipped. Archived characters in `characterIds` are display only.
-- **Scene:** time, day, year; the current Location card; cards of present Characters; active quests with objective states.
+- **Scene:** time, day, year; the current Location card; the Player Character's card (V2-S14: always, labelled, whether or not it is in `presentCharacterIds`, shown once, not counted in the 6 present Characters, never a Mention or pinned card; compacted after the present Characters' cards); cards of present Characters; active quests with objective states. With no Player Character the prompt is unchanged.
 
 ### 4.2 Mentions
 
@@ -112,7 +118,7 @@ The allocator counts Rules, Scene, the floor of recent turns and the player's in
 - **Undo** goes newest first: only the newest applied entry of a target can be undone, or the UI offers to undo the newer ones with it. The same holds for a group: undoing a group offers to undo newer entries on any member's target. Undoing a create archives the item and, in the same batch, clears links that point at it (location, present characters, Story Byte links); the UI shows this first. If a target changed since (`after` no longer matches), the UI asks before overwriting. Undo of one member of a group alone is not allowed: undo reverts the whole group, and entries of a group share its `groupId` (empty or absent for ungrouped entries), and a group undo is one batch. There is no redo. Undoing a quest delete appends the quest at the end of the list (its old position is not kept). A log entry whose turn was erased shows "turn removed".
 - **Proposals** (`proposals.json`, not capped, in the seed list and in full save): `{ id, turnId, createdAt, groupId, change, baseRev, status: pending|declined|stale }`. Accept calls `POST /api/proposals/accept { id }`: the server builds one `/api/changes` request from the proposal (or its whole linked group) against the files as they are now, writes it, and removes the proposal. Game state and quest proposals carry a `delta` (what to change and the value they saw, `from`) and no `baseRev`, so accepting one never makes another stale; one is out of date (409 `stale`, marked `stale`) only when the owner changed the same thing since (the current value is neither `from` nor already the new value). Creates and plot point updates keep their `baseRev`. Declined proposals are kept for 5 turns, so the same change is not proposed again. A `stale` proposal (shown as "out of date") is kept on Decline like any decline (status `declined`, 5 turns), so it is not re-proposed. It is not counted in "N pending changes" and not included in Accept all. Retry or erase of the turn discards its proposals (V2-S8) and offers undo of its applied changes; the log shows "turn removed" for its entries (V2-S6).
 - **Extraction ops** (V2-S7): `set_game_state` (time, day, year), `set_location`, `character_enters`, `character_leaves` (one at a time), `create` and `update` for Character, Location and Story Byte, `create_quest`, `set_quest_state`, `add_objective`, `set_objective_state`. List fields on `update` are appended with the cap, never replaced. No delete, no edit of `locked` items. The owner accepts or declines each change on its own, so a turn gives separate proposals: one `time` proposal (time of day, day and year together), one for the location, one for each character entering or leaving, one for each quest state change, each new objective and each objective state change, and one per plot point item (several ops on one item merge, since `/api/changes` refuses two changes to one target). Proposals are linked (same `groupId`) only where one depends on a create of the same answer, for example a created Location and the move there. A create of an existing name (compared after Unicode NFKC, without zero-width characters, with one space between words and no trailing dot, ignoring case) becomes an update; archived items are ignored by this rule, so a create with an archived item's name makes a new item. Proposals are built against the files as they are when the model's answer arrives, so an owner edit made during the call can be part of a proposal's `value` (Accept still checks it). Batch-local ids (`new1`, `new2`) let one batch refer to an item it creates; the group is accepted or declined together, and the server checks again on accept.
-- **Validator limits** (each has a test in V2-S7): 8 ops and 3 creates per turn; list fields are appended, not replaced; enums, lengths and counts; no backwards quest state; ids must exist; no-op changes dropped. Dropped ops are listed, never lost silently.
+- **Validator limits** (each has a test in V2-S7): 8 ops and 3 creates per turn; list fields are appended, not replaced; enums, lengths and counts; no backwards quest state; ids must exist; no-op changes dropped. Dropped ops are listed, never lost silently. `isPlayer` is never accepted from the AI (V2-S14): the field is dropped and listed. From V2-S14 the extraction prompt names the Player Character when one is set, and from V2-S15 it says that "I" or "you" is the player's character when the perspective is first or second person.
 - **Blocking.** The extra call must not block play: a running update is cancelled when the owner sends the next message (§1.3), the same `num_ctx` is used as for the story call so the model is not reloaded, and a `worldModel` different from the story model shows a warning in Settings (V2-S8). A count chip "N pending changes" shows beside the input. Pending proposals never enter the prompt.
 - **Failure.** One retry on invalid JSON, then a "world update failed, Retry" chip. The story is never blocked.
 
@@ -157,15 +163,23 @@ Chapter: `{ id, fromTurnId, toTurnId, text, updatedAt, source: "ai" | "user" | "
 | 11 | V2-S10 Optional semantic memory search | M | V2-S5 |
 | 12 | V2-S11 UI/UX design and screenshot tooling | L | all earlier stories (V2-S1 to V2-S10) |
 | 13 | V2-S12 UI/UX refresh and shared design system | L | V2-S11 |
-| 14 | V2-S13 Visual style exploration and theme | M | V2-S12 |
+| 14 | V2-S14 Player Character | M | V2-S3, V2-S5, V2-S6, V2-S7, V2-S12 |
+| 15 | V2-S15 System prompt builder | M | V2-S5, V2-S7, V2-S12, V2-S14 |
+| 16 | V2-S13 Visual themes (four styles, Storybook by default) | L | V2-S12, V2-S14, V2-S15 |
 
-V2-S11 comes after all features, and V2-S12 (owner request, 2026-12-18) refreshes the look and the shared components on top of it. Functionality is built first and the UI is designed and polished from the built features. V2-S3 and V2-S4 come right after V2-S1 so the owner gets hand-edit value early. V2-S13 (owner request, 2026-12-18) comes after V2-S12: it tries different visual styles as mockups on top of the V2-S12 tokens and components, then applies the one the owner picks. Sizes: M about a day, L several days.
+V2-S11 comes after all features, and V2-S12 (owner request, 2026-12-18) refreshes the look and the shared components on top of it. Functionality is built first and the UI is designed and polished from the built features. V2-S3 and V2-S4 come right after V2-S1 so the owner gets hand-edit value early. V2-S14 and V2-S15 (owner requests, 2026-12-18) follow V2-S12 because they change the Character form and the Settings form, so the themes are built on the final screens. V2-S13 is last (owner ruling: UI polish last): its stage 1 made four style mockups (`feature/v2-s13-style-mockups`), and stage 2 (owner request and correction, 2026-12-18) turns all four into themes with a picker in Settings. The default is Storybook, which replaces the V2-S12 look. Sizes: M about a day, L several days.
 
 ## 9. Not in 2.0
 
 Auto mode for AI changes, AI delete of items, redo after undo, tool calling, retrieval over summary chapters, a database, hosted-model features.
 
 ## 10. Open questions and defaults
+
+The owner can change each default below later; each is one constant or one small rule in the code.
+
+- Player Character: absent `isPlayer` means no Player Character; its card goes after the location card in Scene; it is compacted after the present Characters; Memory selection does not use it.
+- Prompt builder: reply lengths `very_short`, `short`, `normal`, `long`, `very_long`; hint thresholds for `num_predict` 700 (long) and 1200 (very long); for an owner on `short` the short rule moves before their typed text.
+- Themes: default Storybook; picker applies live and saves on Save; first paint before settings load shows Storybook.
 
 - Undone AI-created characters and locations are hidden (archived), not removed.
 - Memory holds Story Bytes only, not summary chapters.
