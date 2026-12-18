@@ -440,7 +440,7 @@ Notes: owner request 2026-12-18 ("add all these themes and an option in the sett
 Depends on: V2-S9, V2-S13, V2-S14, V2-S15 · Branch: `feature/v2-s16-personas` (from `rpgpt-v2`) · Spec: STORIES.md V2-S16
 - [x] `persona` accepts `game_master` and `storyteller`; absent, `""` or invalid stored gives the game master text; other values on write get a JSON 400; front and back lists equal (sync test)
 - [x] Persona switch changes only the persona part of `buildRules` (one test)
-- [x] Rules order Common, Persona, Genre, Point of view, House rules, one blank line between; with none of the last three the text is exactly Common, blank line, Persona
+- [x] Rules order Persona, Common, Genre, Point of view, House rules, one blank line between; with none of the last three the text is exactly Persona, blank line, Common
 - [x] Headings named in the Common text equal the headings `context.js` builds (exported constants; a test builds a full prompt and checks each name)
 - [x] A test fails when a rule text has "never", "don't", "do not", "avoid" or "must not"; no tense wording in the story texts
 - [x] `houseRules`: 1000 pass, 1001 fail, newlines pass, hostile characters (tab, `\r`, NUL, ANSI, zero-width, U+2028, U+2029, direction override) rejected by server and form; blank adds nothing

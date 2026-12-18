@@ -24,14 +24,14 @@ test("the Story section has Persona, Genre, Player perspective and House rules, 
 
 test("the live preview follows the unsaved fields and equals buildRules", () => {
   open();
-  expect(preview()).toBe([COMMON_RULES, PersonaRules.game_master].join("\n\n"));
+  expect(preview()).toBe([PersonaRules.game_master, COMMON_RULES].join("\n\n"));
   fireEvent.change(screen.getByLabelText("Persona"), { target: { value: "storyteller" } });
   fireEvent.change(screen.getByLabelText("Genre"), { target: { value: " Noir " } });
   fireEvent.change(screen.getByLabelText("Player perspective"), { target: { value: "second" } });
   fireEvent.change(screen.getByLabelText("House rules"), { target: { value: "Mine.\nTwo." } });
   expect(preview()).toBe(buildRules({ persona: "storyteller", genre: "Noir", perspective: "second", houseRules: "Mine.\nTwo." }).text);
   expect(screen.getByLabelText("Rules text sent to the model").readOnly).toBe(true);
-  expect(screen.getByText(/Parts in order: Common, Persona, Genre, Point of view, House rules/)).toBeTruthy();
+  expect(screen.getByText(/Parts in order: Persona, Common, Genre, Point of view, House rules/)).toBeTruthy();
   expect(screen.getByText(/10 of 1000 characters/)).toBeTruthy();
 });
 

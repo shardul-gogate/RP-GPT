@@ -16,7 +16,7 @@ export const tid = (i) => `t_${String(i).padStart(8, "0")}`;
 export const T = (texts) => texts.map((text, i) => ({ id: tid(i), role: i % 2 ? "assistant" : "user", text, createdAt: T0, updatedAt: T0 }));
 export const chapter = (text, from, to) => ({ id: "c_00000001", fromTurnId: tid(from), toTurnId: tid(to), text, updatedAt: T0 });
 export const gs = (o = {}) => ({ timeOfDay: "", day: "", year: "", currentLocationId: "", presentCharacterIds: [], ...o });
-// The fixed Rules text (Common and Persona) is about 190 words and cannot be shortened by a test. To make the Rules text longer by n words,
+// The fixed Rules text (Persona and Common) is about 190 words and cannot be shortened by a test. To make the Rules text longer by n words,
 // spread extra(n) into the settings (it uses house rules, at most 1000 characters, so n is at most 500).
 export const BASE_RULES = countWords(buildRules({}).text);
 export const extra = (n) => ({ houseRules: words(n, "r") });

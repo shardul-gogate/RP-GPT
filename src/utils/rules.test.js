@@ -24,20 +24,20 @@ describe("buildRules", () => {
     expect(MERGE_RULES).toMatchSnapshot("merge_rules");
   });
 
-  test("with no genre, no point of view and no house rules the text is exactly Common, a blank line and Persona", () => {
-    expect(buildRules({}).text).toBe(join(COMMON_RULES, GM));
-    expect(buildRules(undefined).text).toBe(join(COMMON_RULES, GM));
-    expect(buildRules(null).text).toBe(join(COMMON_RULES, GM));
-    expect(buildRules({ persona: "storyteller" }).text).toBe(join(COMMON_RULES, ST));
-    expect(buildRules({ replyLength: "very_long" }).text).toBe(join(COMMON_RULES, GM));
+  test("with no genre, no point of view and no house rules the text is exactly Persona, a blank line and Common", () => {
+    expect(buildRules({}).text).toBe(join(GM, COMMON_RULES));
+    expect(buildRules(undefined).text).toBe(join(GM, COMMON_RULES));
+    expect(buildRules(null).text).toBe(join(GM, COMMON_RULES));
+    expect(buildRules({ persona: "storyteller" }).text).toBe(join(ST, COMMON_RULES));
+    expect(buildRules({ replyLength: "very_long" }).text).toBe(join(GM, COMMON_RULES));
   });
 
-  test("the order is Common, Persona, Genre, Point of view, House rules, one blank line between", () => {
+  test("the order is Persona, Common, Genre, Point of view, House rules, one blank line between", () => {
     const r = buildRules({ persona: "storyteller", genre: "Noir", perspective: "second", houseRules: "Be kind.\nBe brief." });
-    expect(r.text).toBe(join(COMMON_RULES, ST, GenreRule("Noir"), PerspectiveRules.second, "Be kind.\nBe brief."));
-    expect(r.parts.map((p) => p.key)).toEqual(["common", "persona", "genre", "perspective", "houseRules"]);
-    expect(r.parts.map((p) => p.label)).toEqual(["Common", "Persona", "Genre", "Point of view", "House rules"]);
-    for (const v of ["first", "second", "third"]) expect(buildRules({ perspective: v }).text).toBe(join(COMMON_RULES, GM, PerspectiveRules[v]));
+    expect(r.text).toBe(join(ST, COMMON_RULES, GenreRule("Noir"), PerspectiveRules.second, "Be kind.\nBe brief."));
+    expect(r.parts.map((p) => p.key)).toEqual(["persona", "common", "genre", "perspective", "houseRules"]);
+    expect(r.parts.map((p) => p.label)).toEqual(["Persona", "Common", "Genre", "Point of view", "House rules"]);
+    for (const v of ["first", "second", "third"]) expect(buildRules({ perspective: v }).text).toBe(join(GM, COMMON_RULES, PerspectiveRules[v]));
   });
 
   test("switching the persona changes only the persona part", () => {
@@ -52,25 +52,25 @@ describe("buildRules", () => {
   });
 
   test("an absent, blank or invalid persona means the game master", () => {
-    for (const persona of [undefined, "", "wizard", "constructor", "__proto__", 3, null]) expect(buildRules({ persona }).text).toBe(join(COMMON_RULES, GM));
+    for (const persona of [undefined, "", "wizard", "constructor", "__proto__", 3, null]) expect(buildRules({ persona }).text).toBe(join(GM, COMMON_RULES));
     expect(resolvePersona("storyteller")).toBe("storyteller");
     expect(resolvePersona("")).toBe("game_master");
   });
 
   test("a blank genre adds nothing; an untrimmed genre and untrimmed house rules are trimmed", () => {
-    expect(buildRules({ genre: "   ", houseRules: "  \n " }).text).toBe(join(COMMON_RULES, GM));
-    expect(buildRules({ genre: "  Noir  " }).text).toBe(join(COMMON_RULES, GM, "The genre of the story is: Noir."));
+    expect(buildRules({ genre: "   ", houseRules: "  \n " }).text).toBe(join(GM, COMMON_RULES));
+    expect(buildRules({ genre: "  Noir  " }).text).toBe(join(GM, COMMON_RULES, "The genre of the story is: Noir."));
     expect(buildRules({ houseRules: "  keep it  \n" }).parts.at(-1).text).toBe("keep it");
   });
 
   test("the two removed fields are ignored", () => {
-    expect(buildRules({ systemInstructions: "OLD TEXT", summaryInstructions: "OLD SUMMARY" }).text).toBe(join(COMMON_RULES, GM));
+    expect(buildRules({ systemInstructions: "OLD TEXT", summaryInstructions: "OLD SUMMARY" }).text).toBe(join(GM, COMMON_RULES));
   });
 
   test("a stored invalid value counts as unset and nothing throws", () => {
     const bad = [{ genre: "a\nb" }, { genre: "x".repeat(101) }, { genre: 5 }, { genre: null }, { genre: "a\u202eb" }, { perspective: "fourth" }, { perspective: "constructor" }, { perspective: "__proto__" }, { perspective: 3 }, { houseRules: 5 }, { houseRules: null }, { houseRules: "a\tb" }, { houseRules: "a\rb" }, { houseRules: "x".repeat(1001) }];
-    for (const s of bad) expect(buildRules(s).text).toBe(join(COMMON_RULES, GM));
-    for (const genre of ["a\ud800b", "a\u00a0b", "a\u3000b"]) expect(buildRules({ genre }).text).toBe(join(COMMON_RULES, GM));
+    for (const s of bad) expect(buildRules(s).text).toBe(join(GM, COMMON_RULES));
+    for (const genre of ["a\ud800b", "a\u00a0b", "a\u3000b"]) expect(buildRules({ genre }).text).toBe(join(GM, COMMON_RULES));
     expect(cleanGenre("😀".repeat(100))).toHaveLength(200); // 100 characters, 200 UTF-16 units
     expect(cleanGenre("😀".repeat(101))).toBe("");
     expect(cleanGenre("g".repeat(100))).toHaveLength(100);
@@ -108,7 +108,7 @@ describe("one Rules text everywhere", () => {
     const expected = buildRules(settings).text;
     expect(section.text).toBe(expected);
     expect(built.messages[0].content.startsWith(expected)).toBe(true);
-    expect(section.included.map((i) => i.label)).toEqual(["Common", "Persona", "Genre", "Point of view", "House rules"]);
+    expect(section.included.map((i) => i.label)).toEqual(["Persona", "Common", "Genre", "Point of view", "House rules"]);
     const f = initialFields(settings);
     expect(buildRules({ persona: f.persona, genre: f.genre, perspective: f.perspective, houseRules: f.houseRules }).text).toBe(expected);
   });

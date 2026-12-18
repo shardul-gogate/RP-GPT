@@ -1,7 +1,7 @@
 import { PromptLimits as P } from "./constants";
 import { COMMON_RULES, PersonaRules, GenreRule, PerspectiveRules, ReplyLengthRules, SHORT_REPLY_RULE } from "./instructions.mjs";
 
-// The Rules layer of the system message (V2-S16): Common, Persona, Genre, Point of view, House rules. One pure function, shared by the
+// The Rules layer of the system message (V2-S16): Persona, Common, Genre, Point of view, House rules. One pure function, shared by the
 // context builder, the prompt preview and the Settings form's live preview. The rule texts are fixed constants in instructions.mjs.
 // The reply length is NOT part of Rules: the player changes it often, so it goes right before the player's input (buildReplyLengthLine)
 // and changing it leaves Ollama's cache of the earlier layers alone.
@@ -35,13 +35,13 @@ export const resolvePersona = (persona) => (P.personas.includes(persona) ? perso
 export const buildReplyLengthLine = (settings) => own(ReplyLengthRules, settings?.replyLength);
 
 // Returns { text, parts: [{ key, label, text }] }. Never throws; an unset or invalid part adds nothing.
-// Common and Persona are always there. The old systemInstructions and summaryInstructions fields are ignored.
+// Persona and Common are always there. The old systemInstructions and summaryInstructions fields are ignored.
 export const buildRules = (settings) => {
   const s = settings ?? {};
   const genre = cleanGenre(s.genre);
   const parts = [
-    { key: "common", label: "Common", text: COMMON_RULES },
     { key: "persona", label: "Persona", text: PersonaRules[resolvePersona(s.persona)] },
+    { key: "common", label: "Common", text: COMMON_RULES },
     { key: "genre", label: "Genre", text: genre ? GenreRule(genre) : "" },
     { key: "perspective", label: "Point of view", text: own(PerspectiveRules, s.perspective) },
     { key: "houseRules", label: "House rules", text: cleanHouseRules(s.houseRules) },
