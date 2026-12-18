@@ -53,7 +53,13 @@ const mentioned = (text, item) => [item.name, ...(item.aliases ?? [])].some((n) 
     && new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(n.trim())}(?=$|[^\\p{L}\\p{N}])`, "iu").test(text));
 
 // Compact on purpose: the scene, the cards of what the turn mentions (name and id only), and the turn itself.
-export const buildExtractionMessages = ({ plotpoints, gamestate, quests }, { playerText = "", replyText = "" }) => {
+// V2-S15: with a first or second person story, "I" or "you" in the story is the player's character. Other perspectives add nothing.
+// The SCENE block above already names the Player Character (V2-S14), so this line does not repeat the name.
+const perspectiveLine = (perspective) => {
+    const who = { first: '"I"', second: '"you"' }[Object.hasOwn({ first: 1, second: 1 }, perspective) ? perspective : ""];
+    return who ? `NOTE: The story is told in the ${perspective} person. ${who} in the story is the player's character.` : null;
+};
+export const buildExtractionMessages = ({ plotpoints, gamestate, quests, settings }, { playerText = "", replyText = "" }) => {
     const alive = plotpoints.filter((p) => !p.archived);
     const byId = new Map(alive.map((p) => [p.id, p]));
     const loc = byId.get(gamestate.currentLocationId);
@@ -74,6 +80,7 @@ export const buildExtractionMessages = ({ plotpoints, gamestate, quests }, { pla
         "Other known people and places mentioned in the turn:",
         ...(cards.length ? cards.map((c) => `- ${c.name} (${c.type}, id ${c.id})`) : ["- none"]),
         "",
+        ...(perspectiveLine(settings?.perspective) ? [perspectiveLine(settings.perspective), ""] : []),
         "TURN",
         `Player: ${playerText.trim() || "(continue)"}`,
         `Story: ${replyText.trim()}`,

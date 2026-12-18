@@ -30,7 +30,8 @@ export function useSettings(availableModels = []) {
 
   const saveSettings = (newSettings) => {
     setSettings(newSettings);
-    api.post(ApiPaths.Api_Settings, newSettings).catch(() => {});
+    // A failed save reloads what is stored, so a control never shows a setting that was not stored (the toast says why).
+    api.post(ApiPaths.Api_Settings, newSettings).catch(() => refetch());
   };
 
   return { settings, saveSettings, refetch };

@@ -1,16 +1,20 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
-import { ContextLimits, WorldLimits, SummaryLimits } from "./constants.js";
+import { ContextLimits, WorldLimits, SummaryLimits, PromptLimits } from "./constants.js";
 import { validateChangeLog } from "./changeLogValidator.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
 import { validateProposals } from "./proposalValidator.js";
 
 // replyLength and the context settings (V2-S5) are optional: an absent one means its default (the seed has them; an older file may not).
-export const ReplyLengths = ["normal", "short"];
+export const ReplyLengths = PromptLimits.replyLengths;
+// genre (V2-S15): one line of text, no control, format, lone surrogate or space-like characters other than a plain space (new line, tab, zero-width, direction marks, U+2028, U+2029, no-break space). Length is checked after trimming.
+const BadGenreChars = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u;
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const validateSettings = (body) => {
     const L = ContextLimits;
     if (body.replyLength !== undefined && !ReplyLengths.includes(body.replyLength)) return `Invalid settings: 'replyLength' must be one of ${ReplyLengths.join(", ")}.`;
+    if (body.genre !== undefined && !(typeof body.genre === "string" && !BadGenreChars.test(body.genre) && [...body.genre.trim()].length <= PromptLimits.genreMax)) return `Invalid settings: 'genre' must be one line of text of at most ${PromptLimits.genreMax} characters, with no control or invisible characters.`;
+    if (body.perspective !== undefined && !PromptLimits.perspectives.includes(body.perspective)) return `Invalid settings: 'perspective' must be one of "", ${PromptLimits.perspectives.filter(Boolean).join(", ")}.`;
     if (body.contextBudgetWords !== undefined && !isInt(body.contextBudgetWords, L.budgetWordsMin, L.budgetWordsMax)) return `Invalid settings: 'contextBudgetWords' must be a whole number from ${L.budgetWordsMin} to ${L.budgetWordsMax}.`;
     if (body.minRecentTurns !== undefined && !isInt(body.minRecentTurns, L.minRecentTurnsMin, L.minRecentTurnsMax)) return `Invalid settings: 'minRecentTurns' must be a whole number from ${L.minRecentTurnsMin} to ${L.minRecentTurnsMax}.`;
     if (body.mentionTurns !== undefined && !isInt(body.mentionTurns, 0, L.mentionTurnsMax)) return `Invalid settings: 'mentionTurns' must be a whole number from 0 to ${L.mentionTurnsMax}.`;

@@ -47,7 +47,6 @@ describe("story, context and world fields (V2-S8)", () => {
   test("it shows the stored values and saves every changed field", () => {
     const saveSettings = open();
     expect(screen.getByLabelText(/Context budget/).value).toBe("3000");
-    fireEvent.change(screen.getByLabelText(/Reply length/), { target: { value: "short" } });
     fireEvent.change(screen.getByLabelText(/Context budget/), { target: { value: "4000" } });
     fireEvent.change(screen.getByLabelText(/Recent turns kept/), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText(/Turns scanned/), { target: { value: "2" } });
@@ -55,7 +54,7 @@ describe("story, context and world fields (V2-S8)", () => {
     fireEvent.change(screen.getByLabelText(/World model/), { target: { value: "w" } });
     fireEvent.click(screen.getByText("Save"));
     expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({
-      replyLength: "short", contextBudgetWords: 4000, minRecentTurns: 5, mentionTurns: 2, worldUpdates: "review", worldModel: "w",
+      contextBudgetWords: 4000, minRecentTurns: 5, mentionTurns: 2, worldUpdates: "review", worldModel: "w",
     }));
   });
 

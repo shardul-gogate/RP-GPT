@@ -691,6 +691,9 @@ legend {
 .game-state {
     font-size: var(--fs-large);
 }
+.game-state .ui-field__label {
+    font-size: var(--fs-body);
+}
 
 
 /* ---- the strip above the input: pending changes, location and time, summary ---- */

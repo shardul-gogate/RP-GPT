@@ -1,9 +1,10 @@
 import { useRef, useEffect } from "react";
 import { InputIcon } from "./InputIcon";
 import { TextArea } from "./ui/Fields";
+import ReplyLengthSelect from "./ReplyLengthSelect";
 import { InputIconEnum } from "../utils/enums";
 
-export default function UserInput({ value, onChange, placeholder, onSend, eraseLastMessage, retry, continueChat }) {
+export default function UserInput({ value, onChange, placeholder, onSend, eraseLastMessage, retry, continueChat, replyLength, onReplyLength, numPredict }) {
   const textareaRef = useRef(null);
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function UserInput({ value, onChange, placeholder, onSend, eraseL
         }}
       />
       <div className="game-state">
+        {onReplyLength && <ReplyLengthSelect value={replyLength} onChange={onReplyLength} numPredict={numPredict} />}
         <div className="user-input-icons">
           <InputIcon icon={InputIconEnum.SEND} onClick={onSend} />
           <InputIcon icon={InputIconEnum.DELETE}  onClick={eraseLastMessage} />
