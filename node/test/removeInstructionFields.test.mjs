@@ -79,3 +79,14 @@ test("a backup folder inside the data folder is refused", () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, "live/ollamasettings.json"), "utf8")), withOld);
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+// Review r1 N9: an existing backup copy is kept, never overwritten.
+test("when the fields come back and the script runs again, the backup still holds the first original", () => {
+  const { root, data, backup } = make();
+  assert.equal(run(data, backup).status, 0);
+  fs.writeFileSync(path.join(data, "live/ollamasettings.json"), JSON.stringify({ ...withOld, systemInstructions: "SECOND" }, null, 2));
+  assert.equal(run(data, backup).status, 0);
+  assert.ok(!("systemInstructions" in JSON.parse(fs.readFileSync(path.join(data, "live/ollamasettings.json"), "utf8"))));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(backup, "live/ollamasettings.json"), "utf8")).systemInstructions, "OLD\nTEXT");
+  fs.rmSync(root, { recursive: true, force: true });
+});
