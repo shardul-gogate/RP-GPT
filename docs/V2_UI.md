@@ -140,9 +140,9 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 - **Baselines** are PNG files in `e2e/__screenshots__/`, one per story and viewport, with no platform suffix. The folder is about 6 MB, over the 3 MB rule, so it is **git-ignored** and made on the machine by `npm run test:visual:update` (about 15 seconds). Run `npx playwright install chromium` once first. The screenshots are the demo material: open the folder to see every state. A baseline is only valid on the machine that made it (fonts and rendering differ between operating systems).
 - Colour tokens, spacing and sizes are CSS variables in `:root` of `src/App.css`. `src/utils/contrast.test.js` checks every text and background pair of the tokens against WCAG AA (4.5:1; 3:1 for the focus ring). Every control shows a 3 px focus ring on keyboard focus.
 
-## 12. Design system (planned, V2-S12)
+## 12. Design system (built, V2-S12)
 
-**Status: planned.** Sections 1 to 11 describe the app as V2-S11 built it. This section is the target for [V2-S12](STORIES.md); the wireframes are in [V2_WIREFRAMES.html](V2_WIREFRAMES.html) (open it in a browser; every screen at desktop and phone width, and a components sheet). When V2-S12 is built, this section is changed to match what was built.
+**Status: built** on `feature/v2-s12-ui-refresh`, in review. Sections 1 to 11 describe the app as V2-S11 built it; where they name a plain element or a one-row top bar, section 12 wins. The wireframes are in [V2_WIREFRAMES.html](V2_WIREFRAMES.html); differences from them are in 12.6.
 
 ### 12.1 Goals
 
@@ -212,3 +212,15 @@ All live in `src/components/ui/`, take props and callbacks, and call no backend 
 | Game state | `Modal`, `TextField`, `Select`, `Chip` |
 | Summary draft and merge | `Modal`, `Card`, `TextArea`, `Button`, `Chip` |
 | Saved games dialog | `Modal`, `List`, `TextField`, `Button`, confirm dialog |
+
+### 12.6 As built: differences from the plan and the wireframes
+
+- **Token names:** the plan's names are the built names (`--surface-0..3`, `--text`, `--text-muted`, `--accent`, `--accent-quiet`, `--focus`, `--state-pending/accepted/stale/error/warning`, `--fs-*`, `--space-1..6`, `--radius-s/m/l`, `--elev-1..3`, `--dur-fast`, `--dur`, `--ease`, `--touch`). `--state-declined` is `--text-muted` (a dashed border and the word "declined" carry it). Extra tokens: `--border`, `--text-disabled`, `--text-on-accent`, `--overlay`, `--font-ui`, `--font-story`, `--state-error-bg`, `--state-warning-bg`, `--white`, `--success-color`, `--error-color` (solid toasts).
+- **Where the look lives:** `src/components/ui/ui.css` (components) and `src/App.css` (tokens and layout). `designGuard.test.js` fails a native control outside `ui/` and a hex outside `:root`. `contrast.test.js` covers every text, state and focus pair on every surface.
+- **Top bar:** one `role="toolbar"` with three labelled groups (Story: Prompt preview, Changes, Review; World: Plot Points, Quests, Game state; Game: Quick Save, Full Save, Load, Summarize, Settings). Left and Right arrows move between buttons across groups. At 700 px the bar sits at the bottom, the labels hide and the buttons wrap onto two rows of 44 px targets. The wireframe's Story / World / Game / More buttons with a More sheet were not built.
+- **Pending chip:** the chip still opens the inbox; a small "Quick review" button beside it opens the popover (Accept and Decline per pending change, "Open the inbox"). Out-of-date changes are not offered there. Undo stays only in Changes.
+- **Components built but not yet on a screen:** `Tabs` (arrows, Home, End; roles per 12.3), the `Toast` visual (the app's toasts are raised with react-hot-toast and styled by `ToastHost`), `List` and `ListRow`, `Card` `onOpen`. Settings keeps its section fieldsets and the Plot points and Changes filters stay selects, because tests drive those controls.
+- **Card:** the type mark is an icon (aria-hidden); the card text or a Badge says the kind in words.
+- **Icons:** the existing FontAwesome set; no new SVG files.
+- **Fonts:** system UI stack and a serif stack for the story and the scene title; the Google Fonts imports were removed.
+- **Reduced motion:** `prefers-reduced-motion: reduce` sets `--dur-fast` and `--dur` to 0 and `animation: none`, `transition: none` on everything.
