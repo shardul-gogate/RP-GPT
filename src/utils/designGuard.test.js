@@ -106,6 +106,10 @@ test("on a phone the story area can shrink: .canvas has min-height 0 (a larger v
   expect(bodyOf(phoneBlocks(read("App.css")), ".canvas")).toMatch(/min-height:\s*0\b/);
 });
 
+test("on a desktop the saved-games list scrolls inside max-height 320px (the third row was clipped at 260px)", () => {
+  expect(bodyOf(read("App.css"), ".saved-games-list")).toMatch(/max-height:\s*320px/);
+});
+
 test("on a phone a saved-game row wraps, and its name or rename field takes a full row (not one letter per line)", () => {
   const css = phoneBlocks(read("App.css"));
   expect(bodyOf(css, ".saved-game")).toMatch(/flex-wrap:\s*wrap/);
