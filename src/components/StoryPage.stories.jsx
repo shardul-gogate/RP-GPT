@@ -1,5 +1,5 @@
 import StoryPage, { OllamaBanner, ProposalCards, WorldUpdateChip } from "../stories/StoryPage";
-import { emptyGameState, turns, proposalCtx, pTime, pEnter, noop } from "../stories/fixtures";
+import { emptyGameState, plotPoints, mira, turns, proposalCtx, pTime, pEnter, noop } from "../stories/fixtures";
 
 export default { title: "Screens/Story view", component: StoryPage };
 
@@ -25,3 +25,5 @@ export const WithProposalsAndChips = {
   },
 };
 export const QuickReviewOpen = { args: { turns, pending: 2, quickOpen: true } };
+// V2-S14 and V2-S15 on the story page: a Player Character in the world, and the input row with the Reply length select.
+export const PlayerCharacterAndReplyLength = { args: { turns, replyLength: "long", plotPoints: plotPoints.map((p) => (p.id === mira.id ? { ...p, isPlayer: true, pinned: false } : p)) } };

@@ -695,6 +695,7 @@ legend {
     font-size: var(--fs-body);
     text-transform: var(--label-case);
     letter-spacing: var(--label-ls);
+    font-variant: var(--label-variant);
 }
 
 

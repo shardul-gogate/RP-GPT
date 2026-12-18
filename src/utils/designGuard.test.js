@@ -204,4 +204,6 @@ test("the Reply length label takes the theme's label tokens like every other lab
   const body = bodyOf(read("components", "ui", "ui.css"), ".game-state .ui-field__label");
   expect(body).toMatch(/text-transform:\s*var\(--label-case\)/);
   expect(body).toMatch(/letter-spacing:\s*var\(--label-ls\)/);
+  expect(body).toMatch(/font-variant:\s*var\(--label-variant\)/);
+  expect(bodyOf(read("themes.css"), ':root[data-theme="tavern"]')).toMatch(/--label-variant:\s*small-caps/);
 });

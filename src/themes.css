@@ -51,6 +51,7 @@
     --dur: 200ms;
     --border-w: 1px;
     --label-ls: 0.02em;
+    --label-variant: small-caps;
     --pop: #e0a93f;
     --paper: #eadcb9;
     --ink: #2a1b0e;

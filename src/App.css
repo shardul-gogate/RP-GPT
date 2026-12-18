@@ -67,6 +67,7 @@
     --border-w: 3px; /* line width of cards, panels and fields */
     --label-case: none; /* text-transform of small labels (chips, group labels) */
     --label-ls: 0; /* letter-spacing of the same */
+    --label-variant: normal; /* font-variant of the same (Tavern: small-caps) */
     --pop: #ffcf3f; /* the scene banner and window heads (Storybook); the accent block of the other themes */
     --paper: #ffffff; /* the story page; Tavern makes it parchment with dark ink */
     --ink: #1c1b33;
