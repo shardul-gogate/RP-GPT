@@ -272,6 +272,11 @@ legend {
     align-self: flex-start;
 }
 
+/* the cards keep their height and the panel scrolls (a card would otherwise shrink and cut its text) */
+.world-panel > * {
+    flex-shrink: 0;
+}
+
 .world-card {
     gap: var(--space-1);
     padding: var(--space-2) var(--space-3);

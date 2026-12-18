@@ -188,3 +188,20 @@ test("a phone control in every theme keeps the touch size: the skin sets no min-
   expect(skin.length).toBeGreaterThan(1000);
   for (const m of skin.matchAll(/\.ui-(btn|chip|input|select|check-row)[^{]*\{([^}]*)\}/g)) expect(m[2]).not.toMatch(/(min-)?height:\s*\d/);
 });
+
+test("the phone font override names html:root[data-theme], so it beats every theme block (review r1 N3)", () => {
+  expect(phoneBlocks(read("App.css"))).toMatch(/:root,\s*html:root\[data-theme\]\s*\{[^}]*--fs-story:/);
+});
+
+test("the world panel scrolls and its cards keep their height, so every card and Edit are reachable in every theme (review r1 N2)", () => {
+  const css = read("App.css");
+  expect(bodyOf(css, ".world-panel")).toMatch(/overflow-y:\s*auto/);
+  expect(bodyOf(css, ".world-panel > \\*")).toMatch(/flex-shrink:\s*0/);
+  expect(bodyOf(css, ".story-row")).toMatch(/min-height:\s*0/);
+});
+
+test("the Reply length label takes the theme's label tokens like every other label (review r1 N5)", () => {
+  const body = bodyOf(read("components", "ui", "ui.css"), ".game-state .ui-field__label");
+  expect(body).toMatch(/text-transform:\s*var\(--label-case\)/);
+  expect(body).toMatch(/letter-spacing:\s*var\(--label-ls\)/);
+});
