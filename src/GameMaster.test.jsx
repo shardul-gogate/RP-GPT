@@ -5,6 +5,7 @@ import api from "./utils/api";
 import toast from "react-hot-toast";
 import { blankPlotPoint } from "./utils/plotPoints";
 import { CONTINUE_LINE, SHORT_REPLY_RULE } from "./utils/context";
+import { ReplyLengthRules } from "./utils/rules";
 
 jest.mock("./utils/api", () => ({
   __esModule: true,
@@ -394,7 +395,7 @@ describe("turns (V2-S2a)", () => {
     expect(sent()).toEqual([sys, { role: "user", content: "u1" }, { role: "assistant", content: "a1" }, { role: "user", content: "u2" }, { role: "assistant", content: "a2" }, { role: "user", content: "go" }]);
   });
 
-  test("with replyLength short, the rule is in the system message of the chat request, with the model and options", async () => {
+  test("with replyLength short, the rule is the start of the last user message, not in the system message; model and options are sent", async () => {
     server[ApiPaths.Api_Settings] = { ...settings, systemInstructions: "RULES", replyLength: "short", options: { num_ctx: 5000 } };
     finishReply();
     render(<GameMaster />);
@@ -404,10 +405,39 @@ describe("turns (V2-S2a)", () => {
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     const payload = api.postStream.mock.calls[0][1];
     expect(payload.messages[0].role).toBe("system");
-    expect(payload.messages[0].content).toContain("RULES");
-    expect(payload.messages[0].content).toContain(SHORT_REPLY_RULE);
-    expect(payload.messages.slice(1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
+    expect(payload.messages[0].content.startsWith("RULES")).toBe(true);
+    expect(payload.messages.at(-1)).toEqual({ role: "user", content: `${SHORT_REPLY_RULE}\n\ngo` });
+    expect(payload.messages.slice(0, -1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
     expect(payload).toMatchObject({ model: "m", options: { num_ctx: 5000 } });
+  });
+
+  test("the Reply length control beside the input saves at once, shows the stored value, and the next request uses it", async () => {
+    server[ApiPaths.Api_Settings] = { ...settings, systemInstructions: "RULES", replyLength: "long" };
+    finishReply();
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    const select = await screen.findByLabelText("Reply length");
+    expect(select.value).toBe("long");
+    api.post.mockClear();
+    fireEvent.change(select, { target: { value: "very_short" } });
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, expect.objectContaining({ replyLength: "very_short", systemInstructions: "RULES" }));
+    expect(screen.getByLabelText("Reply length").value).toBe("very_short");
+    const input = screen.getByPlaceholderText(/Describe your action/);
+    fireEvent.change(input, { target: { value: "go" } });
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
+    expect(api.postStream.mock.calls[0][1].messages.at(-1).content).toBe(`${ReplyLengthRules.very_short}\n\ngo`);
+  });
+
+  test("the prompt preview shows the reply length rule in its own section before the player's input", async () => {
+    server[ApiPaths.Api_Settings] = { ...settings, replyLength: "very_long" };
+    render(<GameMaster />);
+    await screen.findByText(/a2/);
+    fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "go" } });
+    fireEvent.click(screen.getByTitle("Prompt preview"));
+    const dialog = await screen.findByRole("dialog", { name: "Prompt preview" });
+    const sections = [...dialog.querySelectorAll("section")].map((x) => x.getAttribute("aria-label"));
+    expect(sections.indexOf("Reply length")).toBe(sections.indexOf("Player's input") - 1);
+    expect(dialog.textContent).toContain(ReplyLengthRules.very_long);
   });
 
   test("Continue sends a hidden user line that is not stored as a turn", async () => {

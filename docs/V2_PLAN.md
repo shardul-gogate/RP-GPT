@@ -25,7 +25,7 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 15. **Functionality first, UI/UX last** (owner ruling, 2026-12-16; replaces "UI design first"). V2-S3 to V2-S9 build plain, working screens in the existing modal system, with no styling polish and no Storybook or Playwright dependency. [V2_UI.md](V2_UI.md) is the draft design of what each screen must do. V2-S11, the last story, designs and polishes the UI of everything built, adds Storybook stories and Playwright screenshot baselines for the existing and new screens, and revises the screens.
 
 16. **Player Character** (V2-S14, owner request 2026-12-18): one Character may be marked `isPlayer`. Optional, at most one, absent means false (no data rewrite). Its card is always in Scene; the AI never sets or clears the flag. Defaults, all editable later: see §3.1 and §4.1.
-17. **System prompt builder** (V2-S15, owner request 2026-12-18): Rules are built from options (reply length with five values, genre, player perspective) and the typed `systemInstructions` text is appended as amendments. One pure function builds the text for the prompt, the preview and the Settings form. Unset options add nothing.
+17. **System prompt builder** (V2-S15, owner request 2026-12-18): Rules are built from options (genre, player perspective) and the typed `systemInstructions` text is appended as amendments. The reply length (five values) is a select beside the player's input; owner change 2026-12-18: because it changes often, its rule goes right before the player's input and is not part of Rules, so changing it keeps Ollama's cache of the earlier layers. One pure function builds the text for the prompt, the preview and the Settings form. Unset options add nothing.
 18. **Themes** (V2-S13 stage 2, owner request and correction 2026-12-18): exactly four themes, Tavern, HUD, Storybook and Terminal, chosen in Settings and applied live. The default is Storybook: the V2-S12 neutral look is replaced (its tokens become Storybook's), there is no fifth or Classic theme, and the look changes to Storybook when V2-S13 stage 2 lands. The `theme` setting is optional (absent means Storybook, no data rewrite).
 
 ## 2. Story turns and the chat API (V2-S2a, V2-S2b)
@@ -36,7 +36,7 @@ The decisions, data model and design behind the V2 stories. The stories are spec
 - **Continue** (no new player input) sends a hidden synthetic user line. It is not stored as a turn, so the last message is never an assistant message.
 - New route `POST /api/ollama/chat-stream` calls `ollama.chat({ stream: true, messages })`. It uses the same newline-delimited stream and an absolute frontend URL on port 3001, like the old route. The frontend reads `chunk.message.content`. Every call sets `think: false` and drops any thinking text. The rule "a stream that ends without `done: true` is a failed generation" carries over.
 - Stop is per request: the client sends a request id, and the story, world and summary calls each have their own abort. The old `generate-stream` route stays in V2-S2b because the summary modal still uses it; V2-S9 removed it (and `POST /api/summary/generate`); a summary draft is `POST /api/summary/draft`.
-- Setting `replyLength`: `normal` or `short` (V2-S2b). `short` adds a rule to Rules: a few paragraphs, ending on the player's choice. V2-S15 extends it to `very_short`, `short`, `normal`, `long`, `very_long` (§3.4, §4.1).
+- Setting `replyLength`: `normal` or `short` (V2-S2b). `short` adds a rule to Rules: a few paragraphs, ending on the player's choice. V2-S15 extends it to `very_short`, `short`, `normal`, `long`, `very_long` (§3.4, §4.1), moves its control from Settings to the input area, and moves its rule out of Rules to the start of the last `user` message.
 
 ## 3. Data model
 
@@ -75,7 +75,7 @@ New: `worldUpdates` (`off` | `manual` | `review`), `worldModel`, `summaryModel`,
 
 ## 4. Context builder (V2-S5)
 
-A pure module `src/utils/context.js` builds the chat messages. One `system` message holds Rules, Summary, Memory, Mentions and Scene in that order. The recent turns follow as real `user` and `assistant` messages. The player's input is the last `user` message.
+A pure module `src/utils/context.js` builds the chat messages. One `system` message holds Rules, Summary, Memory, Mentions and Scene in that order. The recent turns follow as real `user` and `assistant` messages. The player's input is the last `user` message; when `replyLength` is not `normal`, its rule is the first line of that message, a blank line before the input (V2-S15).
 
 | Section | Position | Space | Cut order |
 |---|---|---|---|
@@ -91,7 +91,7 @@ A pure module `src/utils/context.js` builds the chat messages. One `system` mess
 
 ### 4.1 Layers
 
-- **Rules:** built by one pure function `buildRules(settings)` (V2-S15): the options (genre, player perspective, reply length, in that order) followed by the `systemInstructions` text as amendments. Unset genre, unset perspective and `normal` add nothing, so with no options the Rules are the old `systemInstructions` text unchanged. Rules is the first layer, so any change to an option or to the amendments invalidates Ollama's cached prompt from the first token (one slow reply). Until V2-S15 the Rules are the `systemInstructions` text plus the reply-length rule.
+- **Rules:** built by one pure function `buildRules(settings)` (V2-S15): the options (genre, player perspective, in that order) followed by the `systemInstructions` text as amendments. Unset genre and unset perspective add nothing, so with no options the Rules are the old `systemInstructions` text unchanged. Rules is the first layer, so any change to the genre, the perspective or the amendments invalidates Ollama's cached prompt from the first token (one slow reply). The reply-length rule is not in Rules (it changes often): `buildReplyLengthLine(settings)` returns it and `buildContext` puts it at the start of the last `user` message, so changing it leaves the cache of every earlier message alone. The preview shows it as its own section, "Reply length", before "Player's input". Until V2-S15 the Rules are the `systemInstructions` text plus the reply-length rule.
 - **Summary:** chapters, oldest first.
 - **Memory:** Story Bytes only (not chapters). Bytes are not word-matched. Memory picks those linked to the current location or to characters present or mentioned, then the newest. Hand-made bytes (no `turnId`) are always eligible; a byte whose `turnId` lies inside a summarised range is skipped. Archived characters in `characterIds` are display only.
 - **Scene:** time, day, year; the current Location card; the Player Character's card (V2-S14: always, labelled, whether or not it is in `presentCharacterIds`, shown once, not counted in the 6 present Characters, never a Mention or pinned card; compacted after the present Characters' cards); cards of present Characters; active quests with objective states. With no Player Character the prompt is unchanged.
@@ -178,7 +178,7 @@ Auto mode for AI changes, AI delete of items, redo after undo, tool calling, ret
 The owner can change each default below later; each is one constant or one small rule in the code.
 
 - Player Character: absent `isPlayer` means no Player Character; its card goes after the location card in Scene; it is compacted after the present Characters; Memory selection does not use it.
-- Prompt builder: reply lengths `very_short`, `short`, `normal`, `long`, `very_long`; hint thresholds for `num_predict` 700 (long) and 1200 (very long); for an owner on `short` the short rule moves before their typed text.
+- Prompt builder: reply lengths `very_short`, `short`, `normal`, `long`, `very_long`; hint thresholds for `num_predict` 700 (long) and 1200 (very long); for an owner on `short` the short rule moves from the end of Rules to the start of the last user message (one cache miss).
 - Themes: default Storybook; picker applies live and saves on Save; first paint before settings load shows Storybook.
 
 - Undone AI-created characters and locations are hidden (archived), not removed.

@@ -120,13 +120,13 @@ test("a failure before the stream gives a redacted 500; one after the first chun
   behaviour = "ok";
 });
 
-test("settings: replyLength accepts normal and short, and may be absent; anything else is a 400", async () => {
-  for (const replyLength of ["normal", "short"]) {
+test("settings: replyLength accepts the five lengths, and may be absent; anything else is a 400", async () => {
+  for (const replyLength of ["very_short", "short", "normal", "long", "very_long"]) {
     assert.equal((await app.call("POST", "/api/settings", { ollamaModel: "m", replyLength })).status, 200);
     assert.equal((await app.call("GET", "/api/settings")).body.data.replyLength, replyLength);
   }
   assert.equal((await app.call("POST", "/api/settings", { ollamaModel: "m" })).status, 200);
-  for (const replyLength of ["long", "", 1, null, "SHORT", ["short"]]) {
+  for (const replyLength of ["huge", "", 1, null, "SHORT", ["short"]]) {
     const r = await app.call("POST", "/api/settings", { ollamaModel: "m", replyLength });
     assert.equal(r.status, 400, String(replyLength));
     assert.match(r.body.message, /replyLength/);

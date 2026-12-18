@@ -449,6 +449,9 @@ export default function GameMaster() {
             eraseLastMessage={eraseLastMessage}
             retry={handleRetry}
             continueChat={handleContinue}
+            replyLength={settings?.replyLength}
+            onReplyLength={settings ? (replyLength) => saveSettings({ ...settings, replyLength }) : undefined}
+            numPredict={settings?.options?.num_predict}
           />
         }
       />

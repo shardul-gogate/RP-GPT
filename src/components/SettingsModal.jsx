@@ -3,7 +3,8 @@ import { TextField, TextArea, Select } from "./ui/Fields"
 import ModalShell from './ModalShell';
 import { useState } from 'react';
 import { ContextLimits } from '../utils/constants';
-import { initialFields, validateFields, toSettingsFields, worldModelDiffers, ReplyLengths, WorldUpdateLabels, LayerLabels } from '../utils/settingsForm';
+import PromptOptionsSection from './PromptOptionsSection';
+import { initialFields, validateFields, toSettingsFields, worldModelDiffers, WorldUpdateLabels, LayerLabels } from '../utils/settingsForm';
 
 export default function SettingsModal({ settings, saveSettings, ollamaModels, closeModal}) {
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
@@ -21,6 +22,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
     const next = { ...settings, ollamaModel, summaryModel, systemInstructions, summaryInstructions, options, ...toSettingsFields(fields) };
     // A blank budget means the default, so a stored value must go.
     if (fields.contextBudgetWords.trim() === "") delete next.contextBudgetWords;
+    if (fields.genre.trim() === "") delete next.genre;
     saveSettings(next);
     closeModal();
   };
@@ -47,15 +49,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
           }
         </Select>
       </label>
-      <fieldset className="settings-section">
-        <legend>Story</legend>
-        <label className='settings-ollama'>
-          <span>Reply length: </span>
-          <Select value={fields.replyLength} onChange={(e) => setField('replyLength', e.target.value)}>
-            {ReplyLengths.map((r) => <option key={r} value={r}>{r}</option>)}
-          </Select>
-        </label>
-      </fieldset>
+      <PromptOptionsSection fields={fields} setField={setField} errors={errors} systemInstructions={systemInstructions} setSystemInstructions={setSystemInstructions} />
       <fieldset className="settings-section">
         <legend>Context</legend>
         <label className='settings-ollama'>
@@ -128,14 +122,6 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
         </label>
         {errors.summaryShare && <span id="err-summaryShare" role="alert">{errors.summaryShare}</span>}
       </fieldset>
-      <TextArea
-        className='settings-system-instructions'
-        rows={10}
-        value={systemInstructions}
-        onChange={(e) => setSystemInstructions(e.target.value)}
-        placeholder='System Instructions'
-          aria-label='System instructions'
-      />
       <TextArea
         className='settings-system-instructions'
         rows={10}

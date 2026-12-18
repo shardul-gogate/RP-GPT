@@ -3,8 +3,8 @@ import { initialFields, validateFields, toSettingsFields, worldModelDiffers } fr
 const stored = { recentShare: 0.7, summaryShare: 0.3, options: { num_ctx: 8192 }, replyLength: "short", worldUpdates: "review", worldModel: "w", minRecentTurns: 4, mentionTurns: 2, cutOrder: ["summary", "memory", "mentions"], contextBudgetWords: 3000 };
 
 test("the form starts from the stored settings, with defaults for what is absent", () => {
-  expect(initialFields(stored)).toEqual({ replyLength: "short", contextBudgetWords: "3000", minRecentTurns: "4", mentionTurns: "2", cutOrder: ["summary", "memory", "mentions"], worldUpdates: "review", worldModel: "w", recentShare: "0.7", summaryShare: "0.3" });
-  expect(initialFields({ options: {} })).toMatchObject({ replyLength: "normal", contextBudgetWords: "", minRecentTurns: "3", mentionTurns: "3", cutOrder: ["memory", "summary", "mentions"], worldUpdates: "manual", worldModel: "", recentShare: "0.6", summaryShare: "0.2" });
+  expect(initialFields(stored)).toEqual({ genre: "", perspective: "", contextBudgetWords: "3000", minRecentTurns: "4", mentionTurns: "2", cutOrder: ["summary", "memory", "mentions"], worldUpdates: "review", worldModel: "w", recentShare: "0.7", summaryShare: "0.3" });
+  expect(initialFields({ options: {} })).toMatchObject({ contextBudgetWords: "", minRecentTurns: "3", mentionTurns: "3", cutOrder: ["memory", "summary", "mentions"], worldUpdates: "manual", worldModel: "", recentShare: "0.6", summaryShare: "0.2" });
 });
 
 test("validateFields checks each number against the backend's limits and the cut order", () => {
@@ -29,7 +29,7 @@ test("validateFields checks recentShare and summaryShare against the backend's b
 });
 
 test("toSettingsFields builds numbers, and leaves a blank budget out", () => {
-  expect(toSettingsFields(initialFields(stored))).toEqual({ replyLength: "short", minRecentTurns: 4, mentionTurns: 2, cutOrder: ["summary", "memory", "mentions"], worldUpdates: "review", worldModel: "w", contextBudgetWords: 3000, recentShare: 0.7, summaryShare: 0.3 });
+  expect(toSettingsFields(initialFields(stored))).toEqual({ perspective: "", minRecentTurns: 4, mentionTurns: 2, cutOrder: ["summary", "memory", "mentions"], worldUpdates: "review", worldModel: "w", contextBudgetWords: 3000, recentShare: 0.7, summaryShare: 0.3 });
   expect(toSettingsFields({ ...initialFields(stored), contextBudgetWords: " " })).not.toHaveProperty("contextBudgetWords");
 });
 

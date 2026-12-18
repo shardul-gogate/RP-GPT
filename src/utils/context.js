@@ -5,11 +5,12 @@
 import { ContextLimits as L, GameStateLimits } from "./constants";
 import { QuestStateEnum } from "./enums";
 import { lastCoveredIndex, chapterTurns } from "./turns";
+import { buildRules, buildReplyLengthLine, SHORT_REPLY_RULE } from "./rules";
 
 // The hidden user line Continue sends when the player wrote nothing. It is never stored as a turn.
 export const CONTINUE_LINE = "Continue the story from where it left off.";
-// Added to the rules when settings.replyLength is "short".
-export const SHORT_REPLY_RULE = "Keep the reply to a few paragraphs, and end it where the player can choose what to do next.";
+// The Rules text is built by buildRules (rules.js, V2-S15); the short rule text lives there.
+export { SHORT_REPLY_RULE };
 export const BACKGROUND_LABEL = "background, not in the scene";
 // A character card loses fields in this order under space pressure (V2_PLAN §4.2); Description goes last.
 export const CARD_DROP_ORDER = ["appearance", "skills", "age", "traits", "goal", "description"];
@@ -137,7 +138,8 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   const usable = live.filter((p) => !p.sample); // sample items show the owner the format; they never reach a prompt through Mentions or Memory
 
   // Rules
-  const rules = [settings.systemInstructions, settings.replyLength === "short" && SHORT_REPLY_RULE].filter(Boolean).join("\n\n");
+  const { text: rules, parts: rulesParts } = buildRules(settings);
+  const lengthLine = buildReplyLengthLine(settings); // goes right before the player's input, not in Rules (V2-S15)
 
   // Scene (capped: 6 present characters, 5 active quests)
   const presentAll = (gameState.presentCharacterIds ?? []).map((id) => byId.get(id)).filter((p) => p?.type === "character");
@@ -229,7 +231,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   let memTotal = sum(memWords);
   let recentTotal = sum(recentWords);
   const rulesWords = countWords(rules);
-  const inputWords = countWords(input);
+  const inputWords = countWords(input) + countWords(lengthLine);
   const words = () => rulesWords + (summaryItems.length ? sumHeader + sumTotal : 0) + (memoryItems.length ? memHeader + memTotal : 0)
     + countWords(mentionsText(mentionItems, mentionLevel)) + countWords(sceneText(scene, sceneLevel, playerLevel)) + recentTotal + inputWords;
   const over = () => words() > cfg.budgetWords;
@@ -272,7 +274,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   const sceneStr = sceneText(scene, sceneLevel, playerLevel);
   const recentKept = recent.slice(recentStart);
   const total = words();
-  const neverCut = countWords(rules) + countWords(sceneStr) + sum(recentWords.slice(floorStart)) + countWords(input);
+  const neverCut = countWords(rules) + countWords(sceneStr) + sum(recentWords.slice(floorStart)) + countWords(input) + countWords(lengthLine);
   const refused = total > cfg.budgetWords
     ? `Cannot send: the rules, the scene, the last ${cfg.minRecentTurns} turns and your message use ${neverCut} words, more than the budget of ${cfg.budgetWords} words. ` +
       `Shorten the rules or the scene, lower minRecentTurns, or raise contextBudgetWords or num_ctx.`
@@ -282,7 +284,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
   const messages = [
     ...(system ? [{ role: "system", content: system }] : []), // an empty system message is left out
     ...recentKept.map((t) => ({ role: t.role, content: t.text.trim() })),
-    { role: "user", content: input },
+    { role: "user", content: [lengthLine, input].filter(Boolean).join("\n\n") },
   ];
 
   const sec = (key, label, policy, text, included, cutList) => ({ key, label, policy, text, words: countWords(text), included, cut: cutList });
@@ -294,7 +296,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
     ...scene.quests.map((q) => ({ label: q.name, reason: "active quest" })),
   ];
   const sections = [
-    sec("rules", "Rules", "never cut", rules, rules ? [{ label: "System instructions", reason: "settings" }, ...(settings.replyLength === "short" ? [{ label: "Short reply rule", reason: "replyLength is short" }] : [])] : [], []),
+    sec("rules", "Rules", "never cut", rules, rulesParts.map((p) => ({ label: p.label, reason: "settings" })), []),
     sec("summary", "Summary", "cut 2nd by default", summaryText(summaryItems), summaryItems.map(({ label, reason }) => ({ label, reason })), cut.summary),
     sec("memory", "Memory", "cut 1st by default", memoryText(memoryItems), memoryItems.map(({ label, reason }) => ({ label, reason })), cut.memory),
     sec("mentions", "Mentions", "cut 3rd by default", mentionsText(mentionItems, mentionLevel), mentionItems.map(({ label, reason }) => ({ label, reason })), [...mentionCut, ...cut.mentions]),
@@ -302,6 +304,7 @@ export const buildContext = ({ settings = {}, summary = [], turns = [], plotPoin
     sec("recent", "Recent story", `last ${cfg.minRecentTurns} turns always kept`, recentKept.map((t) => t.text.trim()).join("\n\n"),
       recentKept.map((t, i) => ({ label: `${t.role} turn ${t.id}`, reason: recentStart + i < overlap ? "kept although summarised, to reach minRecentTurns" : recentStart + i >= floorStart ? "floor (minRecentTurns)" : "fits the budget" })),
       [...(startAt > 0 ? [{ label: `${startAt} older turns`, reason: "covered by the summary" }] : []), ...cut.recent]),
+    sec("replyLength", "Reply length", "never cut, goes before the input", lengthLine, lengthLine ? [{ label: "Reply length rule", reason: `replyLength is ${settings.replyLength}` }] : [], []),
     sec("input", "Player's input", "never cut", input, [{ label: continuing ? "Continue line" : "Player's input", reason: continuing ? "no new input" : "latest turn" }], []),
   ];
   return { empty: false, messages, refused, sections, budget: budgetInfo(cfg, total, neverCut) };
