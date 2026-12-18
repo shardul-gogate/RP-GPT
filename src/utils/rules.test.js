@@ -9,6 +9,13 @@ const ST = PersonaRules.storyteller;
 const join = (...parts) => parts.join("\n\n");
 
 describe("buildRules", () => {
+  // Review r1 N8: wording changes are deliberate. Update with `npm test -- -u` after an intended edit.
+  test("snapshot of the default rules and of each persona", () => {
+    expect(buildRules({}).text).toMatchSnapshot("default");
+    expect(buildRules({ persona: "game_master" }).text).toMatchSnapshot("game_master");
+    expect(buildRules({ persona: "storyteller" }).text).toMatchSnapshot("storyteller");
+  });
+
   test("with no genre, no point of view and no house rules the text is exactly Common, a blank line and Persona", () => {
     expect(buildRules({}).text).toBe(join(COMMON_RULES, GM));
     expect(buildRules(undefined).text).toBe(join(COMMON_RULES, GM));

@@ -802,3 +802,14 @@ test("the draft and merge messages use the fixed rules as the system message, wi
   assert.match(m[1].content, /Chapter 2 \(edited by the owner\)/);
   for (const t of [SUMMARY_RULES, MERGE_RULES]) assert.doesNotMatch(t, /\b(never|don't|do not|avoid|must not)\b/i);
 });
+
+// V2-S16 review r1 S3: the summary rule names the labels the draft prompt uses.
+test("SUMMARY_RULES names the 'Player:' and 'Story:' labels and the section the draft message uses", async () => {
+  const { buildDraftMessages } = await import("../utils/summaryDraft.js");
+  const { SUMMARY_RULES } = await import("../../src/utils/instructions.mjs");
+  const [, user] = buildDraftMessages([{ text: "Before." }], [{ role: "user", text: "go" }, { role: "assistant", text: "ok" }]);
+  for (const label of ["Player:", "Story:", "The story so far"]) {
+    assert.ok(user.content.includes(label), label);
+    assert.ok(SUMMARY_RULES.includes(`'${label}'`) || SUMMARY_RULES.includes(label), label);
+  }
+});
