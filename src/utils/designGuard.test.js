@@ -53,3 +53,36 @@ test("every transition uses the duration tokens", () => {
     }
   }
 });
+
+// V2-S12 review S3: App.css lays the screens out and holds the tokens; the look (colour, background, font, border, shadow) is in ui.css.
+const lookProps = /^(color|background(-.*)?|font(-.*)?|box-shadow|text-decoration(-.*)?|border(-.*)?|outline.*|opacity|cursor|accent-color)$/;
+const declarations = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/g, "")
+  .match(/[a-z-]+\s*:[^;{}]+(?=;|\})/g) ?? [];
+
+test("the checker itself: it finds a look property", () => {
+  expect(declarations("a { color: red; margin: 0 }").filter((d) => lookProps.test(d.split(":")[0].trim()))).toEqual(["color: red"]);
+});
+
+test("App.css holds layout only: no colour, background, font, border, shadow or outline declaration outside the token block", () => {
+  const bad = declarations(read("App.css")).filter((d) => lookProps.test(d.split(":")[0].trim()));
+  expect(bad).toEqual([]);
+});
+
+test("the focus ring is a visible 3px outline in the focus colour on every control", () => {
+  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = css.match(/:focus-visible\s*\{([^}]*)\}/);
+  expect(rule).not.toBeNull();
+  expect(rule[1]).toMatch(/outline:\s*3px solid var\(--focus\)/);
+  expect(rule[1]).not.toMatch(/outline:\s*none/);
+});
+
+test("on a phone buttons, chips, fields and checkbox rows are at least the touch size (44px)", () => {
+  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phone = css.slice(css.indexOf("@media (max-width: 700px)"));
+  for (const sel of [".ui-btn, .ui-chip--action", ".ui-input, .ui-select", ".ui-check-row"]) {
+    const i = phone.indexOf(sel);
+    expect(i).toBeGreaterThan(-1);
+    expect(phone.slice(i, phone.indexOf("}", i))).toMatch(/min-height:\s*var\(--touch\)/);
+  }
+  expect(read("App.css")).toMatch(/--touch:\s*44px/);
+});

@@ -193,8 +193,8 @@
 .ui-chip--warning { border-color: var(--state-warning); color: var(--state-warning); }
 
 .ui-chip__remove {
-    min-width: 24px;
-    min-height: 24px;
+    min-width: 32px;
+    min-height: 32px;
     padding: 0;
     border: none;
     border-radius: 50%;
@@ -453,6 +453,7 @@
 .ui-scene__time { color: var(--text-muted); font-size: var(--fs-large); }
 .ui-scene__quest { color: var(--accent); font-size: var(--fs-small); margin-left: auto; }
 .ui-scene--empty .ui-scene__title, .ui-scene--loading .ui-scene__title { color: var(--text-muted); }
+.ui-scene--error .ui-scene__title { color: var(--state-error); }
 
 /* ---- top bar ---- */
 .ui-topbar {
@@ -586,15 +587,322 @@
     .ui-topbar__title {
         display: none;
     }
+    /* the popover is a bottom sheet on a phone: it covers nothing it needs, and its Close button is in reach */
     .ui-popover__panel {
         position: fixed;
-        left: var(--space-3);
-        right: var(--space-3);
-        bottom: calc(var(--touch) * 2 + var(--space-5));
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
         max-width: none;
         width: auto;
+        max-height: 60vh;
+        margin: 0;
+        border-radius: var(--radius-m) var(--radius-m) 0 0;
+    }
+    .ui-input, .ui-select {
+        min-height: var(--touch);
+    }
+    .ui-check {
+        width: 24px;
+        height: 24px;
+    }
+    .ui-check-row {
+        min-height: var(--touch);
     }
 }
+
+/* ---- screens: the look of the parts of each screen. App.css only lays them out (V2-S12) ---- */
+body {
+    font-family: var(--font-ui);
+    background-color: var(--surface-0);
+    color: var(--text);
+    font-size: var(--fs-body);
+}
+
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+fieldset {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+}
+
+legend {
+    font-weight: bold;
+}
+
+
+/* ---- the page ---- */
+.canvas {
+    font-family: var(--font-story);
+    font-size: var(--fs-story);
+}
+
+.canvas-empty {
+    color: var(--text-muted);
+}
+
+.canvas-message {
+    cursor: pointer;
+}
+
+.canvas-message:hover {
+    text-decoration: underline;
+    text-decoration-style: dashed;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+}
+
+.canvas-message[data-role="user"] {
+    color: var(--state-pending);
+}
+
+.turn-extras {
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+}
+
+.canvas-message-edit-area, .user-input-area {
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-m);
+    background-color: var(--surface-1);
+}
+
+.canvas-message-edit-area:focus-within, .user-input-area:focus-within {
+    border-color: var(--focus);
+    box-shadow: 0 0 0 2px var(--focus);
+}
+
+.canvas-message-edit, .user-input {
+    font-family: var(--font-story);
+    font-size: var(--fs-story);
+    background: transparent;
+    border: none;
+}
+
+.canvas-message-edit:focus, .user-input:focus,
+.canvas-message-edit:focus-visible, .user-input:focus-visible {
+    outline: none;
+}
+
+.game-state {
+    font-size: var(--fs-large);
+}
+
+
+/* ---- the strip above the input: pending changes, location and time, summary ---- */
+.summary-banner {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background-color: var(--surface-1);
+    font-size: var(--fs-small);
+}
+
+.summary-banner-failed {
+    border-color: var(--state-error);
+    color: var(--state-error);
+}
+
+
+/* the world update chip under a reply: its parts are plain spans with a button inside */
+.turn-extras > span[role="status"] {
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+}
+
+.turn-extras > span[role="status"].state-error {
+    color: var(--state-error);
+}
+
+
+/* ---- world panel ---- */
+.world-panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background-color: var(--surface-1);
+}
+
+.game-state-form {
+    font-size: var(--fs-large);
+}
+
+
+/* ---- ollama banner ---- */
+.ollama-banner {
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-m);
+    background-color: var(--state-warning-bg);
+}
+
+
+/* ---- windows ---- */
+.card-description {
+    font-size: var(--fs-large);
+}
+
+.plot-point-card textarea, .quest-card textarea {
+    font-size: var(--fs-large);
+}
+
+.quest-name {
+    font-size: var(--fs-large);
+    font-weight: bold;
+}
+
+.quest-finished, .quest-completed {
+    color: var(--state-accepted);
+}
+
+.quest-inactive, .quest-failed {
+    color: var(--state-error);
+}
+
+
+/* two equal columns, so every label and field line up; an error sits under its field */
+.settings-section [role="alert"] {
+    color: var(--state-error);
+}
+
+
+/* a field's own error lines up under its field */
+.settings-section > span[role="alert"] {
+    font-size: var(--fs-small);
+}
+
+.summary-label span {
+    font-size: var(--fs-large);
+}
+
+.settings-system-instructions {
+    font-size: var(--fs-large);
+}
+
+
+/* ---- the summary editor ---- */
+.summary-chapter {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background-color: var(--surface-1);
+}
+
+[aria-label="Pending summary"] {
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-m);
+}
+
+
+/* ---- loading indicator while a reply is written ---- */
+.loading-indicator {
+    background: none;
+    border: none;
+}
+
+.loading-indicator:hover:not(:disabled) {
+    background: none;
+}
+
+.loading-indicator:after {
+    border-radius: 50%;
+    border: 32px solid var(--state-pending);
+    border-color: var(--state-pending) transparent var(--state-pending) transparent;
+    animation: loading-indicator 1.2s infinite;
+}
+
+@keyframes loading-indicator {
+    0% {
+        transform: rotate(0);
+        animation-timing-function: ease-out;
+    }
+    50% {
+        transform: rotate(360deg);
+        animation-timing-function: ease-in;
+    }
+    100% {
+        transform: rotate(720deg);
+    }
+}
+
+
+/* ---- saved games ---- */
+.saved-game-name small {
+    color: var(--text-muted);
+}
+
+
+/* ---- proposals (review inbox and under a reply) ---- */
+.proposal-kinds {
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+}
+
+.proposal-rows {
+    font-size: var(--fs-small);
+}
+
+
+/* ---- change log ---- */
+.change-row-head {
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+}
+
+.change-row [role="note"] {
+    color: var(--state-warning);
+    font-size: var(--fs-small);
+}
+
+
+/* ---- prompt preview ---- */
+.prompt-preview section {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background-color: var(--surface-1);
+}
+
+.prompt-preview h3 {
+    font-size: var(--fs-body);
+}
+
+.prompt-preview ul {
+    font-size: var(--fs-small);
+}
+
+.prompt-preview pre {
+    border-radius: var(--radius-s);
+    background-color: var(--surface-0);
+    font-family: var(--font-mono);
+    font-size: var(--fs-small);
+}
+
+
+/* ---- phone: one breakpoint, 700px (V2_UI §3) ---- */
+@media (max-width: 700px) {
+    /* the tools sit at the bottom of the screen, under the input: the groups keep their 44px targets, wrap onto two rows and lose their labels */
+    .ui-topbar {
+        border-top: 1px solid var(--border);
+    }
+    /* the world panel gives way to the location and time chip; only its one-line note ("Loading", "Could not load", "Could not refresh") and Retry stay, just above the chips */
+    .world-panel {
+        border: none;
+        background: none;
+    }
+    /* large modals: full screen, one column */
+    .large-modal {
+        border-radius: 0;
+        border: none;
+    }
+    .modal-title {
+        font-size: var(--fs-large);
+    }
+    /* the chips and the summary banner scroll in their own box too, and the story always keeps a third of the screen */
+    .ollama-banner {
+        font-size: var(--fs-body);
+    }
+}
+
 
 /* people who ask for less motion get none: no transition and no animation runs (V2-S12) */
 @media (prefers-reduced-motion: reduce) {

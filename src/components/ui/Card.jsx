@@ -13,9 +13,10 @@ const Marks = {
 
 export function Card({ kind = "generic", state = "normal", label, title, badges, onOpen, className, children, ...rest }) {
   const mark = Marks[kind];
+  const group = label && !onOpen ? { role: "group" } : null; // an aria-label on a plain div is ignored, so a labelled card is a group
   const open = onOpen && { role: "button", tabIndex: 0, onClick: onOpen, onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } } };
   return (
-    <div className={cx("ui-card", `ui-card--${kind}`, state !== "normal" && `ui-card--${state}`, className)} aria-label={label} {...open} {...rest}>
+    <div className={cx("ui-card", `ui-card--${kind}`, state !== "normal" && `ui-card--${state}`, className)} aria-label={label} {...group} {...open} {...rest}>
       {(mark || title || badges) && (
         <div className="ui-card__head">
           {mark && <span className="ui-card__mark"><FontAwesomeIcon icon={mark} aria-hidden="true" /></span>}

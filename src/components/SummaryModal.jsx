@@ -92,7 +92,7 @@ export default function SummaryModal ({ chapters, turns, pending, run, busy = fa
       {pending && <PendingEditor key={pending.members[0].id} pending={pending} busy={busy} onAccept={onAccept} onDecline={onDecline} />}
       <div className="summary-label">
         <Button variant="primary" className="settings-save-button" disabled={running || replying || !!pending} onClick={onSummarizeNow}>Summarize now</Button>
-        <Button variant="primary" className="settings-save-button" disabled={running || replying || !!pending} onClick={onMerge}>Merge older chapters</Button>
+        <Button className="settings-save-button" disabled={running || replying || !!pending} onClick={onMerge}>Merge older chapters</Button>
       </div>
       {chapters.length === 0 ? <EmptyState>No chapters yet.</EmptyState> : (
         <ul aria-label="Chapters">

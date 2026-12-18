@@ -1,4 +1,5 @@
 import { Select } from "./ui/Fields"
+import { Tabs, tabId } from "./ui/Tabs"
 import { useEffect, useState } from "react"
 import { EmptyState, ErrorState, LoadingState } from "./ui/States"
 import ModalShell from "./ModalShell"
@@ -28,16 +29,19 @@ export default function ChangesModal ({ closeModal, entries, status, refetch, un
   return (
     <ModalShell label="Changes" onClose={closeModal}>
       <div className="plot-point-toolbar">
-        <Select aria-label="Filter by source" value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="">All sources</option>
-          <option value="user">User</option>
-          <option value="ai">AI</option>
-        </Select>
+        <Tabs
+          label="Filter by source"
+          idPrefix="chg-source"
+          value={source}
+          onChange={setSource}
+          tabs={[{ id: "", label: "All sources" }, { id: "user", label: "User" }, { id: "ai", label: "AI" }]}
+        />
         <Select aria-label="Filter by file" value={file} onChange={(e) => setFile(e.target.value)}>
           <option value="">All files</option>
           {Object.entries(FileLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </Select>
       </div>
+      <div role="tabpanel" aria-labelledby={tabId("chg-source", source)}>
       {status === "loading" && <LoadingState>Loading changes…</LoadingState>}
       {status === "error" && <ErrorState message="Could not load the changes" onRetry={refetch} />}
       {status === "ready" && rows.length === 0 && <EmptyState>No changes yet.</EmptyState>}
@@ -46,6 +50,7 @@ export default function ChangesModal ({ closeModal, entries, status, refetch, un
           {rows.map((row) => <ChangeLogRow key={row.entries[0].id} row={row} {...rowFlags(row, entries, turnIds)} busy={busy} onUndo={() => handleUndo(row)} />)}
         </ul>
       )}
+      </div>
     </ModalShell>
   )
 }

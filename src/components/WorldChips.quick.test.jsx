@@ -74,3 +74,37 @@ test("the top bar groups its tools in Story, World and Game, and each button ope
   fireEvent.click(screen.getByRole("button", { name: "Quick Save" }));
   expect(saveHistory).toHaveBeenCalled();
 });
+
+test("while busy, Accept and Decline in the popover are disabled and call nothing (no double click)", () => {
+  const onAccept = jest.fn();
+  const onDecline = jest.fn();
+  render(<PendingChip count={1} onClick={() => {}} quick={{ proposals: [proposal("p_aaaaaaaa")], ctx, busy: true, onAccept, onDecline }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Quick review" }));
+  const accept = screen.getByRole("button", { name: /^Accept change:/ });
+  const decline = screen.getByRole("button", { name: /^Decline change:/ });
+  expect(accept.disabled).toBe(true);
+  expect(decline.disabled).toBe(true);
+  fireEvent.click(accept);
+  fireEvent.click(decline);
+  expect(onAccept).not.toHaveBeenCalled();
+  expect(onDecline).not.toHaveBeenCalled();
+});
+
+test("only the chip text is a live status; opening the popover is not announced as a change", () => {
+  setup([proposal("p_aaaaaaaa")]);
+  const status = screen.getByRole("status");
+  expect(status.textContent).toBe("1 pending change");
+  fireEvent.click(screen.getByRole("button", { name: "Quick review" }));
+  expect(screen.getByRole("status").textContent).toBe("1 pending change");
+  expect(status.contains(screen.getByRole("dialog"))).toBe(false);
+});
+
+test("the popover has a Close button that closes it and returns focus to the trigger; Open the inbox is a secondary button", () => {
+  setup([proposal("p_aaaaaaaa")]);
+  const trigger = screen.getByRole("button", { name: "Quick review" });
+  fireEvent.click(trigger);
+  expect(screen.getByRole("button", { name: "Open the inbox" }).className).toContain("ui-btn--secondary");
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});

@@ -1,4 +1,4 @@
-import { Toaster } from "react-hot-toast";
+import { Toaster, ToastBar } from "react-hot-toast";
 import { cx } from "./cx";
 
 // A short result message (V2_UI §12.3). kind: info | success | error. Errors are role="alert", the rest role="status".
@@ -16,8 +16,11 @@ export function ToastHost() {
         className: "ui-toast ui-toast--info",
         style: { background: "none", boxShadow: "none", padding: 0, maxWidth: "min(90vw, 560px)", color: "inherit" },
         success: { className: "ui-toast ui-toast--success" },
-        error: { className: "ui-toast ui-toast--error", ariaProps: { role: "alert", "aria-live": "assertive" } },
+        error: { className: "ui-toast ui-toast--error" },
       }}
-    />
+    >
+      {/* react-hot-toast gives every toast role="status" (a per-toast default beats toastOptions), so an error is made an alert here */}
+      {(t) => <ToastBar toast={t.type === "error" ? { ...t, ariaProps: { role: "alert", "aria-live": "assertive" } } : t} />}
+    </Toaster>
   );
 }

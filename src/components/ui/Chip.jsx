@@ -1,3 +1,5 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { cx } from "./cx";
 
 // A short status or filter (V2_UI §12.3). tone: neutral | pending | accepted | declined | stale | error | warning.
@@ -11,7 +13,7 @@ export function Chip({ tone = "neutral", onClick, pressed, onRemove, removeLabel
   return (
     <span className={classes} {...rest}>
       {children}
-      {onRemove && <button type="button" className="ui-chip__remove" aria-label={removeLabel} onClick={onRemove}>x</button>}
+      {onRemove && <button type="button" className="ui-chip__remove" aria-label={removeLabel} onClick={onRemove}><FontAwesomeIcon icon={faXmark} aria-hidden="true" /></button>}
     </span>
   );
 }

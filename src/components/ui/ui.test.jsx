@@ -74,6 +74,26 @@ test("Chip: plain text, an action button with pressed state, and a removable chi
   expect(screen.getByText("AI").className).toContain("ui-badge--ai");
 });
 
+test("Card: a labelled card without onOpen is a group (an aria-label on a plain div is ignored); an unlabelled one has no role", () => {
+  const { rerender } = render(<Card kind="quest" label="Quest: Ledger">Find it</Card>);
+  expect(screen.getByRole("group", { name: "Quest: Ledger" })).toBeTruthy();
+  rerender(<Card kind="quest">Find it</Card>);
+  expect(screen.queryByRole("group")).toBeNull();
+});
+
+test("Chip: the remove button has a name and an icon, no letter x", () => {
+  render(<Chip onRemove={() => {}} removeLabel="Remove Mira">Mira</Chip>);
+  const b = screen.getByRole("button", { name: "Remove Mira" });
+  expect(b.textContent).toBe("");
+  expect(b.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+});
+
+test("SceneHeader: an error says so and shows no time or quest", () => {
+  render(<SceneHeader state="error" location="Inn" time="Dusk" quest="Q" />);
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Could not load the scene");
+  expect(screen.queryByText("Dusk")).toBeNull();
+});
+
 test("Card: with onOpen the whole card is one tab stop that opens on Enter and Space; its icon is hidden from readers", () => {
   const onOpen = jest.fn();
   render(<Card kind="quest" label="Quest: Ledger" onOpen={onOpen}>Find it</Card>);
@@ -134,6 +154,24 @@ test("Popover: opens on click, Escape closes and returns focus to the trigger, a
   expect(document.activeElement).toBe(trigger);
   fireEvent.click(trigger);
   fireEvent.mouseDown(screen.getByText("Outside"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Popover: opening moves focus into the panel, Tab out of it closes it, a null relatedTarget (Safari button click) does not", () => {
+  render(
+    <div>
+      <Popover label="Quick" trigger={(p) => <button {...p}>Open</button>}><button>Inside</button></Popover>
+      <button>Outside</button>
+    </div>
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  const panel = screen.getByRole("dialog");
+  expect(document.activeElement).toBe(panel);
+  fireEvent.blur(panel, { relatedTarget: null });
+  expect(screen.queryByRole("dialog")).not.toBeNull();
+  fireEvent.blur(panel, { relatedTarget: screen.getByText("Inside") });
+  expect(screen.queryByRole("dialog")).not.toBeNull();
+  fireEvent.blur(panel, { relatedTarget: screen.getByText("Outside") });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -213,8 +251,8 @@ test("Modal, Dialog and ConfirmDialog: roles, labels and Escape", () => {
   const onEscape = jest.fn();
   render(<><Modal label="Big" onClose={onClose}>x</Modal><Dialog title="Small" onEscape={onEscape}>y</Dialog><ConfirmDialog message="Sure?" onConfirm={() => {}} onCancel={onCancel} /></>);
   expect(screen.getByRole("dialog", { name: "Big" }).getAttribute("aria-modal")).toBe("true");
-  expect(screen.getByRole("dialog", { name: "Small" })).toBeTruthy();
-  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Small" }).getAttribute("aria-modal")).toBe("true");
+  expect(screen.getByRole("alertdialog").getAttribute("aria-modal")).toBe("true");
   fireEvent.keyDown(screen.getByRole("dialog", { name: "Small" }), { key: "Escape" });
   expect(onEscape).toHaveBeenCalled();
   fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });

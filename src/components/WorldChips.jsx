@@ -10,8 +10,8 @@ import { acceptableGroups, describeProposal } from "../utils/proposals"
 export function PendingChip({ count, onClick, quick }) {
   if (count === 0) return null;
   return (
-    <span role="status" className="pending-chip">
-      <Chip tone="pending" onClick={onClick}>{count === 1 ? "1 pending change" : `${count} pending changes`}</Chip>
+    <span className="pending-chip">
+      <span role="status"><Chip tone="pending" onClick={onClick}>{count === 1 ? "1 pending change" : `${count} pending changes`}</Chip></span>
       {quick && <QuickReview onOpenInbox={onClick} {...quick} />}
     </span>
   );
@@ -42,7 +42,10 @@ function QuickReview({ proposals, ctx, busy, onAccept, onDecline, onOpenInbox, d
               );
             })}
           </ul>
-          <Button variant="quiet" onClick={() => { close(false); onOpenInbox(); }}>Open the inbox</Button>
+          <span className="quick-review-actions">
+            <Button variant="secondary" onClick={() => { close(false); onOpenInbox(); }}>Open the inbox</Button>
+            <Button variant="quiet" onClick={() => close()}>Close</Button>
+          </span>
         </>
       )}
     </Popover>

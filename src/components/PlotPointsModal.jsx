@@ -3,6 +3,7 @@ import { Badge, Chip } from "./ui/Chip"
 import { Card } from "./ui/Card"
 import { EmptyState } from "./ui/States"
 import { TextField, TextArea, Select, Checkbox } from "./ui/Fields"
+import { Tabs, tabId } from "./ui/Tabs"
 import { useState } from "react"
 import ModalShell from "./ModalShell"
 import ListField from "./ListField"
@@ -45,10 +46,6 @@ export default function PlotPointsModal ({ closeModal, plotPoints, savePlotPoint
           disabled={!!editing}
           onChange={(e) => setFilter(e.target.value)}
         />
-        <Select aria-label="Type" value={typeFilter} disabled={!!editing} onChange={(e) => setTypeFilter(e.target.value)}>
-          <option value="">All types</option>
-          {Object.values(T).map((t) => <option key={t} value={t}>{PlotPointTypeLabels[t]}</option>)}
-        </Select>
         <label>
           <Checkbox checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           Show archived
@@ -59,7 +56,14 @@ export default function PlotPointsModal ({ closeModal, plotPoints, savePlotPoint
           </Button>
         ))}
       </div>
-      <div className="cards-grid">
+      <Tabs
+        label="Type"
+        idPrefix="pp-type"
+        value={typeFilter}
+        onChange={setTypeFilter}
+        tabs={[{ id: "", label: "All types", disabled: !!editing && typeFilter !== "" }, ...Object.values(T).map((t) => ({ id: t, label: PlotPointTypeLabels[t], disabled: !!editing && typeFilter !== t }))]}
+      />
+      <div className="cards-grid" role="tabpanel" aria-labelledby={tabId("pp-type", typeFilter)}>
         {editing?.isNew && (
           <EditPlotPointCard key={editing.item.id} plotPoint={editing.item} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
         )}

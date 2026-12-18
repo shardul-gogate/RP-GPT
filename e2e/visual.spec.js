@@ -6,6 +6,8 @@ const { test, expect, chromium } = require("@playwright/test");
 
 const indexPath = path.join(__dirname, "..", "storybook-static", "index.json");
 const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 667 } };
+// The story page also at the smallest phone (V2-S12 review S1): chips, banners and the popover must not cover the story or each other.
+const SMALL = { narrow: { width: 320, height: 568 } };
 
 const browserMissing = !fs.existsSync(chromium.executablePath());
 const stories = fs.existsSync(indexPath)
@@ -22,7 +24,7 @@ test.describe("stories", () => {
   test.skip(browserMissing, "Chromium is not installed. Run `npx playwright install chromium`, then `npm run test:visual:update` to make the baselines.");
 
   for (const story of stories) {
-    for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+    for (const [name, viewport] of Object.entries({ ...VIEWPORTS, ...(story.id.startsWith("screens-story-view--") ? SMALL : {}) })) {
       test(`${story.id} @ ${name}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         // Nothing leaves the machine: every request that is not the local Storybook is refused (Google Fonts, for one).
@@ -33,7 +35,7 @@ test.describe("stories", () => {
         expect(await page.evaluate(() => document.body.classList.contains("sb-show-errordisplay")), "the story threw an error").toBe(false);
         await page.evaluate(() => document.fonts.ready);
         // No horizontal scrolling at phone width (V2_UI §3).
-        if (name === "phone") expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "the page scrolls sideways").toBe(true);
+        if (name !== "desktop") expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "the page scrolls sideways").toBe(true);
         await expect(page).toHaveScreenshot(`${story.id}--${name}.png`);
       });
     }

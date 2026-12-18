@@ -2,6 +2,7 @@
    src/components/ui/ui.css and is made from the tokens below. A theme is a change of the token block and nothing else.
    Every pair of text and background is checked against WCAG AA (4.5:1) by src/utils/contrast.test.js; a hex colour outside the
    token block fails src/utils/designGuard.test.js. One breakpoint: 700px (phone), see the end of the file. */
+
 :root {
     /* surface: a higher number sits closer to the viewer and is lighter */
     --surface-0: #15171c; /* page */
@@ -38,6 +39,7 @@
     /* type: system fonts only, so the app works offline and a screenshot does not depend on the machine's web fonts */
     --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-story: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+    --font-mono: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
     --lh: 1.4;
     --fs-small: 14px;
     --fs-body: 18px;
@@ -60,34 +62,20 @@
     --touch: 44px;
 }
 
-body {
-    font-family: var(--font-ui);
-    background-color: var(--surface-0);
-    color: var(--text);
-    font-size: var(--fs-body);
-}
-
-:focus-visible {
-    outline: 3px solid var(--focus);
-    outline-offset: 2px;
-}
-
 label {
     overflow-wrap: anywhere;
 }
 
 fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-s);
     margin: 0;
 }
 
 legend {
     padding: 0 var(--space-2);
-    font-weight: bold;
 }
 
 /* ---- the page ---- */
+
 .game-master {
     display: flex;
     flex-direction: column;
@@ -111,28 +99,10 @@ legend {
     overflow-y: auto;
     line-height: var(--lh);
     white-space: pre-wrap;
-    font-family: var(--font-story);
-    font-size: var(--fs-story);
 }
 
 .canvas-empty {
-    color: var(--text-muted);
     margin: 0;
-}
-
-.canvas-message {
-    cursor: pointer;
-}
-
-.canvas-message:hover {
-    text-decoration: underline;
-    text-decoration-style: dashed;
-    text-decoration-color: var(--accent);
-    text-decoration-thickness: 2px;
-}
-
-.canvas-message[data-role="user"] {
-    color: var(--state-pending);
 }
 
 .turn-extras {
@@ -141,15 +111,10 @@ legend {
     align-items: flex-start;
     gap: var(--space-2);
     margin: var(--space-2) 0 var(--space-3);
-    font-family: var(--font-ui);
-    font-size: var(--fs-body);
     white-space: normal;
 }
 
 .canvas-message-edit-area, .user-input-area {
-    border: 2px solid var(--accent);
-    border-radius: var(--radius-m);
-    background-color: var(--surface-1);
     display: flex;
     flex-direction: column;
     align-items: end;
@@ -157,28 +122,14 @@ legend {
     flex-shrink: 0;
 }
 
-.canvas-message-edit-area:focus-within, .user-input-area:focus-within {
-    border-color: var(--focus);
-    box-shadow: 0 0 0 2px var(--focus);
-}
-
 .canvas-message-edit, .user-input {
-    font-family: var(--font-story);
-    font-size: var(--fs-story);
     line-height: var(--lh);
     min-height: 24px;
     overflow-y: auto;
-    background: transparent;
     padding: var(--space-2);
     width: 100%;
     resize: none;
-    border: none;
     box-sizing: border-box;
-}
-
-.canvas-message-edit:focus, .user-input:focus,
-.canvas-message-edit:focus-visible, .user-input:focus-visible {
-    outline: none;
 }
 
 .canvas-message-edit {
@@ -197,7 +148,6 @@ legend {
     align-items: center;
     display: flex;
     width: 100%;
-    font-size: var(--fs-large);
 }
 
 .canvas-input-icons, .user-input-icons {
@@ -211,6 +161,7 @@ legend {
 }
 
 /* ---- the strip above the input: pending changes, location and time, summary ---- */
+
 .chip-strip {
     display: flex;
     flex-wrap: wrap;
@@ -235,32 +186,19 @@ legend {
     gap: var(--space-3);
     flex-wrap: wrap;
     padding: var(--space-1) var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-s);
-    background-color: var(--surface-1);
-    font-size: var(--fs-small);
-}
-
-.summary-banner-failed {
-    border-color: var(--state-error);
-    color: var(--state-error);
 }
 
 /* the world update chip under a reply: its parts are plain spans with a button inside */
+
 .turn-extras > span[role="status"] {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-2);
-    color: var(--text-muted);
-    font-size: var(--fs-small);
-}
-
-.turn-extras > span[role="status"].state-error {
-    color: var(--state-error);
 }
 
 /* the quick review popover of the pending chip */
+
 .quick-review-list {
     display: flex;
     flex-direction: column;
@@ -282,6 +220,7 @@ legend {
 }
 
 /* ---- world panel ---- */
+
 .world-panel {
     width: 280px;
     flex: none;
@@ -290,9 +229,6 @@ legend {
     gap: var(--space-2);
     padding: var(--space-3);
     box-sizing: border-box;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-m);
-    background-color: var(--surface-1);
     overflow-y: auto;
     overflow-wrap: anywhere;
 }
@@ -310,7 +246,6 @@ legend {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    font-size: var(--fs-large);
 }
 
 .game-state-form label, .game-state-form fieldset {
@@ -326,19 +261,19 @@ legend {
 }
 
 /* ---- ollama banner ---- */
+
 .ollama-banner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    flex-shrink: 0; /* the canvas gives up the space, so the page never scrolls */
+    flex-shrink: 0;
+    /* the canvas gives up the space, so the page never scrolls */
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--accent);
-    border-radius: var(--radius-m);
-    background-color: var(--state-warning-bg);
 }
 
 /* ---- windows ---- */
+
 .close-large-modal {
     display: flex;
     align-items: center;
@@ -379,10 +314,6 @@ legend {
     grid-column: span 2;
 }
 
-.card-description {
-    font-size: var(--fs-large);
-}
-
 .confirm-dialog-buttons, .small-modal-buttons {
     display: flex;
     justify-content: flex-end;
@@ -397,15 +328,12 @@ legend {
 }
 
 .plot-point-card textarea, .quest-card textarea {
-    font-size: var(--fs-large);
     min-height: 72px;
     overflow-y: auto;
     width: 100%;
 }
 
 .quest-name {
-    font-size: var(--fs-large);
-    font-weight: bold;
     text-align: center;
 }
 
@@ -413,14 +341,6 @@ legend {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-}
-
-.quest-finished, .quest-completed {
-    color: var(--state-accepted);
-}
-
-.quest-inactive, .quest-failed {
-    color: var(--state-error);
 }
 
 .quest-objectives-list {
@@ -440,6 +360,7 @@ legend {
 }
 
 /* plot point editors */
+
 .plot-point-toolbar, .plot-point-actions {
     display: flex;
     flex-wrap: wrap;
@@ -480,6 +401,7 @@ legend {
 }
 
 /* ---- settings ---- */
+
 .settings-section {
     display: flex;
     flex-direction: column;
@@ -487,6 +409,7 @@ legend {
 }
 
 /* two equal columns, so every label and field line up; an error sits under its field */
+
 .settings-ollama {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -509,22 +432,17 @@ legend {
     align-self: center;
     width: 60%;
     box-sizing: border-box;
-    color: var(--state-error);
 }
 
 /* a field's own error lines up under its field */
+
 .settings-section [role="alert"][id^="err-"] {
     align-self: flex-start;
     width: calc(30% - 9px);
     margin-left: calc(50% + 9px);
 }
 
-.settings-section > span[role="alert"] {
-    font-size: var(--fs-small);
-}
-
 .summary-label span {
-    font-size: var(--fs-large);
     margin-right: var(--space-4);
 }
 
@@ -539,7 +457,6 @@ legend {
     width: 80%;
     min-height: 210px;
     align-self: center;
-    font-size: var(--fs-large);
     box-sizing: border-box;
 }
 
@@ -549,6 +466,7 @@ legend {
 }
 
 /* ---- the summary editor ---- */
+
 .summary-chapter {
     display: flex;
     flex-direction: column;
@@ -556,9 +474,6 @@ legend {
     gap: var(--space-2);
     padding: var(--space-3);
     margin-bottom: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-m);
-    background-color: var(--surface-1);
     list-style: none;
 }
 
@@ -581,8 +496,6 @@ legend {
     flex-direction: column;
     gap: var(--space-2);
     padding: var(--space-3);
-    border: 2px solid var(--accent);
-    border-radius: var(--radius-m);
 }
 
 [aria-label="Pending summary"] h3 {
@@ -594,6 +507,7 @@ legend {
 }
 
 /* ---- loading indicator while a reply is written ---- */
+
 .loading-indicator {
     position: relative;
     display: flex;
@@ -602,47 +516,24 @@ legend {
     height: 100px;
     width: 100%;
     flex-shrink: 0;
-    background: none;
-    border: none;
     padding: 0;
-}
-
-.loading-indicator:hover:not(:disabled) {
-    background: none;
 }
 
 .loading-indicator:after {
     content: "";
     display: block;
-    border-radius: 50%;
     width: 0;
     height: 0;
     margin: var(--space-2);
     box-sizing: border-box;
-    border: 32px solid var(--state-pending);
-    border-color: var(--state-pending) transparent var(--state-pending) transparent;
-    animation: loading-indicator 1.2s infinite;
 }
 
 .loading-indicator svg {
     position: absolute;
 }
 
-@keyframes loading-indicator {
-    0% {
-        transform: rotate(0);
-        animation-timing-function: ease-out;
-    }
-    50% {
-        transform: rotate(360deg);
-        animation-timing-function: ease-in;
-    }
-    100% {
-        transform: rotate(720deg);
-    }
-}
-
 /* ---- saved games ---- */
+
 .saved-games-list {
     display: flex;
     flex-direction: column;
@@ -679,10 +570,10 @@ legend {
 
 .saved-game-name small {
     display: block;
-    color: var(--text-muted);
 }
 
 /* ---- proposals (review inbox and under a reply) ---- */
+
 .proposal-list {
     display: flex;
     flex-direction: column;
@@ -701,16 +592,10 @@ legend {
     overflow-wrap: anywhere;
 }
 
-.proposal-kinds {
-    color: var(--text-muted);
-    font-size: var(--fs-small);
-}
-
 .proposal-rows {
     list-style: none;
     margin: 0;
     padding: 0 0 0 var(--space-2);
-    font-size: var(--fs-small);
 }
 
 .proposal-rows li {
@@ -718,6 +603,7 @@ legend {
 }
 
 /* ---- change log ---- */
+
 .change-log {
     display: flex;
     flex-direction: column;
@@ -741,16 +627,10 @@ legend {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    color: var(--text-muted);
-    font-size: var(--fs-small);
-}
-
-.change-row [role="note"] {
-    color: var(--state-warning);
-    font-size: var(--fs-small);
 }
 
 /* ---- prompt preview ---- */
+
 .prompt-preview {
     display: flex;
     flex-direction: column;
@@ -759,29 +639,20 @@ legend {
 
 .prompt-preview section {
     padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-m);
-    background-color: var(--surface-1);
 }
 
 .prompt-preview h3 {
     margin: 0 0 var(--space-2);
-    font-size: var(--fs-body);
 }
 
 .prompt-preview ul {
     margin: 0 0 var(--space-2);
     padding-left: var(--space-4);
-    font-size: var(--fs-small);
 }
 
 .prompt-preview pre {
     margin: 0;
     padding: var(--space-2);
-    border-radius: var(--radius-s);
-    background-color: var(--surface-0);
-    font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
-    font-size: var(--fs-small);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
@@ -791,6 +662,7 @@ legend {
 }
 
 /* ---- tablet: less side padding ---- */
+
 @media (max-width: 1100px) {
     .game-master {
         padding: var(--space-3) var(--space-5);
@@ -801,15 +673,17 @@ legend {
 }
 
 /* ---- phone: one breakpoint, 700px (V2_UI §3) ---- */
+
 @media (max-width: 700px) {
+    :root {
+        --fs-story: 20px;
+    }
     .game-master {
         padding: var(--space-2) var(--space-3);
         gap: var(--space-2);
     }
-    /* the tools sit at the bottom of the screen, under the input: the groups keep their 44px targets, wrap onto two rows and lose their labels */
+    /* the tools sit at the bottom of the screen, under the input (StoryLayout puts them after the input in the page, so the Tab order is the order you see): the groups keep their 44px targets, wrap onto two rows and lose their labels */
     .ui-topbar {
-        order: 10;
-        border-top: 1px solid var(--border);
         padding-top: var(--space-1);
     }
     .ui-topbar__tools {
@@ -819,9 +693,6 @@ legend {
     }
     .ui-topbar__group-label {
         display: none;
-    }
-    .canvas, .canvas-message-edit, .user-input {
-        font-size: 20px;
     }
     .user-input-icons {
         width: 100%;
@@ -834,7 +705,7 @@ legend {
     }
     .canvas {
         flex: 1 1 0;
-        min-height: 30vh;
+        min-height: 0;
     }
     .world-panel {
         width: auto;
@@ -842,8 +713,6 @@ legend {
         flex-wrap: wrap;
         align-items: center;
         padding: 0;
-        border: none;
-        background: none;
     }
     .world-panel > :not(.state-note):not(.state-retry) {
         display: none;
@@ -855,12 +724,7 @@ legend {
     .large-modal {
         width: 100%;
         height: 100%;
-        border-radius: 0;
-        border: none;
         padding: var(--space-3);
-    }
-    .modal-title {
-        font-size: var(--fs-large);
     }
     .cards-grid {
         grid-template-columns: 1fr;
@@ -897,13 +761,18 @@ legend {
     }
     /* the proposals and chips under a reply scroll inside their own box, so the story keeps room above them */
     .turn-extras {
-        max-height: 18vh;
+        max-height: 15vh;
         overflow-y: auto;
     }
-    /* the chips and the summary banner scroll in their own box too, and the story always keeps a third of the screen */
+    /* the chips and the summary banner scroll in their own box too, and the strip is one row that scrolls sideways inside its own box and never covers the story (the story area shrinks, it is never drawn over) */
     .chip-strip {
-        max-height: 22vh;
-        overflow-y: auto;
+        max-height: 16vh;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    .chip-strip > * {
+        flex: none;
     }
     .small-modal, .confirm-dialog {
         width: calc(100vw - 32px);
@@ -920,6 +789,6 @@ legend {
     .ollama-banner {
         flex-direction: column;
         align-items: stretch;
-        font-size: var(--fs-body);
     }
 }
+
