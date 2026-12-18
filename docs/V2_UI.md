@@ -152,7 +152,7 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 
 ### 12.2 Tokens
 
-All are CSS variables in `:root` of `src/App.css`. Names below are the planned names; V2-S12 keeps the V2-S11 names that already exist and adds the rest.
+All are CSS variables in `:root` of `src/App.css`. Names below are the built names; V2-S12 kept the V2-S11 names that already exist and adds the rest.
 
 | Group | Tokens | Rule |
 |---|---|---|
@@ -178,15 +178,15 @@ All live in `src/components/ui/`, take props and callbacks, and call no backend 
 | `Chip` | Short status or filter | state (pending, location and time, summary), filter (on, off), removable (with a remove button of 44 px on the phone) | `button` when it acts; `role="status"` when it announces |
 | `Badge` | Small label on a row or card | AI, locked, sample, group, out of date, declined | Text, not colour alone |
 | `Card` | One world item or quest | character, location, quest, story byte, generic; normal, selected, archived, pending, out of date | Whole card is one tab stop when it opens something |
-| `Tabs` | Switch between a few views inside a window (plot point types, Changes filters) | selected, unselected, disabled | `role="tablist"`; arrows, Home, End; Tab leaves the list |
+| `Tabs` | Switch between a few views inside a window (built into the plot point type filter and the Changes source filter) | selected, unselected, disabled | `role="tablist"`; arrows, Home, End; Tab leaves the list |
 | `Modal` | Large window and small dialog on `ModalShell` and `ConfirmDialog` | large (full screen on phone), small, confirm (`alertdialog`), busy | `role="dialog"`, `aria-modal`, label, focus in and back, Tab trapped, Escape closes the top layer |
-| `Popover` | The pending chip's quick Accept and Decline | closed, open, empty | Opens on Enter or click, Escape closes and returns focus |
+| `Popover` | The pending chip's quick Accept and Decline | closed, open, empty | Opens on Enter or click and moves focus into the panel; Escape or Close returns focus to the trigger; Tab or a click outside closes. A bottom sheet on a phone |
 | `Toast` | Short result message | info, success, error | `role="status"`; errors `role="alert"`; never the only place an error shows |
 | `EmptyState`, `LoadingState`, `ErrorState` | The three non-filled states of every screen (section 10) | `ErrorState` has Retry | `role="status"`; error `role="alert"` |
 | `List`, `ListRow` | Any list (plot points, quests, saved games) | default, selected, archived; with trailing actions | One tab stop per row action; arrows move between rows |
 | `ReviewRow` | A proposal or a change-log entry (builds on `ProposalCard` and `ChangeLogRow`) | pending, linked group, out of date, declined, accepting; applied by user or AI, undone, undo newer first, grouped, turn removed | Names its target in the label, as in section 9 |
 | `SceneHeader` | Location and time above the story | filled, no location yet, loading | Heading level 2 |
-| `TopBar` | Grouped actions: Story (Prompt, Changes), World (Plot points, Quests, Game state), Game (Save, Load, Settings, Summary) | desktop row with group labels; phone bottom bar with a "More" sheet | `role="toolbar"`, arrow keys inside a group |
+| `TopBar` | Grouped actions: Story (Prompt, Changes), World (Plot points, Quests, Game state), Game (Save, Load, Settings, Summary) | desktop row with group labels; phone bottom bar of two rows of icons (no labels, no More sheet) | `role="toolbar"`, arrow keys inside a group |
 
 ### 12.4 Rules
 
@@ -202,13 +202,13 @@ All live in `src/components/ui/`, take props and callbacks, and call no backend 
 | Screen | Built from |
 |---|---|
 | Story view | `SceneHeader`, story turns, `Chip`, `Button`, `TextArea`, `ReviewRow` (inline proposals) |
-| World panel | `Card`, `Chip`, `List`, `EmptyState`, `ErrorState` |
+| World panel | `Card`, `Chip`, `Button`, `LoadingState`, `ErrorState` |
 | Review inbox, pending chip | `Modal`, `ReviewRow`, `Popover`, `Chip`, `Button` |
-| Changes log | `Modal`, `Tabs`, `ReviewRow`, `Select`, `EmptyState` |
+| Changes log | `Modal`, `Tabs` (source), `ReviewRow`, `Select` (file), `EmptyState` |
 | Prompt preview | `Modal`, `Card`, `Badge`, `ErrorState` |
-| Settings | `Modal`, `Tabs`, `TextField`, `Select`, `Checkbox`, `Button` |
-| Plot point, character, location, story byte editors | `Modal`, `Tabs`, `List`, `Card`, `TextField`, `TextArea`, `Checkbox`, `Chip`, `Badge` |
-| Quests | `Modal`, `List`, `Card`, `Select`, `TextField` |
+| Settings | `Modal`, `TextField`, `TextArea`, `Select`, `Button` (sections stay fieldsets, no Tabs) |
+| Plot point, character, location, story byte editors | `Modal`, `Tabs` (type), `Card`, `TextField`, `TextArea`, `Checkbox`, `Chip`, `Badge` |
+| Quests | `Modal`, `Card`, `Select`, `TextField` |
 | Game state | `Modal`, `TextField`, `Select`, `Chip` |
 | Summary draft and merge | `Modal`, `Card`, `TextArea`, `Button`, `Chip` |
 | Saved games dialog | `Modal`, `List`, `TextField`, `Button`, confirm dialog |
@@ -219,7 +219,9 @@ All live in `src/components/ui/`, take props and callbacks, and call no backend 
 - **Where the look lives:** `src/components/ui/ui.css` (components) and `src/App.css` (tokens and layout). `designGuard.test.js` fails a native control outside `ui/` and a hex outside `:root`. `contrast.test.js` covers every text, state and focus pair on every surface.
 - **Top bar:** one `role="toolbar"` with three labelled groups (Story: Prompt preview, Changes, Review; World: Plot Points, Quests, Game state; Game: Quick Save, Full Save, Load, Summarize, Settings). Left and Right arrows move between buttons across groups. At 700 px the bar sits at the bottom, the labels hide and the buttons wrap onto two rows of 44 px targets. The wireframe's Story / World / Game / More buttons with a More sheet were not built.
 - **Pending chip:** the chip still opens the inbox; a small "Quick review" button beside it opens the popover (Accept and Decline per pending change, "Open the inbox"). Out-of-date changes are not offered there. Undo stays only in Changes.
-- **Components built but not yet on a screen:** `Tabs` (arrows, Home, End; roles per 12.3), the `Toast` visual (the app's toasts are raised with react-hot-toast and styled by `ToastHost`), `List` and `ListRow`, `Card` `onOpen`. Settings keeps its section fieldsets and the Plot points and Changes filters stay selects, because tests drive those controls.
+- **Where Tabs, List and Toast are used (review r1, S4):** `Tabs` filter the plot point types and the Changes source (the file filter stays a `Select`). `ListRow` and `List` draw the saved games list. `ToastHost` gives every `react-hot-toast` toast the `Toast` look and makes errors `role="alert"` (the library default is `status`, so the host re-renders error toasts with alert props). Not on a screen: the static `Toast` component (the host is its screen use) and `List` for plot points and quests (those are cards in a grid, not rows). Settings keeps its fieldsets, because every field must stay visible for validation errors.
+- **World panel Edit (review r1, N8):** the Edit button opens the Game state editor, not the editor of one item. Editing an item from its card needs a per-item entry point in the plot point and quest editors and is not built.
+- **Phone order and sizes (review r1):** on a phone the top bar is rendered after the input (not moved with CSS), so Tab order follows the screen. Fields and checkbox rows are 44 px; the chip strip is one row that scrolls inside its own box; the quick review popover is a bottom sheet with a Close button.
 - **Card:** the type mark is an icon (aria-hidden); the card text or a Badge says the kind in words.
 - **Icons:** the existing FontAwesome set; no new SVG files.
 - **Fonts:** system UI stack and a serif stack for the story and the scene title; the Google Fonts imports were removed.
