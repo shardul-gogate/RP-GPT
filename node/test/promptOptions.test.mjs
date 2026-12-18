@@ -108,7 +108,7 @@ test("a POST that still has systemInstructions or summaryInstructions gets a 400
   assert.ok(!("systemInstructions" in (await app.call("GET", "/api/settings")).body.data));
 });
 
-test("an old save that still holds the two fields loads without an error and is copied as it is", async () => {
+test("an old save that still holds the two fields loads without an error and Load Game drops them (review r1 S1)", async () => {
   const live = path.join(LiveDir, "ollamasettings.json");
   const old = { ...JSON.parse(fs.readFileSync(live, "utf8")), systemInstructions: "OLD", summaryInstructions: "OLD2" };
   fs.mkdirSync(path.join(DataDir, "saved_games", "oldsave"), { recursive: true });
@@ -117,10 +117,8 @@ test("an old save that still holds the two fields loads without an error and is 
   const r = await app.call("POST", "/api/loadgame", { gameName: "oldsave" });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const data = (await app.call("GET", "/api/settings")).body.data;
-  assert.equal(data.systemInstructions, "OLD");
-  // The form drops the two fields from what it posts, so the next save works.
-  const { systemInstructions: _a, summaryInstructions: _b, ...clean } = data;
-  assert.equal((await app.call("POST", "/api/settings", clean)).status, 200);
+  assert.ok(!("systemInstructions" in data) && !("summaryInstructions" in data));
+  assert.equal((await app.call("POST", "/api/settings", data)).status, 200);
 });
 
 test("the seed has persona game_master and neither removed field", () => {
@@ -129,13 +127,12 @@ test("the seed has persona game_master and neither removed field", () => {
   assert.ok(!("systemInstructions" in seed) && !("summaryInstructions" in seed));
 });
 
-test("no server code outside exec/ removes or rewrites the two removed fields", () => {
+test("only the validator and the Load Game route name the two removed fields", () => {
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name === "test" || e.name === "data" ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   for (const file of walk(path.join(repoRoot, "node")).filter((p) => p.endsWith(".js") || p.endsWith(".mjs"))) {
     const text = fs.readFileSync(file, "utf8");
-    // Only the settings POST check and the validator may name them, and only to refuse a body.
-    if (/systemInstructions|summaryInstructions/.test(text)) assert.ok(file.endsWith("utils/validator.js"), file);
-    assert.doesNotMatch(text, /delete\s+\w+\.(systemInstructions|summaryInstructions)/, file);
+    // The validator names them to refuse a body; the Load Game route names them to drop them from a loaded save.
+    if (/systemInstructions|summaryInstructions/.test(text)) assert.ok(file.endsWith("utils/validator.js") || file.endsWith("routes/fullSave.js"), file);
   }
 });
 
