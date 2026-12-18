@@ -58,6 +58,17 @@ describe("useSettings", () => {
     await waitFor(() => expect(result.current.settings).toEqual({ ollamaModel: "m2", summaryModel: "" }));
     expect(api.post).not.toHaveBeenCalled();
   });
+  test("a failed save reloads the stored settings, even after two quick changes", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "m1", summaryModel: "m1", a: 1 });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(result.current.settings?.a).toBe(1));
+    const getsBefore = api.get.mock.calls.length;
+    api.post.mockRejectedValueOnce("x");
+    act(() => result.current.saveSettings({ ollamaModel: "m1", summaryModel: "m1", a: 2 }));
+    act(() => result.current.saveSettings({ ollamaModel: "m1", summaryModel: "m1", a: 3 }));
+    await waitFor(() => expect(api.get.mock.calls.length).toBe(getsBefore + 1));
+    await waitFor(() => expect(result.current.settings.a).toBe(1));
+  });
   test("a failed fetch leaves settings null", async () => {
     api.get.mockRejectedValue("x");
     const { result } = renderHook(() => useSettings());

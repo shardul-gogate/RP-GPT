@@ -29,10 +29,9 @@ export function useSettings(availableModels = []) {
   useEffect(() => { refetch(); }, [refetch]);
 
   const saveSettings = (newSettings) => {
-    const before = settings;
     setSettings(newSettings);
-    // A failed save puts the saved value back, so a control never shows a setting that was not stored (the toast says why).
-    api.post(ApiPaths.Api_Settings, newSettings).catch(() => setSettings(before));
+    // A failed save reloads what is stored, so a control never shows a setting that was not stored (the toast says why).
+    api.post(ApiPaths.Api_Settings, newSettings).catch(() => refetch());
   };
 
   return { settings, saveSettings, refetch };

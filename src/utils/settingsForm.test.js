@@ -7,6 +7,12 @@ test("the form starts from the stored settings, with defaults for what is absent
   expect(initialFields({ options: {} })).toMatchObject({ contextBudgetWords: "", minRecentTurns: "3", mentionTurns: "3", cutOrder: ["memory", "summary", "mentions"], worldUpdates: "manual", worldModel: "", recentShare: "0.6", summaryShare: "0.2" });
 });
 
+test("the genre limit counts characters, not UTF-16 units (60 emoji pass, 101 fail)", () => {
+  const f = initialFields(stored);
+  expect(validateFields({ ...f, genre: "😀".repeat(60) }).genre).toBeUndefined();
+  expect(validateFields({ ...f, genre: "😀".repeat(101) }).genre).toBeDefined();
+});
+
 test("validateFields checks each number against the backend's limits and the cut order", () => {
   const f = initialFields(stored);
   expect(validateFields(f)).toEqual({});
