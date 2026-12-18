@@ -169,7 +169,7 @@ All are CSS variables in `:root` of `src/App.css`. Names below are the built nam
 
 ### 12.2a Themes (built, V2-S13 stage 2)
 
-**Status: built** on `feature/v2-s13-themes`, in review. Exactly four themes; the mockups are in `docs/mockups/` on `feature/v2-s13-style-mockups`. The token table in 12.2 gives the V2-S12 names; the values are now per theme.
+**Status: built** on `feature/v2-s13-themes`, in review. Exactly four themes; the mockups are in [docs/mockups/](mockups/index.html). The token table in 12.2 gives the V2-S12 names; the values are now per theme.
 
 | Id | Name | Look | Where its values are |
 |---|---|---|---|
