@@ -249,3 +249,79 @@ test("Tab from the last control wraps to the first, and Shift+Tab the other way"
   fireEvent.keyDown(controls[0], { key: "Tab", shiftKey: true });
   expect(document.activeElement).toBe(controls[controls.length - 1]);
 });
+
+// ---- V2-S14: Player Character ----
+const tomas = { ...blankPlotPoint("character"), id: "pp_toma0001", name: "Tomas" }
+const hero = { ...mira, isPlayer: true }
+const asPlayer = "Player Character (the one you play)"
+
+test("a Player Character shows a Player badge on its card", () => {
+  open([hero, tomas])
+  const card = screen.getByLabelText("Character: Mira")
+  expect(within(card).getByText("Player")).toBeTruthy()
+  expect(within(screen.getByLabelText("Character: Tomas")).queryByText("Player")).toBeNull()
+})
+
+test("the checkbox sets isPlayer, unpins, and saves one complete item when nobody holds the flag (no question asked)", async () => {
+  open([{ ...mira, pinned: true }, tomas])
+  fireEvent.click(screen.getByLabelText("Edit Mira"))
+  fireEvent.click(screen.getByLabelText(asPlayer))
+  expect(screen.queryByRole("alertdialog")).toBeNull()
+  expect(screen.getByLabelText("Pinned").checked).toBe(false)
+  expect(screen.getByLabelText("Pinned").disabled).toBe(true)
+  expect(screen.getByText("Always in the prompt")).toBeTruthy()
+  await clickSave()
+  expect(savePlotPoint).toHaveBeenCalledWith(expect.objectContaining({ id: "pp_mira0001", isPlayer: true, pinned: false }))
+})
+
+test("turning it on while another Character holds it asks first; Cancel changes nothing, Confirm sets the draft", async () => {
+  open([hero, tomas])
+  fireEvent.click(screen.getByLabelText("Edit Tomas"))
+  fireEvent.click(screen.getByLabelText(asPlayer))
+  const ask = screen.getByRole("alertdialog")
+  expect(within(ask).getByText("Mira is the Player Character. Make Tomas the Player Character instead?")).toBeTruthy()
+  fireEvent.click(within(ask).getByText("Cancel"))
+  expect(screen.queryByRole("alertdialog")).toBeNull()
+  expect(screen.getByLabelText(asPlayer).checked).toBe(false)
+  expect(savePlotPoint).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByLabelText(asPlayer))
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByText("Make Player Character"))
+  expect(screen.getByLabelText(asPlayer).checked).toBe(true)
+  await clickSave()
+  expect(savePlotPoint).toHaveBeenCalledWith(expect.objectContaining({ id: "pp_toma0001", isPlayer: true, pinned: false }))
+})
+
+test("the question is answered with the keyboard: Escape declines", () => {
+  open([hero, tomas])
+  fireEvent.click(screen.getByLabelText("Edit Tomas"))
+  fireEvent.click(screen.getByLabelText(asPlayer))
+  expect(document.activeElement).toBe(screen.getByRole("alertdialog"))
+  fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" })
+  expect(screen.queryByRole("alertdialog")).toBeNull()
+  expect(screen.getByLabelText(asPlayer).checked).toBe(false)
+})
+
+test("turning it off is a plain update without the flag", async () => {
+  open([hero])
+  fireEvent.click(screen.getByLabelText("Edit Mira"))
+  expect(screen.getByLabelText(asPlayer).checked).toBe(true)
+  fireEvent.click(screen.getByLabelText(asPlayer))
+  expect(screen.getByLabelText("Pinned").disabled).toBe(false)
+  await clickSave()
+  expect(savePlotPoint).toHaveBeenCalledWith(expect.objectContaining({ id: "pp_mira0001", isPlayer: false }))
+})
+
+test("Locations and Story Bytes have no Player checkbox", () => {
+  open([mill, byte])
+  fireEvent.click(screen.getByLabelText("Edit Old Mill"))
+  expect(screen.queryByLabelText(asPlayer)).toBeNull()
+})
+
+test("the checkbox is reachable and toggles with the keyboard (Space) like the other checkboxes", () => {
+  open([mira])
+  fireEvent.click(screen.getByLabelText("Edit Mira"))
+  const box = screen.getByLabelText(asPlayer)
+  expect(box.tagName).toBe("INPUT")
+  expect(box.type).toBe("checkbox")
+  expect(box.tabIndex).not.toBe(-1)
+})

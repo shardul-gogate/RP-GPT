@@ -59,13 +59,15 @@ export const buildExtractionMessages = ({ plotpoints, gamestate, quests }, { pla
     const loc = byId.get(gamestate.currentLocationId);
     const present = gamestate.presentCharacterIds.map((id) => byId.get(id)).filter(Boolean);
     const text = `${playerText}\n${replyText}`;
-    const inScene = new Set([loc?.id, ...present.map((c) => c.id)]);
+    const player = alive.find((p) => p.type === "character" && p.isPlayer === true && !p.sample);
+    const inScene = new Set([loc?.id, player?.id, ...present.map((c) => c.id)]);
     const cards = alive.filter((p) => (p.type === "character" || p.type === "location") && !p.locked && !inScene.has(p.id) && mentioned(text, p)).slice(0, W.cardsMax);
     const live = quests.filter((q) => q.state === "Inactive" || q.state === "Active").slice(0, 5);
     const lines = [
         "SCENE",
         `Time: ${gamestate.timeOfDay || "unknown"}. Day: ${gamestate.day || "unknown"}. Year: ${gamestate.year || "unknown"}.`,
         `Location: ${loc ? `${loc.name} (id ${loc.id})` : "none"}`,
+        ...(player ? [`Player character (the one the player controls): ${player.name} (id ${player.id})`] : []),
         `Present characters: ${present.length ? present.map((c) => `${c.name} (id ${c.id})`).join(", ") : "none"}`,
         "Quests:",
         ...(live.length ? live.map((q) => `- ${q.name} (id ${q.id}, ${q.state})${q.locked ? " [locked]" : ""}${q.objectives.length ? ": " + q.objectives.map((o) => `${o.text} (id ${o.id}, ${o.state})`).join("; ") : ""}`) : ["- none"]),

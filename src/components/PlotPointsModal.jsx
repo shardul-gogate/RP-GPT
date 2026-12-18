@@ -6,6 +6,7 @@ import { TextField, TextArea, Select, Checkbox } from "./ui/Fields"
 import { Tabs, tabId } from "./ui/Tabs"
 import { useState } from "react"
 import ModalShell from "./ModalShell"
+import ConfirmDialog from "./ConfirmDialog"
 import ListField from "./ListField"
 import PinnedAliasFields from "./PinnedAliasFields"
 import { PlotPointLimits as L } from "../utils/constants"
@@ -98,6 +99,7 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
   return (
     <Card className="plot-point-card" badges={<>
         <Badge>{PlotPointTypeLabels[plotPoint.type]}</Badge>
+        {plotPoint.isPlayer && <Badge>Player</Badge>}
         {plotPoint.pinned && <Badge>Pinned</Badge>}
         {plotPoint.locked && <Badge>Locked</Badge>}
         {plotPoint.source === "ai" && <Badge tone="ai">AI</Badge>}
@@ -141,16 +143,21 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
 
 function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
   const [draft, setDraft] = useState(plotPoint)
+  const [askPlayer, setAskPlayer] = useState(false)
   const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }))
   const text = (key) => ({ value: draft[key], onChange: (e) => set(key)(e.target.value) })
   const isCharacter = draft.type === T.CHARACTER
   const isStoryByte = draft.type === T.STORY_BYTE
   const pinLimitReached = isCharacter && !draft.pinned && !canPin(plotPoints, draft.id)
   const valid = isStoryByte ? draft.plot.trim() !== "" : draft.name.trim() !== ""
+  const holder = isCharacter ? plotPoints.find((p) => p.type === T.CHARACTER && p.isPlayer === true && !p.archived && p.id !== draft.id) : null
+  const makePlayer = () => { setDraft((d) => ({ ...d, isPlayer: true, pinned: false })); setAskPlayer(false) }
+  const onPlayerChange = (on) => { if (!on) setDraft((d) => ({ ...d, isPlayer: false })); else if (holder) setAskPlayer(true); else makePlayer() }
   const locations = plotPoints.filter((p) => p.type === T.LOCATION && (!p.archived || p.id === draft.locationId))
   const characters = plotPoints.filter((p) => p.type === T.CHARACTER && !draft.characterIds?.includes(p.id) && !p.archived)
 
   return (
+    <>
     <form className="ui-card plot-point-card plot-point-form" aria-label={`Edit ${PlotPointTypeLabels[draft.type]}`}
       onSubmit={(e) => { e.preventDefault(); if (valid) onSave(draft) }}>
       {!isStoryByte && (
@@ -165,6 +172,8 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
           onPinnedChange={set("pinned")}
           pinLimitReached={pinLimitReached}
           pinnedCount={countPinned(plotPoints, draft.id)}
+          isPlayer={draft.isPlayer === true}
+          onPlayerChange={isCharacter ? onPlayerChange : undefined}
         />
       )}
       {isCharacter && (
@@ -222,5 +231,10 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
         <Button type="button" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
+    {askPlayer && holder && (
+      <ConfirmDialog message={`${holder.name} is the Player Character. Make ${draft.name.trim() || "this character"} the Player Character instead?`}
+        confirmLabel="Make Player Character" onConfirm={makePlayer} onCancel={() => setAskPlayer(false)} />
+    )}
+    </>
   )
 }

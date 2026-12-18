@@ -35,9 +35,15 @@ export function usePlotPoints({ onGameState, refetchGameState } = {}) {
   const savePlotPoint = (item) => {
     const existing = latest.current.find((p) => p.id === item.id);
     if (item.type === "character" && item.pinned && !item.archived && !canPin(latest.current, item.id)) return Promise.resolve(false);
-    return send([existing
+    const change = existing
       ? { file: "plotpoints", op: "update", target: item.id, baseRev: existing.rev, value: item }
-      : { file: "plotpoints", op: "create", value: item }]);
+      : { file: "plotpoints", op: "create", value: item };
+    // Making this Character the Player Character while another holds the flag: one group clears the old one and sets the new one (one undo).
+    const old = item.type === "character" && item.isPlayer === true && !item.archived
+      ? latest.current.find((p) => p.type === "character" && p.isPlayer === true && !p.archived && p.id !== item.id) : null;
+    if (!old) return send([change]);
+    const { isPlayer, ...cleared } = old;
+    return send([{ file: "plotpoints", op: "update", target: old.id, baseRev: old.rev, value: cleared }, change], { groupId: newGroupId() });
   };
 
   // Items are archived, never deleted. Archiving a Character also unpins it (the server does that).
