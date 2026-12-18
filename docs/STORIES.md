@@ -8,7 +8,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 
 **One story in flight at a time.**
 
-**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10 → V2-S11 → V2-S12**. V2-S10 is **deferred** (optional; it needs a real embedding model to test), and V2-S11 and V2-S12 do not depend on it. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
+**Version 2.** The V2 stories (§3) have ids `V2-Sn`. Their order is **V2-S1 → V2-S3 → V2-S4 → V2-S2a → V2-S2b → V2-S5 → V2-S6 → V2-S7 → V2-S8 → V2-S9 → V2-S10 → V2-S11 → V2-S12 → V2-S13**. V2-S10 is **deferred** (optional; it needs a real embedding model to test), and V2-S11, V2-S12 and V2-S13 do not depend on it. They branch from the epic branch `rpgpt-v2` as `feature/v2-sNN-short-name` (for example `feature/v2-s02a-turn-ids`), merge back into `rpgpt-v2` (squash), and never touch `main` before release. The design is in [V2_PLAN.md](V2_PLAN.md).
 
 **Branching (S1 to S7).** Each story worked on `feature/sNN-short-name`, branched from `main`, and merged by squash.
 
@@ -18,7 +18,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 3. `npm test` in `node/` passes too.
 4. Where the story touches the UI: manual check of its acceptance items in the browser with Ollama running.
 5. V2 stories also: AGENTS.md, the Architecture sections of AGENTS.md and both `constants.js` files are updated when paths, routes or file formats change. A story that changes a file format also rewrites the existing `live/` and `saved_games/` data once, done by the worker as part of the story, after copying the originals to `/tmp` as a backup (never into `node/data/`): no migration code in the server and no stray files in `node/data/`.
-6. Visual tests: V2-S11 added them; V2-S12 updates them. For a story that touches the UI, `npm run test:visual` passes against the baselines made by `npm run test:visual:update` on the same machine. The baseline folder (`e2e/__screenshots__/`, about 6 MB) is over the 3 MB limit, so it is git-ignored, not committed (decision recorded in V2-S11's ticket). Stories V2-S1 to V2-S10 had no visual gate.
+6. Visual tests: V2-S11 added them; V2-S12 and V2-S13 update them. For a story that touches the UI, `npm run test:visual` passes against the baselines made by `npm run test:visual:update` on the same machine. The baseline folder (`e2e/__screenshots__/`, about 6 MB) is over the 3 MB limit, so it is git-ignored, not committed (decision recorded in V2-S11's ticket). Stories V2-S1 to V2-S10 had no visual gate.
 
 **Each story must** include its own tests (S1 adds the first root test; later stories add tests for what they change), keep earlier stories working, and update its ticket in [TICKETS.md](TICKETS.md).
 
@@ -120,7 +120,7 @@ Housekeeping stories S1 to S7 (all done) were built in this order: **S1 → S4 �
 
 ## 3. Version 2 stories
 
-Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point there). Gates are those in §1, plus item 5 (and item 6 for V2-S11 and V2-S12). Sizes: M about a day, L several days. Functionality comes first and UI/UX polish last (owner ruling, 2026-12-16). The screens of V2-S3 to V2-S9 are plain, working, accessible-enough screens built in the existing modal system (`useSmallModal`, `useLargeModal`): they do what [V2_UI.md](V2_UI.md) (a draft design) says each screen must do, with no styling polish and no Storybook or Playwright dependency. V2-S11 designs and polishes the UI of everything built. Unless a story says otherwise, new backend files get a seed in `node/data/seed/` and an entry in the full-save file list.
+Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point there). Gates are those in §1, plus item 5 (and item 6 for V2-S11, V2-S12 and V2-S13). Sizes: M about a day, L several days. Functionality comes first and UI/UX polish last (owner ruling, 2026-12-16). The screens of V2-S3 to V2-S9 are plain, working, accessible-enough screens built in the existing modal system (`useSmallModal`, `useLargeModal`): they do what [V2_UI.md](V2_UI.md) (a draft design) says each screen must do, with no styling polish and no Storybook or Playwright dependency. V2-S11 designs and polishes the UI of everything built. Unless a story says otherwise, new backend files get a seed in `node/data/seed/` and an entry in the full-save file list.
 
 ### V2-S1: Foundations
 **Problem:** Hooks edit plot points and quests by array index. A failed write can leave a half-written file. Resource routes accept any body. `activeStream` in `node/routes/ollama.js` is one global, so Stop can end the wrong stream. Load Game copies files one by one, fails on a save that lacks a file, and can leave the live files mixed (B-002). The transcript is saved only on demand. The prompt is written to the console.
@@ -395,3 +395,28 @@ Design and decisions: [V2_PLAN.md](V2_PLAN.md) (section numbers below point ther
 - [ ] Gates in §1 pass
 
 **Depends on:** V2-S11 (and so every built story). V2-S10 is deferred and not needed.
+
+### V2-S13: Visual style exploration and theme
+**Problem:** V2-S12 built one neutral dark theme on shared tokens and components. The owner wants to see different looks before choosing one ("bake it with design components later in a new story; in that story, explore different styles using different mockups").
+
+**Scope:** Two parts, in this order. No behaviour change, no backend change, no new data, no new runtime dependency.
+1. **Mockups.** Build 3 to 4 clearly different styles (different palette, type, surface depth, corner and line treatment, and mood; not recolours of one another) as static HTML mockups: `docs/mockups/style-a.html`, `style-b.html`, `style-c.html` and optionally `style-d.html`. Each is one self-contained file (inline CSS, no network, no web fonts, no scripts needed) built on the V2-S12 token names and component shapes from [V2_UI.md](V2_UI.md) section 12. Each shows the key screens at desktop (1280 wide) and phone (375 wide) width: story view, world panel, review inbox, change log and Settings. An index (`docs/mockups/README.md`) lists the styles in one line each. The owner picks one style, or a mix, and says so in the ticket.
+2. **Apply.** The chosen style is applied by changing the `:root` tokens in `src/App.css` and the component styles in `src/components/ui/ui.css` only. No JSX behaviour changes (a markup change is allowed only where a style needs a wrapper element, and each is listed in the ticket). `contrast.test.js` and `designGuard.test.js` keep passing; new colour pairs are added to the contrast test.
+- **Theme by tokens:** the look is a set of token values, so another style can later be a second token set. A theme setting the owner can switch is **out of scope** unless the owner asks for it.
+- **Screenshots:** this is the story where `npm run test:visual` runs. Baselines are regenerated once with `npm run test:visual:update` after the style is applied, then the suite passes twice in a row.
+- **Not in this story:** new features, a theme switcher, new component props, images over 50 KB, web fonts.
+
+**Acceptance:**
+- [ ] 3 or 4 mockup files exist in `docs/mockups/`, each opens offline in a browser with no network request and no script error, and shows the five key screens at 1280 and 375 width (a `grep` finds no `http://` or `https://` in them, apart from `xmlns`)
+- [ ] The styles differ in palette, type and surface treatment; `docs/mockups/README.md` names each and states how
+- [ ] Every mockup text and background pair meets WCAG AA (4.5:1 for text), checked by a script or by the existing contrast helper, result in the ticket
+- [ ] The owner's pick (one style or a named mix) is recorded in the ticket before any code changes
+- [ ] The picked style is applied by changes in `src/App.css` `:root` and `src/components/ui/ui.css` only (the diff lists any other file, and each markup change)
+- [ ] `contrast.test.js` covers the new token pairs and the focus ring (AA); `designGuard.test.js` passes
+- [ ] No behaviour change: every existing root and `node/` test passes, none deleted, skipped or loosened
+- [ ] `npm run test:visual:update` then `npm run test:visual` pass twice in a row, and one deliberate token change fails it
+- [ ] `npm run build` and `npm run build-storybook` work; `package.json` `dependencies` is unchanged
+- [ ] [V2_UI.md](V2_UI.md) section 12 names the chosen style and its token values
+- [ ] Gates in §1 pass
+
+**Depends on:** V2-S12.

@@ -157,8 +157,9 @@ Chapter: `{ id, fromTurnId, toTurnId, text, updatedAt, source: "ai" | "user" | "
 | 11 | V2-S10 Optional semantic memory search | M | V2-S5 |
 | 12 | V2-S11 UI/UX design and screenshot tooling | L | all earlier stories (V2-S1 to V2-S10) |
 | 13 | V2-S12 UI/UX refresh and shared design system | L | V2-S11 |
+| 14 | V2-S13 Visual style exploration and theme | M | V2-S12 |
 
-V2-S11 comes after all features, and V2-S12 (owner request, 2026-12-18) refreshes the look and the shared components on top of it. Functionality is built first and the UI is designed and polished from the built features. V2-S3 and V2-S4 come right after V2-S1 so the owner gets hand-edit value early. Sizes: M about a day, L several days.
+V2-S11 comes after all features, and V2-S12 (owner request, 2026-12-18) refreshes the look and the shared components on top of it. Functionality is built first and the UI is designed and polished from the built features. V2-S3 and V2-S4 come right after V2-S1 so the owner gets hand-edit value early. V2-S13 (owner request, 2026-12-18) comes after V2-S12: it tries different visual styles as mockups on top of the V2-S12 tokens and components, then applies the one the owner picks. Sizes: M about a day, L several days.
 
 ## 9. Not in 2.0
 

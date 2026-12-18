@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 12 of 13** (V2-S10 is deferred, optional and not built). V2-S12 is merged locally into `rpgpt-v2` and `In review`. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S11 and V2-S12 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11, V2-S12.
+**V2 stories merged: 12 of 14** (V2-S10 is deferred, optional and not built). V2-S12 is merged locally into `rpgpt-v2` and `In review` (gate 4 open). Next story: V2-S13 (`Todo`), which starts after V2-S12 is `Done`. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S11 and V2-S12 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11, V2-S12, V2-S13.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -43,6 +43,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S10 | Optional semantic memory search | M | Deferred | | | | Optional; deferred (conductor, 2026-12-17): needs a real embedding model to test. V2-S11 does not depend on it |
 | V2-S11 | UI/UX design and screenshot tooling | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` after two independent reviews, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Last story by owner ruling (2026-12-16). Baselines are git-ignored (6 MB, over the 3 MB rule) and valid on one machine; make them with `npm run test:visual:update` |
 | V2-S12 | UI/UX refresh and shared design system | L | In review | 2026-12-18 | | 2026-12-18 | Built on `feature/v2-s12-ui-refresh` (from `rpgpt-v2` 3d90135), squash-merged locally into `rpgpt-v2`, not `Done`: gate 4 (browser check with real Ollama) was not run. One neutral dark theme; style variants are V2-S13. Report `/tmp/rpgpt-v2/s12-build-report.md`. Review r2 fixes: light checks only (clean npm ci, root tests, build, build-storybook, one break per fix). The screenshot suite was run in full while fixing (twice, baselines regenerated, git-ignored), then not run again as the owner ruled; it is not a gate for this round. After the merge the screenshot suite was not run (owner ruling 2026-12-18); the baselines are git-ignored, so a fresh machine needs `npm run test:visual:update` before `npm run test:visual`. Review r3 nit N1 fixed (`designGuard.test.js` pins the desktop saved-games list `max-height: 320px`; a break to 260px fails it). N2 (Delete wraps to a second line at 320 px) skipped: it fits and reads fine |
+| V2-S13 | Visual style exploration and theme | M | Todo | | | | Branch `feature/v2-s13-styles`. 3 to 4 HTML style mockups in `docs/mockups/`, the owner picks, then tokens and component styles only. The screenshot suite runs once at the end of this story |
 
 ## Story tickets
 
@@ -356,6 +357,22 @@ Notes: built on `feature/v2-s12-ui-refresh` from `rpgpt-v2` 3d90135; report `/tm
 - **Gates after review r1 (light, owner ruling; clean `npm ci`):** root 638 tests in 40 suites; `npm run build` compiled; `npm run build-storybook` completed; `npm run test:visual` 320 passed twice (155 stories, plus the story view at 320 x 568); baselines regenerated (`test:visual:update`) because the screens changed; 24 deliberate breaks for the new fixes, all caught (`/tmp/rpgpt-v2/s12-breaks-r1-all.log`). `node/` tests not run (no node file changed). Not run: gate 4, real phone, other browsers.
 - **Gates of the first build (superseded):** root 617 tests in 36 suites (523 before the new tests were added, 513 at V2-S11); `node/` tests not run, no node file changed; `npm run build` compiled; `npm run build-storybook` completed; `npm run test:visual` 310 passed twice in a row (155 stories, desktop 1280 x 800 and phone 375 x 667). A deliberate token change (`--accent`) made 169 of 310 fail and reverting it passed. Eight deliberate code breaks (Tabs arrows, Popover focus return, a hex in App.css, a native button in WorldPanel, the reduced-motion rule, the wrong id on Decline, the TopBar arrow wrap, aria-invalid) were each caught by a test. **Not run:** gate 4 (browser check with real Ollama), a clean `npm ci` of the final head, `node/` tests, real-phone check, other browsers.
 - **Deviations:** the static `Toast` component has no screen of its own (`ToastHost` gives it to every toast), and `List` is not used for plot points and quests (those are cards in a grid). Settings keeps its fieldsets, no Tabs. The world panel Edit button opens the Game state editor, not the editor of one item (review r1 N8: not built). The phone has a two-row bottom bar of icons, not Story, World, Game and More buttons. Icons are the existing FontAwesome set, not new SVG files. The Card type mark is an icon only. `window.confirm` calls are kept.
+
+### V2-S13: Visual style exploration and theme
+Depends on: V2-S12 · Branch: `feature/v2-s13-styles` · Spec: STORIES.md V2-S13
+- [ ] 3 or 4 mockup files in `docs/mockups/`, offline, five key screens at 1280 and 375 width, no `http(s)://` apart from `xmlns`
+- [ ] The styles differ in palette, type and surface treatment; `docs/mockups/README.md` names each
+- [ ] Every mockup text and background pair meets WCAG AA (result recorded here)
+- [ ] The owner's pick is recorded here before any code changes
+- [ ] The style is applied in `src/App.css` `:root` and `src/components/ui/ui.css` only (other files and markup changes listed here)
+- [ ] `contrast.test.js` covers the new pairs and the focus ring; `designGuard.test.js` passes
+- [ ] No behaviour change: every existing root and `node/` test passes, none deleted, skipped or loosened
+- [ ] `npm run test:visual:update`, then `npm run test:visual` twice in a row; one deliberate token change fails it
+- [ ] `npm run build` and `npm run build-storybook` work; `dependencies` unchanged
+- [ ] V2_UI.md section 12 names the chosen style and its token values
+- [ ] Gates in STORIES §1 pass
+
+Notes: owner request 2026-12-18. The look is a set of token values, so it can become a switchable theme later; a theme setting is out of scope unless the owner asks.
 
 ## Other tickets
 
