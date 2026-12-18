@@ -1,5 +1,5 @@
 import { buildContext, resolveContextSettings, defaultBudgetWords, estimateTokens, countWords, CONTINUE_LINE, SHORT_REPLY_RULE, BACKGROUND_LABEL } from "./context";
-import { ReplyLengthRules } from "./rules";
+import { ReplyLengthRules, buildRules } from "./rules";
 import { char, loc, byte, quest, T, chapter, gs, build, sec, sys, labels } from "./contextFixtures";
 
 describe("settings", () => {
@@ -46,14 +46,14 @@ describe("order and shape", () => {
     const tom = char("Tom", { aliases: ["Tommy"] });
     const mill = loc("Mill");
     const r = build({
-      settings: { systemInstructions: "RULES", replyLength: "short" },
+      settings: { replyLength: "short" },
       summary: [chapter("Hero begins", 0, 0)],
       turns: T(["go", "Tommy waits.", "I greet Tommy", "ok", "next"]),
       plotPoints: [mira, tom, mill, byte("Old secret")],
       gameState: gs({ day: "Monday", currentLocationId: mill.id, presentCharacterIds: [mira.id] }),
     });
     expect(r.sections.map((s) => s.key)).toEqual(["rules", "summary", "memory", "mentions", "scene", "recent", "replyLength", "input"]);
-    const marks = ["RULES", "Previous story summary:", "Earlier events:", "Mentioned characters and places:", "Scene:"].map((x) => sys(r).indexOf(x));
+    const marks = [buildRules({}).text, "Previous story summary:", "Earlier events:", "Mentioned characters and places:", "Scene:"].map((x) => sys(r).indexOf(x));
     expect(marks.every((v, i) => v >= 0 && (i === 0 || v > marks[i - 1]))).toBe(true);
     expect(r.messages[0].role).toBe("system");
     expect(r.messages.at(-1)).toEqual({ role: "user", content: `${SHORT_REPLY_RULE}\n\nnext` });
@@ -62,7 +62,7 @@ describe("order and shape", () => {
   });
   test("a single turn: one system message and the input", () => {
     const r = build({ turns: T(["only"]) });
-    expect(r.messages).toEqual([{ role: "system", content: "RULES" }, { role: "user", content: "only" }]);
+    expect(r.messages).toEqual([{ role: "system", content: buildRules({}).text }, { role: "user", content: "only" }]);
     expect(r.refused).toBeNull();
   });
   test("no turns: empty, nothing to send", () => {
@@ -80,16 +80,16 @@ describe("order and shape", () => {
   });
   test("the reply-length line is the start of the last user message, never in the system message, and normal adds nothing", () => {
     for (const [replyLength, rule] of Object.entries(ReplyLengthRules)) {
-      const m = build({ settings: { systemInstructions: "R", replyLength }, turns: T(["a", "b", "go"]) }).messages;
-      expect(m[0].content).toBe("R");
+      const m = build({ settings: { replyLength }, turns: T(["a", "b", "go"]) }).messages;
+      expect(m[0].content).toBe(buildRules({}).text);
       expect(m.at(-1)).toEqual({ role: "user", content: `${rule}\n\ngo` });
       expect(m.slice(1, -1).some((x) => x.content.includes(rule))).toBe(false);
     }
-    for (const replyLength of ["normal", undefined, "huge"]) expect(build({ settings: { systemInstructions: "R", replyLength }, turns: T(["go"]) }).messages.at(-1).content).toBe("go");
+    for (const replyLength of ["normal", undefined, "huge"]) expect(build({ settings: { replyLength }, turns: T(["go"]) }).messages.at(-1).content).toBe("go");
     expect(build({ settings: { replyLength: "short" }, turns: T(["a", "b"]) }).messages.at(-1).content).toBe(`${SHORT_REPLY_RULE}\n\n${CONTINUE_LINE}`);
   });
   test("changing the reply length leaves every message before the last one unchanged (cache)", () => {
-    const run = (replyLength) => build({ settings: { systemInstructions: "R", genre: "Noir", replyLength }, turns: T(["a", "b", "go"]) }).messages;
+    const run = (replyLength) => build({ settings: { genre: "Noir", replyLength }, turns: T(["a", "b", "go"]) }).messages;
     expect(run("very_long").slice(0, -1)).toEqual(run("very_short").slice(0, -1));
     expect(run("very_long").at(-1)).not.toEqual(run("very_short").at(-1));
   });
@@ -101,10 +101,10 @@ describe("order and shape", () => {
     expect(build({ settings: {}, turns: T(["go"]) }).sections.find((x) => x.key === "replyLength").text).toBe("");
     expect(r.budget.neverCutWords).toBeGreaterThan(build({ settings: {}, turns: T(["go"]) }).budget.neverCutWords);
   });
-  test("the Rules section lists its parts by label (Genre, Player perspective, Amendments)", () => {
+  test("the Rules section lists its parts by label (Common, Persona, Genre, Point of view, House rules)", () => {
     const rules = (settings) => build({ settings, turns: T(["go"]) }).sections.find((x) => x.key === "rules").included.map((i) => i.label);
-    expect(rules({ genre: "Noir", perspective: "first", systemInstructions: "A" })).toEqual(["Genre", "Player perspective", "Amendments"]);
-    expect(rules({ systemInstructions: "A" })).toEqual(["Amendments"]);
+    expect(rules({ genre: "Noir", perspective: "first", houseRules: "A" })).toEqual(["Common", "Persona", "Genre", "Point of view", "House rules"]);
+    expect(rules({})).toEqual(["Common", "Persona"]);
   });
   test("blank turns are left out of the history", () => {
     expect(build({ turns: T(["a", "  ", "go"]) }).messages.slice(1).map((m) => m.content)).toEqual(["a", "go"]);
@@ -207,10 +207,9 @@ describe("Mentions: whole words", () => {
     expect(sec(build({ turns: T(["we met Lady Mira", "ok", "go"]), plotPoints: [lady] }), "mentions").included).toHaveLength(1);
     expect(sec(build({ turns: T(["we met", "Lady", "Mira"]), plotPoints: [lady] }), "mentions").included).toEqual([]);
   });
-  test("with no rules, scene or layers there is no system message", () => {
+  test("with no scene or layers the system message holds only the Rules", () => {
     const r = buildContext({ settings: {}, turns: T(["go"]) });
-    expect(r.messages).toEqual([{ role: "user", content: "go" }]);
-    expect(build({ turns: T(["go"]) }).messages[0].role).toBe("system");
+    expect(r.messages).toEqual([{ role: "system", content: buildRules({}).text }, { role: "user", content: "go" }]);
   });
   test("a name of several words matches as a whole phrase", () => {
     expect(run("near the Old Mill today", [loc("Old Mill")])).toEqual(["Old Mill"]);

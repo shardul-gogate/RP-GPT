@@ -6,11 +6,12 @@ import { ContextLimits as L, GameStateLimits } from "./constants";
 import { QuestStateEnum } from "./enums";
 import { lastCoveredIndex, chapterTurns } from "./turns";
 import { buildRules, buildReplyLengthLine, SHORT_REPLY_RULE } from "./rules";
+import { Headings, PLAYER_LABEL } from "./instructions.mjs";
 
 // The hidden user line Continue sends when the player wrote nothing. It is never stored as a turn.
 export const CONTINUE_LINE = "Continue the story from where it left off.";
 // The Rules text is built by buildRules (rules.js, V2-S15); the short rule text lives there.
-export { SHORT_REPLY_RULE };
+export { SHORT_REPLY_RULE, Headings, PLAYER_LABEL };
 export const BACKGROUND_LABEL = "background, not in the scene";
 // A character card loses fields in this order under space pressure (V2_PLAN §4.2); Description goes last.
 export const CARD_DROP_ORDER = ["appearance", "skills", "age", "traits", "goal", "description"];
@@ -87,17 +88,15 @@ const card = (p, heading, level) => [heading, ...(p.type === "character" ? chara
 
 // ---- Layer text ----
 
-const summaryText = (items) => (items.length ? "Previous story summary:\n" + items.map((i) => i.text).join("\n\n") : "");
-const memoryText = (items) => (items.length ? "Earlier events:\n" + items.map((i) => `- ${i.text}`).join("\n") : "");
+const summaryText = (items) => (items.length ? Headings.summary + "\n" + items.map((i) => i.text).join("\n\n") : "");
+const memoryText = (items) => (items.length ? Headings.memory + "\n" + items.map((i) => `- ${i.text}`).join("\n") : "");
 const mentionsText = (items, level) =>
-  items.length ? "Mentioned characters and places:\n" + items.map((i) => card(i.pp, `${i.pp.name} (${BACKGROUND_LABEL})`, level)).join("\n\n") : "";
+  items.length ? Headings.mentions + "\n" + items.map((i) => card(i.pp, `${i.pp.name} (${BACKGROUND_LABEL})`, level)).join("\n\n") : "";
 
 const questText = (q) => {
   const objectives = (q.objectives ?? []).map((o) => `${o.text} - [${o.state}]`).join(", ");
   return [`Quest: ${q.name}`, q.description && `Description: ${q.description}`, objectives && `Objectives: ${objectives}`].filter(Boolean).join("\n");
 };
-
-export const PLAYER_LABEL = "Player character (the character the player controls)";
 
 const sceneText = (scene, level, playerLevel = 0) => {
   const { gameState: gs, location, player, present, quests } = scene;
@@ -107,10 +106,10 @@ const sceneText = (scene, level, playerLevel = 0) => {
     gs.year && `Year: ${gs.year}`,
     location && card(location, `Location: ${location.name}`, 0),
     player && `${PLAYER_LABEL}:\n` + card(player, player.name, playerLevel),
-    present.length > 0 && "Present characters:\n" + present.map((c) => card(c, c.name, level)).join("\n\n"),
-    quests.length > 0 && "Active quests:\n" + quests.map(questText).join("\n\n"),
+    present.length > 0 && Headings.present + "\n" + present.map((c) => card(c, c.name, level)).join("\n\n"),
+    quests.length > 0 && Headings.quests + "\n" + quests.map(questText).join("\n\n"),
   ].filter(Boolean);
-  return lines.length ? "Scene:\n" + lines.join("\n") : "";
+  return lines.length ? Headings.scene + "\n" + lines.join("\n") : "";
 };
 
 // ---- The builder ----

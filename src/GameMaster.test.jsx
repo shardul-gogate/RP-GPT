@@ -5,14 +5,14 @@ import api from "./utils/api";
 import toast from "react-hot-toast";
 import { blankPlotPoint } from "./utils/plotPoints";
 import { CONTINUE_LINE, SHORT_REPLY_RULE } from "./utils/context";
-import { ReplyLengthRules } from "./utils/rules";
+import { ReplyLengthRules, buildRules } from "./utils/rules";
 
 jest.mock("./utils/api", () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(), postRaw: jest.fn(), postStream: jest.fn() },
 }));
 
-const settings = { ollamaModel: "m", summaryModel: "m", systemInstructions: "", summaryInstructions: "", options: {} };
+const settings = { ollamaModel: "m", summaryModel: "m", options: {} };
 
 const T0 = "2026-12-16T10:00:00.000Z";
 const mkTurn = (n, text, role = "user", extra = {}) => ({ id: `t_old0000${n}`, role, text, createdAt: T0, updatedAt: T0, ...extra });
@@ -340,7 +340,7 @@ describe("turns (V2-S2a)", () => {
       onChunk(JSON.stringify({ done: true }) + "\n");
     });
   };
-  const sys = { role: "system", content: "Scene:\nTime: Old time\nDay: Old day" };
+  const sys = { role: "system", content: buildRules({}).text + "\n\nScene:\nTime: Old time\nDay: Old day" };
   const sent = (n = 0) => api.postStream.mock.calls[n][1].messages;
   const edit = async (text, newText) => {
     fireEvent.click(screen.getByText(text));
@@ -396,7 +396,7 @@ describe("turns (V2-S2a)", () => {
   });
 
   test("with replyLength short, the rule is the start of the last user message, not in the system message; model and options are sent", async () => {
-    server[ApiPaths.Api_Settings] = { ...settings, systemInstructions: "RULES", replyLength: "short", options: { num_ctx: 5000 } };
+    server[ApiPaths.Api_Settings] = { ...settings, replyLength: "short", options: { num_ctx: 5000 } };
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
@@ -405,14 +405,14 @@ describe("turns (V2-S2a)", () => {
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     const payload = api.postStream.mock.calls[0][1];
     expect(payload.messages[0].role).toBe("system");
-    expect(payload.messages[0].content.startsWith("RULES")).toBe(true);
+    expect(payload.messages[0].content.startsWith(buildRules({}).text)).toBe(true);
     expect(payload.messages.at(-1)).toEqual({ role: "user", content: `${SHORT_REPLY_RULE}\n\ngo` });
     expect(payload.messages.slice(0, -1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
     expect(payload).toMatchObject({ model: "m", options: { num_ctx: 5000 } });
   });
 
   test("the Reply length control beside the input saves at once, shows the stored value, and the next request uses it", async () => {
-    server[ApiPaths.Api_Settings] = { ...settings, systemInstructions: "RULES", replyLength: "long" };
+    server[ApiPaths.Api_Settings] = { ...settings, replyLength: "long" };
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
@@ -420,7 +420,7 @@ describe("turns (V2-S2a)", () => {
     expect(select.value).toBe("long");
     api.post.mockClear();
     fireEvent.change(select, { target: { value: "very_short" } });
-    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, expect.objectContaining({ replyLength: "very_short", systemInstructions: "RULES" }));
+    expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, expect.objectContaining({ replyLength: "very_short" }));
     expect(screen.getByLabelText("Reply length").value).toBe("very_short");
     const input = screen.getByPlaceholderText(/Describe your action/);
     fireEvent.change(input, { target: { value: "go" } });
@@ -651,7 +651,7 @@ describe("context builder (V2-S5)", () => {
   const four = () => prog(mkTurn(1, "u1"), mkTurn(2, "a1", "assistant"), mkTurn(3, "u2"), mkTurn(4, "a2", "assistant"));
   const click = (title) => fireEvent.click(screen.getByTitle(title));
   const progressPosts = () => api.post.mock.calls.filter(([url]) => url === ApiPaths.Api_Progress);
-  const tooBig = { ...settings, systemInstructions: Array(400).fill("rule").join(" "), contextBudgetWords: 300 };
+  const tooBig = { ...settings, contextBudgetWords: 200 };
   const finishReply = () => api.postStream.mockImplementation(async (_u, _p, onChunk) => {
     onChunk(JSON.stringify({ message: { role: "assistant", content: "ok" } }) + "\n");
     onChunk(JSON.stringify({ done: true }) + "\n");
@@ -704,7 +704,7 @@ describe("context builder (V2-S5)", () => {
     for (const name of ["Rules", "Summary", "Memory", "Mentions", "Scene", "Recent story", "Player's input"]) expect(dialog.querySelector(`section[aria-label="${name}"]`)).not.toBeNull();
     expect(dialog.textContent).toContain("my draft");
     expect(screen.getByRole("alert").textContent).toMatch(/Cannot send/);
-    expect(dialog.textContent).toMatch(/of 300 words/);
+    expect(dialog.textContent).toMatch(/of 200 words/);
     expect(dialog.textContent).toMatch(/tokens \(num_ctx\)/);
     expect(api.postStream).not.toHaveBeenCalled();
     expect(api.get.mock.calls.length + api.post.mock.calls.length).toBe(calls);
@@ -724,7 +724,7 @@ describe("context builder (V2-S5)", () => {
   });
 
   test("the prompt preview warns, in a status, when the estimate is above num_ctx", async () => {
-    server[ApiPaths.Api_Settings] = { ...settings, options: { num_ctx: 8 }, contextBudgetWords: 200000, systemInstructions: Array(60).fill("rule").join(" ") };
+    server[ApiPaths.Api_Settings] = { ...settings, options: { num_ctx: 8 }, contextBudgetWords: 200000 };
     render(<GameMaster />);
     await screen.findByText(/a2/);
     fireEvent.click(screen.getByTitle("Prompt preview"));

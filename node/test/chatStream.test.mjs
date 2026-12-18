@@ -216,8 +216,3 @@ test("a normal completion is not aborted by the disconnect hook (N1)", { timeout
   await new Promise((r2) => setTimeout(r2, 100));
   assert.equal(s.aborted, false);
 });
-
-test("the seed rules do not say 'exactly one paragraph', which conflicts with short (N5)", () => {
-  const seed = JSON.parse(fs.readFileSync(`${SeedDir}/ollamasettings.json`, "utf8"));
-  assert.ok(!/exactly one paragraph/i.test(seed.systemInstructions));
-});

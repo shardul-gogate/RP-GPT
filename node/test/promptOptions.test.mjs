@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PromptLimits } from "../utils/constants.js";
+import { LiveDir, DataDir, SeedDir } from "./helpers.mjs";
 import { buildExtractionMessages } from "../utils/worldExtract.js";
 
 let app;
@@ -64,10 +65,78 @@ test("perspective accepts blank, first, second and third only", async () => {
   }
 });
 
-test("systemInstructions is saved and read back unchanged", async () => {
-  const text = "Line one\n\n  keep   spaces \nAlways write in third person present tense.\n";
-  assert.equal((await post({ systemInstructions: text })).status, 200);
-  assert.equal((await app.call("GET", "/api/settings")).body.data.systemInstructions, text);
+test("persona accepts game_master and storyteller only; absent is fine, blank and other values get a 400", async () => {
+  for (const persona of PromptLimits.personas) assert.equal((await post({ persona })).status, 200, persona);
+  assert.equal((await post({})).status, 200);
+  for (const persona of ["", "Storyteller", "wizard", null, 1, ["storyteller"], {}, "constructor", "__proto__"]) {
+    const r = await post({ persona });
+    assert.equal(r.status, 400, JSON.stringify(persona));
+    assert.match(r.body.message, /persona/);
+  }
+});
+
+test("houseRules: 1000 characters pass, 1001 fail, new lines pass, an untrimmed value is saved as sent", async () => {
+  assert.equal((await post({ houseRules: "h".repeat(1000) })).status, 200);
+  assert.equal((await post({ houseRules: "h".repeat(1001) })).status, 400);
+  assert.equal((await post({ houseRules: "😀".repeat(1000) })).status, 200);
+  assert.equal((await post({ houseRules: "😀".repeat(1001) })).status, 400);
+  assert.equal((await post({ houseRules: "  one\ntwo\n\nthree  " })).status, 200);
+  assert.equal((await app.call("GET", "/api/settings")).body.data.houseRules, "  one\ntwo\n\nthree  ");
+  assert.equal((await post({ houseRules: "" })).status, 200);
+  assert.equal((await post({ houseRules: "  " + "h".repeat(1000) + "  " })).status, 200);
+});
+
+test("houseRules: hostile input is rejected", async () => {
+  const bad = ["a\tb", "a\rb", "a\r\nb", "a\u0000b", "a\u001b[31mb", "a\u200bb", "a\u2028b", "a\u2029b", "a\u202eb", "a\u00a0b", "a\u3000b", "a\ud800b", "a\u007fb", 5, null, ["x"], {}];
+  for (const houseRules of bad) {
+    const r = await post({ houseRules });
+    assert.equal(r.status, 400, JSON.stringify(houseRules));
+    assert.match(r.body.message, /houseRules/);
+  }
+});
+
+test("a POST that still has systemInstructions or summaryInstructions gets a 400 naming the field", async () => {
+  for (const field of ["systemInstructions", "summaryInstructions"]) {
+    for (const value of ["text", "", null, 5]) {
+      const r = await post({ [field]: value });
+      assert.equal(r.status, 400, `${field} ${JSON.stringify(value)}`);
+      assert.match(r.body.message, new RegExp(`'${field}' was removed in V2-S16`));
+    }
+  }
+  assert.equal((await post({ persona: "storyteller", systemInstructions: "x" })).status, 400);
+  assert.equal((await post({ persona: "storyteller" })).status, 200);
+  assert.ok(!("systemInstructions" in (await app.call("GET", "/api/settings")).body.data));
+});
+
+test("an old save that still holds the two fields loads without an error and is copied as it is", async () => {
+  const live = path.join(LiveDir, "ollamasettings.json");
+  const old = { ...JSON.parse(fs.readFileSync(live, "utf8")), systemInstructions: "OLD", summaryInstructions: "OLD2" };
+  fs.mkdirSync(path.join(DataDir, "saved_games", "oldsave"), { recursive: true });
+  for (const file of fs.readdirSync(LiveDir)) fs.copyFileSync(path.join(LiveDir, file), path.join(DataDir, "saved_games", "oldsave", file));
+  fs.writeFileSync(path.join(DataDir, "saved_games", "oldsave", "ollamasettings.json"), JSON.stringify(old));
+  const r = await app.call("POST", "/api/loadgame", { gameName: "oldsave" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const data = (await app.call("GET", "/api/settings")).body.data;
+  assert.equal(data.systemInstructions, "OLD");
+  // The form drops the two fields from what it posts, so the next save works.
+  const { systemInstructions: _a, summaryInstructions: _b, ...clean } = data;
+  assert.equal((await app.call("POST", "/api/settings", clean)).status, 200);
+});
+
+test("the seed has persona game_master and neither removed field", () => {
+  const seed = JSON.parse(fs.readFileSync(path.join(SeedDir, "ollamasettings.json"), "utf8"));
+  assert.equal(seed.persona, "game_master");
+  assert.ok(!("systemInstructions" in seed) && !("summaryInstructions" in seed));
+});
+
+test("no server code outside exec/ removes or rewrites the two removed fields", () => {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name === "test" || e.name === "data" ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const file of walk(path.join(repoRoot, "node")).filter((p) => p.endsWith(".js") || p.endsWith(".mjs"))) {
+    const text = fs.readFileSync(file, "utf8");
+    // Only the settings POST check and the validator may name them, and only to refuse a body.
+    if (/systemInstructions|summaryInstructions/.test(text)) assert.ok(file.endsWith("utils/validator.js"), file);
+    assert.doesNotMatch(text, /delete\s+\w+\.(systemInstructions|summaryInstructions)/, file);
+  }
 });
 
 test("the extraction prompt has the perspective line for first and second person only", () => {

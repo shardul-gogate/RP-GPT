@@ -1,5 +1,5 @@
 import { ContextLimits as L, WorldLimits as W, SummaryLimits as S, PromptLimits as P } from "./constants";
-import { BadGenreChars } from "./rules";
+import { BadGenreChars, houseRulesError, resolvePersona } from "./rules";
 import { resolveContextSettings } from "./context";
 import { resolveSummarySettings } from "./summary";
 
@@ -7,6 +7,7 @@ import { resolveSummarySettings } from "./summary";
 export const ReplyLengths = P.replyLengths;
 export const ReplyLengthLabels = { very_short: "Very short", short: "Short", normal: "Normal (adds no rule)", long: "Long", very_long: "Very long" };
 export const PerspectiveLabels = { "": "Not set (adds no rule)", first: "First person", second: "Second person", third: "Third person" };
+export const PersonaLabels = { game_master: "Game master", storyteller: "Storyteller" };
 export const WorldUpdateLabels = { off: "Off", manual: "Manual (Update world button)", review: "Review (after every reply)" };
 export const LayerLabels = { memory: "Memory", summary: "Summary", mentions: "Mentions" };
 
@@ -15,6 +16,8 @@ export const initialFields = (settings) => {
   const r = resolveContextSettings(settings);
   const shares = resolveSummarySettings(settings);
   return {
+    persona: resolvePersona(settings.persona),
+    houseRules: typeof settings.houseRules === "string" ? settings.houseRules : "",
     genre: typeof settings.genre === "string" ? settings.genre : "",
     perspective: P.perspectives.includes(settings.perspective) ? settings.perspective : "",
     // Blank means "the default" (a share of num_ctx); a stored value is shown as it is.
@@ -47,6 +50,7 @@ export const validateFields = (f) => {
   if (fraction(f.summaryShare, S.summaryShareMin, S.summaryShareMax) === null) errors.summaryShare = `Use a number from ${S.summaryShareMin} to ${S.summaryShareMax}.`;
   if (BadGenreChars.test(f.genre)) errors.genre = "Use one line of plain text, with no tabs, new lines or invisible characters.";
   else if ([...f.genre.trim()].length > P.genreMax) errors.genre = `At most ${P.genreMax} characters.`;
+  if (houseRulesError(f.houseRules)) errors.houseRules = houseRulesError(f.houseRules);
   if (f.worldModel.length > W.modelMax) errors.worldModel = `At most ${W.modelMax} characters.`;
   return errors;
 };
@@ -54,6 +58,7 @@ export const validateFields = (f) => {
 // The settings fields to save. A blank budget is left out (the default applies); a blank worldModel is saved as "" (the story model).
 export const toSettingsFields = (f) => {
   const out = {
+    persona: f.persona,
     perspective: f.perspective,
     minRecentTurns: Number(f.minRecentTurns),
     mentionTurns: Number(f.mentionTurns),
@@ -63,8 +68,9 @@ export const toSettingsFields = (f) => {
     recentShare: Number(f.recentShare),
     summaryShare: Number(f.summaryShare),
   };
-  // A blank genre is left out (unset); the modal removes a stored one.
+  // A blank genre or blank house rules are left out (unset); the modal removes a stored one.
   if (f.genre.trim() !== "") out.genre = f.genre.trim();
+  if (f.houseRules.trim() !== "") out.houseRules = f.houseRules.trim();
   if (f.contextBudgetWords.trim() !== "") out.contextBudgetWords = Number(f.contextBudgetWords);
   return out;
 };

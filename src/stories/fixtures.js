@@ -71,20 +71,17 @@ export const summaryStale = { ...summaryPending, status: "stale" };
 export const summaryMerge = { kind: "merge", status: "pending", members: [sumProp({ kinds: ["summary_merge"] })], from: 1, to: 2, text: "Mira reached the Gilded Boar, where Bram told her that her brother went to the Old Mill and has not returned." };
 
 export const settings = {
-  ollamaModel: "mistral-small3.2:latest", summaryModel: "llama3.1:latest", worldModel: "", worldUpdates: "manual", replyLength: "normal",
+  ollamaModel: "mistral-small3.2:latest", summaryModel: "llama3.1:latest", worldModel: "", worldUpdates: "manual", replyLength: "normal", persona: "game_master",
   minRecentTurns: 3, mentionTurns: 3, cutOrder: ["memory", "summary", "mentions"], recentShare: 0.6, summaryShare: 0.2,
-  systemInstructions: "You are an AI that provides text-based roleplaying adventure game content.\n- Write a response that advances the plot.\n- Always write in third person present tense.",
-  summaryInstructions: "You summarize long text into one small paragraph.",
   options: { temperature: 0.82, top_p: 0.92, num_predict: 512, repeat_penalty: 1.12, num_ctx: 12288, top_k: 39, repeat_last_n: 8192 },
 };
 export const models = [{ model: "mistral-small3.2:latest" }, { model: "llama3.1:latest" }, { model: "qwen2.5:7b" }];
 
 // prompt previews: the real context builder on static data
-const words = (n) => Array(n).fill("word").join(" ");
 const history = [...turns, { id: "t_00000004", role: "user", text: "I thank Bram and head for the Old Mill.", createdAt: T0, updatedAt: T0 }];
 export const contextIncluded = buildContext({ settings, summary: chapters.slice(0, 1), turns: history, plotPoints, gameState, quests });
 export const contextCut = buildContext({ settings: { ...settings, contextBudgetWords: 200, options: { ...settings.options, num_ctx: 4096 } }, summary: chapters, turns: [...longTurns, turn(14, "user", "I draw my bow.")], plotPoints, gameState, quests });
-export const contextRefused = buildContext({ settings: { ...settings, contextBudgetWords: 200, systemInstructions: words(400) }, turns: history, plotPoints, gameState, quests });
+export const contextRefused = buildContext({ settings: { ...settings, contextBudgetWords: 200 }, turns: history, plotPoints, gameState, quests });
 export const contextWarning = buildContext({ settings: { ...settings, contextBudgetWords: 600, options: { ...settings.options, num_ctx: 100 } }, turns: [...longTurns, turn(14, "user", "I draw my bow.")], plotPoints, gameState, quests });
 export const contextEmpty = buildContext({ settings, turns: [], plotPoints, gameState, quests });
 

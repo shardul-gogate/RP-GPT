@@ -98,11 +98,11 @@ export default function register(app, { client, timeoutMs = RunTimeoutMs, ollama
             if (kind === "draft") {
                 const bad = checkRange({ turnIds: body.turnIds, fromTurnId: body.fromTurnId, toTurnId: body.toTurnId, chapters, minRecent });
                 if (bad) return fail(res, 409, bad.message, "stale");
-                messages = buildDraftMessages(settings, chapters, body.turns);
+                messages = buildDraftMessages(chapters, body.turns);
             } else {
                 run = pickMergeRun(chapters);
                 if (!run) return fail(res, 409, "There are not enough old chapters to merge.", "nothing_to_merge");
-                messages = buildMergeMessages(settings, run);
+                messages = buildMergeMessages(run);
                 parse = parseMergeText(run);
             }
             res.on("close", () => { if (!res.writableFinished) cancel(handle); });

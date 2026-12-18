@@ -1,6 +1,7 @@
 // V2-S14: the Player Character's card in the Scene layer.
 import { CARD_DROP_ORDER, PLAYER_LABEL } from "./context";
-import { char, loc, byte, quest, T, gs, build, sec, sys, labels } from "./contextFixtures";
+import { buildRules } from "./rules";
+import { char, loc, byte, quest, extra, T, gs, build, sec, sys, labels } from "./contextFixtures";
 
 const full = (name, o = {}) => char(name, { age: "30", skills: ["archery"], traits: ["brave"], appearance: "tall", goal: "find the road", description: "a ranger", ...o });
 const player = (o = {}) => full("Hero", { isPlayer: true, ...o });
@@ -66,8 +67,8 @@ test("under a small budget the present characters lose fields first and the Play
   const hero = player({ appearance: w(250, "happ"), skills: ["hskill"] });
   const mira = full("Mira", { appearance: w(250, "mapp"), skills: ["mskill"] });
   const base = { turns, plotPoints: [hero, mira], gameState: gs({ presentCharacterIds: [mira.id] }) };
-  const size = (plotPoints) => build({ ...base, plotPoints, settings: { systemInstructions: w(250, "r"), contextBudgetWords: 100000 } }).budget.totalWords;
-  const at = (plotPoints, budget) => build({ ...base, plotPoints, settings: { systemInstructions: w(250, "r"), contextBudgetWords: budget } });
+  const size = (plotPoints) => build({ ...base, plotPoints, settings: { ...extra(250), contextBudgetWords: 100000 } }).budget.totalWords;
+  const at = (plotPoints, budget) => build({ ...base, plotPoints, settings: { ...extra(250), contextBudgetWords: budget } });
   // One word under the full size: Mira's Appearance goes first, the Player Character keeps everything.
   const r = at([hero, mira], size([hero, mira]) - 1);
   expect(sceneOf(r)).not.toContain("mapp");
@@ -86,10 +87,10 @@ test("under a small budget the present characters lose fields first and the Play
 
 test("the never-cut floor includes the card, and a budget it alone exceeds refuses the send", () => {
   const hero = player({ description: w(300, "w") });
-  const r = build({ turns, plotPoints: [hero], gameState: gs(), settings: { systemInstructions: "R", contextBudgetWords: 200 } });
+  const r = build({ turns, plotPoints: [hero], gameState: gs(), settings: { contextBudgetWords: 200 } });
   expect(r.refused).toMatch(/^Cannot send: /);
   expect(r.budget.neverCutWords).toBeGreaterThan(300);
-  expect(build({ turns, plotPoints: [player()], gameState: gs(), settings: { systemInstructions: "R", contextBudgetWords: 200 } }).refused).toBeNull();
+  expect(build({ turns, plotPoints: [player()], gameState: gs(), settings: { contextBudgetWords: 300 } }).refused).toBeNull();
 });
 
 test("Memory selection does not change because of the flag", () => {
@@ -104,7 +105,7 @@ test("with no Player Character, a card for the same inputs is the plain present-
   const mill = loc("Mill", { ambience: "creaky" });
   const r = build({ turns: T(["Hi", "Hello", "Look"]), plotPoints: [mill, mira], gameState: gs({ timeOfDay: "Dusk", currentLocationId: mill.id, presentCharacterIds: [mira.id] }), quests: [quest("Q1")] });
   expect(r.messages).toEqual([
-    { role: "system", content: "RULES\n\nScene:\nTime: Dusk\nLocation: Mill\nAmbience: creaky\nPresent characters:\nMira\nAge: 30\nGoal: g\nActive quests:\nQuest: Q1" },
+    { role: "system", content: buildRules({}).text + "\n\nScene:\nTime: Dusk\nLocation: Mill\nAmbience: creaky\nPresent characters:\nMira\nAge: 30\nGoal: g\nActive quests:\nQuest: Q1" },
     { role: "user", content: "Hi" },
     { role: "assistant", content: "Hello" },
     { role: "user", content: "Look" },
