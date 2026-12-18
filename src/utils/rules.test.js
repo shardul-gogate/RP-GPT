@@ -1,5 +1,5 @@
 import { buildRules, buildReplyLengthLine, cleanGenre, cleanHouseRules, resolvePersona, SHORT_REPLY_RULE, ReplyLengthRules, PerspectiveRules } from "./rules";
-import { COMMON_RULES, PersonaRules, GenreRule } from "./instructions.mjs";
+import { COMMON_RULES, PersonaRules, GenreRule, SUMMARY_RULES, MERGE_RULES } from "./instructions.mjs";
 import { buildContext } from "./context";
 import { initialFields, validateFields, toSettingsFields, numPredictHint, ReplyLengths } from "./settingsForm";
 import { PromptLimits } from "./constants";
@@ -14,6 +14,14 @@ describe("buildRules", () => {
     expect(buildRules({}).text).toMatchSnapshot("default");
     expect(buildRules({ persona: "game_master" }).text).toMatchSnapshot("game_master");
     expect(buildRules({ persona: "storyteller" }).text).toMatchSnapshot("storyteller");
+  });
+
+  // Review r2 N-1, N-2: pin the point-of-view and the summary and merge wording.
+  test("snapshot of the second and third person output and of the summary and merge rules", () => {
+    expect(buildRules({ perspective: "second" }).text).toMatchSnapshot("second");
+    expect(buildRules({ perspective: "third" }).text).toMatchSnapshot("third");
+    expect(SUMMARY_RULES).toMatchSnapshot("summary_rules");
+    expect(MERGE_RULES).toMatchSnapshot("merge_rules");
   });
 
   test("with no genre, no point of view and no house rules the text is exactly Common, a blank line and Persona", () => {

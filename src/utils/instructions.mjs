@@ -31,7 +31,7 @@ export const COMMON_RULES =
 
 export const PersonaRules = {
   game_master: "Run the world like a fair game master. Describe what the player can see and hear. Have characters act on their own goals. Show clear results of actions, good or bad.",
-  storyteller: "Write like a novel: flowing prose, mood, senses and inner thought. Let scenes breathe, and move time on when nothing is happening.",
+  storyteller: "Write like a novel: flowing prose, mood, senses and the inner thoughts of the other characters. Let scenes breathe, and move time on when nothing is happening.",
 };
 
 export const GenreRule = (genre) => `The genre of the story is: ${genre}.`;
