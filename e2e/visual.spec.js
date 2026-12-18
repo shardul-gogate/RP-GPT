@@ -47,7 +47,7 @@ test.describe("stories", () => {
 });
 
 // V2-S13: the other three themes get a reduced set (the default, Storybook, has every story above). The toolbar global is set in the URL.
-const THEME_STORIES = ["screens-story-view--filled", "screens-story-view--with-proposals-and-chips", "screens-review-inbox--pending", "screens-settings--valid", "screens-plot-points--filled", "screens-plot-points--edit-character"];
+const THEME_STORIES = ["screens-story-view--filled", "screens-story-view--with-proposals-and-chips", "screens-story-view--player-character-and-reply-length", "screens-review-inbox--pending", "screens-settings--valid", "screens-plot-points--filled", "screens-plot-points--edit-character"];
 const OTHER_THEMES = ["tavern", "hud", "terminal"];
 test.describe("themes", () => {
   test.skip(browserMissing, "Chromium is not installed. Run `npx playwright install chromium`, then `npm run test:visual:update` to make the baselines.");
