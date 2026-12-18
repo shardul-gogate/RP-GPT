@@ -43,7 +43,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S10 | Optional semantic memory search | M | Deferred | | | | Optional; deferred (conductor, 2026-12-17): needs a real embedding model to test. V2-S11 does not depend on it |
 | V2-S11 | UI/UX design and screenshot tooling | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` after two independent reviews, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Last story by owner ruling (2026-12-16). Baselines are git-ignored (6 MB, over the 3 MB rule) and valid on one machine; make them with `npm run test:visual:update` |
 | V2-S12 | UI/UX refresh and shared design system | L | In review | 2026-12-18 | | 2026-12-18 | Built on `feature/v2-s12-ui-refresh` (from `rpgpt-v2` 3d90135), squash-merged locally into `rpgpt-v2`, not `Done`: gate 4 (browser check with real Ollama) was not run. One neutral dark theme; style variants are V2-S13. Report `/tmp/rpgpt-v2/s12-build-report.md`. Review r2 fixes: light checks only (clean npm ci, root tests, build, build-storybook, one break per fix). The screenshot suite was run in full while fixing (twice, baselines regenerated, git-ignored), then not run again as the owner ruled; it is not a gate for this round. After the merge the screenshot suite was not run (owner ruling 2026-12-18); the baselines are git-ignored, so a fresh machine needs `npm run test:visual:update` before `npm run test:visual`. Review r3 nit N1 fixed (`designGuard.test.js` pins the desktop saved-games list `max-height: 320px`; a break to 260px fails it). N2 (Delete wraps to a second line at 320 px) skipped: it fits and reads fine |
-| V2-S14 | Player Character | M | Todo | | | | Branch `feature/v2-s14-player-character`. Optional `isPlayer` on one Character; its card is always in Scene; the AI cannot set it. Owner request 2026-12-18. The screenshot suite is not run (owner ruling 2026-12-18) |
+| V2-S14 | Player Character | M | In review | | | | Branch `feature/v2-s14-player-character`. Optional `isPlayer` on one Character; its card is always in Scene; the AI cannot set it. Owner request 2026-12-18. The screenshot suite is not run (owner ruling 2026-12-18). Built; see the V2-S14 section for gates and unrun checks |
 | V2-S15 | System prompt builder | M | Todo | | | | Branch `feature/v2-s15-prompt-builder`. Rules built from options (reply length x5, genre, perspective) plus the typed text as amendments; one pure function. Owner request 2026-12-18. The screenshot suite is not run (owner ruling 2026-12-18) |
 | V2-S13 | Visual themes (four styles, Storybook by default) | L | Todo | | | | Last story. Branches: stage 1 `feature/v2-s13-style-mockups` (80dc137, built, not merged), stage 2 `feature/v2-s13-themes`. Four themes (Tavern, HUD, Storybook, Terminal), default Storybook (the V2-S12 look is replaced), picker in Settings, saved in settings. The screenshot suite runs once at the end of this story |
 
@@ -362,23 +362,29 @@ Notes: built on `feature/v2-s12-ui-refresh` from `rpgpt-v2` 3d90135; report `/tm
 
 ### V2-S14: Player Character
 Depends on: V2-S3, V2-S5, V2-S6, V2-S7, V2-S12 · Branch: `feature/v2-s14-player-character` (from `rpgpt-v2`) · Spec: STORIES.md V2-S14
-- [ ] Validator: two Player Characters, a non-Character, an archived, sample or pinned Player Character and a non-boolean are rejected; no `isPlayer` is accepted unchanged
-- [ ] The pinned limit of 3 does not count the Player Character
-- [ ] Switching is one `/api/changes` group (clear the old, set the new and unpin it); stale `baseRev` writes neither; one Undo restores both
-- [ ] An undo that would create two Player Characters is refused and writes nothing
-- [ ] Archiving the Player Character clears the flag in the same change
-- [ ] Extraction drops and lists `isPlayer` on create or update; no AI proposal sets or clears it
-- [ ] Scene holds the Player Character's full card, labelled, whether or not it is in `presentCharacterIds`; shown once; not in the 6 present, never a Mention, not repeated as pinned
-- [ ] Compaction in the plan's field order after the present Characters; never-cut floor includes the card; an oversize card refuses the send
-- [ ] With none set, the built messages equal the V2-S5 output (golden test)
-- [ ] The prompt preview shows the card with the reason "Player character"
-- [ ] The extraction prompt names the Player Character when set and is unchanged when not set
-- [ ] Load Game with and without the flag; an old save has none
-- [ ] Editor tests (checkbox, switch confirm, disabled Pinned checkbox, badge, keyboard)
-- [ ] V2_UI.md section 8 and V2_WIREFRAMES.html (Character editor) updated
-- [ ] Gates in STORIES section 1 pass; the screenshot suite was not run (owner ruling 2026-12-18)
+- [x] Validator: two Player Characters, a non-Character, an archived, sample or pinned Player Character and a non-boolean are rejected; no `isPlayer` is accepted unchanged
+- [x] The pinned limit of 3 does not count the Player Character
+- [x] Switching is one `/api/changes` group (clear the old, set the new and unpin it); stale `baseRev` writes neither; one Undo restores both
+- [x] An undo that would create two Player Characters is refused and writes nothing
+- [x] Archiving the Player Character clears the flag in the same change
+- [x] Extraction drops and lists `isPlayer` on create or update; no AI proposal sets or clears it
+- [x] Scene holds the Player Character's full card, labelled, whether or not it is in `presentCharacterIds`; shown once; not in the 6 present, never a Mention, not repeated as pinned
+- [x] Compaction in the plan's field order after the present Characters; never-cut floor includes the card; an oversize card refuses the send
+- [x] With none set, the built messages equal the V2-S5 output (golden test)
+- [x] The prompt preview shows the card with the reason "Player character"
+- [x] The extraction prompt names the Player Character when set and is unchanged when not set
+- [x] Load Game with and without the flag; an old save has none
+- [x] Editor tests (checkbox, switch confirm, disabled Pinned checkbox, badge, keyboard)
+- [x] V2_UI.md section 8 and V2_WIREFRAMES.html (Character editor) updated
+- [x] Gates in STORIES section 1 pass; the screenshot suite was not run (owner ruling 2026-12-18)
 
 Notes: owner request 2026-12-18. Defaults chosen by the planner, all editable later: flag name `isPlayer`, absent means false, no data rewrite; the Player Character's `pinned` is forced off; the card sits after the location card and before the present Characters and is compacted last; Memory selection is not changed.
+
+**Build (2026-12-18, branch `feature/v2-s14-player-character`, worktree /tmp/rpgpt-v2s14).**
+- **Gates (clean `npm ci`, root and node):** root 666 tests in 41 suites; `node/` 403 tests; `npm run build` compiled. Real server on a copy of the data (spare port): 25 hostile-input checks passed (non-boolean flag values, a second flag, a pinned, sample or archived Player Character, a flag on a Location, `__proto__`, malformed JSON, stale `baseRev` in the switch group, undo that would make two Players). `node/data/live` was checked unchanged by checksum. 19 deliberate breaks, each caught by a test (list in /tmp/rpgpt-v2/s14-breaks.txt). The golden test passes on the V2-S5 `context.js` too.
+- **Not run:** `npm run test:visual` (owner ruling 2026-12-18), `npm run build-storybook`, gate 4 (browser check with real Ollama), the model's reply to the Player Character label.
+- **Deviations:** a refused undo answers 409 (the engine's existing code for an undo it cannot apply), not 400. The dropped-field note for the AI has the reason `player_flag_ignored`. Memory selection is untouched, so a Story Byte linked to a Player Character who is present or mentioned is still linked for that reason (as before). No Storybook story was added for the new checkbox. `window.confirm` is not used; the question uses the shared `ConfirmDialog`, rendered outside the form.
+
 
 ### V2-S15: System prompt builder
 Depends on: V2-S5, V2-S7, V2-S12, V2-S14 · Branch: `feature/v2-s15-prompt-builder` (from `rpgpt-v2`) · Spec: STORIES.md V2-S15

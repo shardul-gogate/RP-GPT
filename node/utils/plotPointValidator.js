@@ -95,7 +95,7 @@ const check = (items) => {
             // V2-S14: the Player Character is always in the prompt, so it is never pinned, archived or a sample; at most one holds the flag.
             if (item.archived) return `Invalid plotpoints: '${item.id}' is archived, so it cannot be the Player Character.`;
             if (item.sample) return `Invalid plotpoints: '${item.id}' is a sample, so it cannot be the Player Character.`;
-            if (item.pinned) return `Invalid plotpoints: '${item.id}' is the Player Character, which is always in the prompt, so it cannot also be set to stay in the prompt by hand.`;
+            if (item.pinned) return `Invalid plotpoints: '${item.id}' is the Player Character, which is always in the prompt, so it cannot also be pinned.`;
             if (++players > 1) return "Invalid plotpoints: only one character can be the Player Character.";
         }
         if (item.type === "character" && item.pinned && !item.archived) pinned++;
