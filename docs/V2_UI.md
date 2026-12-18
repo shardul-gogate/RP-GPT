@@ -153,7 +153,7 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 
 ### 12.2 Tokens
 
-All are CSS variables in `:root` of `src/App.css`. Names below are the built names; V2-S12 kept the V2-S11 names that already exist and adds the rest.
+All are CSS variables in `:root` of `src/App.css`. Names below are the built names; V2-S12 kept the V2-S11 names that already exist and adds the rest. The values in this table are V2-S12's; since V2-S13 every value comes from the theme (12.2a), and in Storybook, a light theme, a higher surface is not lighter (the page is cream, panels white).
 
 | Group | Tokens | Rule |
 |---|---|---|
@@ -167,9 +167,24 @@ All are CSS variables in `:root` of `src/App.css`. Names below are the built nam
 | Motion | `--dur-fast` 120 ms, `--dur` 200 ms, `--ease` | Only opacity, transform and colour move. Under `prefers-reduced-motion: reduce` all durations are 0 and no animation runs |
 | Size | `--touch` 44 | Minimum target on the phone |
 
-### 12.2a Themes (planned, V2-S13 stage 2)
+### 12.2a Themes (built, V2-S13 stage 2)
 
-Not built yet. Exactly four themes, Tavern (A), HUD (B), Storybook (C) and Terminal (D); the mockups are in `docs/mockups/` on `feature/v2-s13-style-mockups`. The default is **Storybook**: when V2-S13 stage 2 lands, the tokens in `:root` of `src/App.css` become Storybook's and the V2-S12 neutral look is gone (there is no Classic or fifth theme). Tavern, HUD and Terminal are `[data-theme="..."]` blocks of token values in `src/themes.css`, set on `<html>` from the `theme` setting (absent means Storybook). The picker is in Settings, Appearance. New tokens (`--border-w`, `--label-case`, `--label-ls`, `--fs-story-phone`, and per theme `--paper`, `--ink`, `--paper-edge`, `--glow`, `--pop`, `--glow-text`) get Storybook's values in `:root`. Skin rules in `ui.css` use tokens only. The contrast test runs every pair for each theme. The token table in 12.2 holds the V2-S12 values until then.
+**Status: built** on `feature/v2-s13-themes`, in review. Exactly four themes; the mockups are in `docs/mockups/` on `feature/v2-s13-style-mockups`. The token table in 12.2 gives the V2-S12 names; the values are now per theme.
+
+| Id | Name | Look | Where its values are |
+|---|---|---|---|
+| `storybook` | Storybook (C), **the default** | Cream page, white panels, yellow scene banner, red accent, 3 px ink outlines with hard offset shadows, pill buttons, 19 px body | `:root` of `src/App.css` |
+| `tavern` | Tavern (A) | Dark wood and gold, serif everywhere, small corners, double frames, small-caps buttons, the story on a parchment page with dark ink | `:root[data-theme="tavern"]` in `src/themes.css`, plus `:root[data-theme="tavern"] .canvas` (the parchment page's own surfaces and text) |
+| `hud` | HUD (B) | Navy glass, cyan accent with glow, sans type, uppercase labels, rounded, a slow pulse on the pending chip | `:root[data-theme="hud"]` |
+| `terminal` | Terminal (D) | Black, phosphor green, amber accent, monospace, square, flat, `[ ]` buttons, `( )` chips, `gm>` and `you>` prefixes, scan lines | `:root[data-theme="terminal"]` |
+
+- **How it is chosen:** `data-theme` on `<html>`. No attribute means Storybook (the default theme removes it). The V2-S12 neutral dark look is gone; there is no Classic or fifth theme. The ids and the default are `ThemeLimits` in both `constants.js` files (a node test compares them), so the default is one constant.
+- **Setting:** `theme` in `ollamasettings.json`, optional. Absent (the seed, every older file) means Storybook, so no file is rewritten. The server accepts only the four ids (400 otherwise). A hand-edited unknown value is shown as Storybook.
+- **Picker:** Settings, an "Appearance" section (`src/components/ThemePicker.jsx`) with one Theme select. A choice applies at once with no reload. Save keeps it; Close, Escape or leaving without Save puts the saved theme back. The app applies the saved theme when the settings arrive (known limit: the first paint is Storybook, so another saved theme shows after a short flash). An untouched Save adds no `theme`.
+- **New tokens** (in `:root` with Storybook's values; a theme only overrides): `--border-w` (line width), `--label-case`, `--label-ls` (small labels), `--fs-story-phone` (story size under 700 px), `--pop` (scene banner), `--paper`, `--ink`, `--paper-edge` (the story page), `--you-bg`, `--you-ink` (your own turns), `--glow`, `--glow-chip`, `--glow-field` (HUD glows), `--glow-text` (Terminal text glow), `--sheen`, `--page-glow` (HUD highlights), `--scan` (Terminal scan lines), `--radius-btn`, `--radius-chip`, `--scene-bg`, `--scene-quest`.
+- **Skin rules:** in `src/components/ui/ui.css`, section "the four themes: skin rules". Rules the same for every theme use the tokens above; rules for one theme sit under its `[data-theme]` selector (Storybook's few own rules under `:root:not([data-theme])`). Brackets, prefixes and ornaments are CSS `content`, so no markup changed. Tokens only: no hex, no `rgb()` in `ui.css`.
+- **Checks:** `contrast.test.js` runs every text pair (4.5:1), the focus ring and the field border (3:1) for all four themes and the Tavern parchment page. `designGuard.test.js` checks that `themes.css` holds custom properties only, that a hex colour sits only in `:root` and `themes.css`, that the HUD pulse is only under HUD, and that reduced motion stops every animation and transition in every theme. Phone targets stay `--touch` (44 px) in every theme; no skin rule sets a smaller height.
+- **Storybook:** a toolbar switch "Theme" sets the theme of every story (`.storybook/preview.js`); the URL form is `&globals=theme:hud`.
 
 ### 12.3 Components
 
