@@ -86,3 +86,40 @@ test("on a phone buttons, chips, fields and checkbox rows are at least the touch
   }
   expect(read("App.css")).toMatch(/--touch:\s*44px/);
 });
+
+// V2-S12 review r2: layout rules that only the screenshots caught. The text of all phone (max-width: 700px) blocks of a stylesheet, comments removed.
+const phoneBlocks = (css) => {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  let out = "";
+  for (let start = clean.indexOf("@media (max-width: 700px)"); start !== -1; start = clean.indexOf("@media (max-width: 700px)", start + 1)) {
+    let depth = 0;
+    for (let i = clean.indexOf("{", start); i < clean.length; i++) {
+      if (clean[i] === "{") depth++;
+      if (clean[i] === "}" && --depth === 0) { out += clean.slice(start, i); break; }
+    }
+  }
+  return out;
+};
+const bodyOf = (css, selector) => css.match(new RegExp(`(?:^|[}\\s])${selector.replace(/[.>\[\]]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+
+test("on a phone the story area can shrink: .canvas has min-height 0 (a larger value pushed the story off the screen)", () => {
+  expect(bodyOf(phoneBlocks(read("App.css")), ".canvas")).toMatch(/min-height:\s*0\b/);
+});
+
+test("on a phone a saved-game row wraps, and its name or rename field takes a full row (not one letter per line)", () => {
+  const css = phoneBlocks(read("App.css"));
+  expect(bodyOf(css, ".saved-game")).toMatch(/flex-wrap:\s*wrap/);
+  expect(bodyOf(css, ".saved-game > .ui-list-row__body")).toMatch(/flex:\s*1 1 100%/);
+});
+
+test("on a phone the chip strip fades at its right edge (a sticky ::after, not a mask) and tabs wrap instead of clipping", () => {
+  const css = phoneBlocks(read("components", "ui", "ui.css"));
+  expect(bodyOf(css, ".chip-strip::after")).toMatch(/linear-gradient/);
+  expect(bodyOf(css, ".chip-strip::after")).toMatch(/position:\s*sticky/);
+  expect(bodyOf(css, ".chip-strip")).not.toMatch(/mask/); // a mask would clip the popover sheet, which is fixed inside the strip
+  expect(bodyOf(css, ".ui-tabs")).toMatch(/flex-wrap:\s*wrap/);
+});
+
+test("no comment in ui.css claims the story keeps a third of the screen (the rule is gone)", () => {
+  expect(read("components", "ui", "ui.css")).not.toMatch(/keeps a third/);
+});

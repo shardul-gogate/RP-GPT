@@ -538,7 +538,7 @@ legend {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    max-height: 260px;
+    max-height: 320px;
     overflow-y: auto;
 }
 
@@ -778,13 +778,17 @@ legend {
         width: calc(100vw - 32px);
     }
     .saved-games-list {
-        max-height: 50vh;
+        max-height: 60vh;
     }
+    /* a row is a ListRow: the name (or the rename field) takes a full row, the buttons sit under it (V2-S12 review r2 S1) */
     .saved-game {
         flex-wrap: wrap;
     }
-    .saved-game-name {
+    .saved-game > .ui-list-row__body {
         flex: 1 1 100%;
+    }
+    .saved-game > .ui-list-row__actions {
+        flex-wrap: wrap;
     }
     .ollama-banner {
         flex-direction: column;

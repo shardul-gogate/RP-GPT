@@ -26,7 +26,7 @@ Where each V2 screen sits, how it behaves, and which states it shows. **Status: 
 |   ...                                        |                           |
 +----------------------------------------------+---------------------------+
 | [chip: 3 pending changes]  [chip: Location . Evening]  [summary banner]  |   (one strip, wraps)
-| Input  [ Describe your action . . . ]  Send  Retry  Continue  Erase      |
+| Input  [ Describe your action or dialogue ]  Send  Retry  Continue  Erase      |
 +--------------------------------------------------------------------------+
 ```
 
@@ -57,8 +57,8 @@ One breakpoint at **700 px** (`@media (max-width: 700px)` in `src/App.css`). Bet
 | Surface | At 700 px or less (as built) |
 |---|---|
 | Top bar | The title sits above the icons, which form a grid of 6 per row (two rows), each at least 44 px. Labels are tooltips and accessible names. **Deviation from the draft:** there is no overflow menu for Save, Load and Quick save: 11 icons fit in two rows, and a menu would add a control and a click for no gain |
-| World panel | Hidden, except for its one-line note and Retry: "Loading the world…", "Could not load the world" (with Retry) and "Could not refresh the world" show just above the chips. The location and time chip above the input shows Location and Time; tapping it opens the game state editor |
-| Chips (pending, location and time, summary) | One strip that wraps; the pending chip is first |
+| World panel | Hidden, except for its one-line note and Retry: "Loading the world…", "Could not load the world" (with Retry) and "Could not refresh the world" show just above the chips. The location and time chip above the input shows Location and Time on a wide screen only (on a phone the scene header already says it, and the Game state tool in the top bar opens the editor); tapping the chip opens the game state editor |
+| Chips (pending, location and time, summary) | One strip; the pending chip is first. On a phone the strip is one row that scrolls sideways with a faded right edge, and it has no location chip |
 | Large modals | Full screen (no border, no radius), single column; cards, settings rows and forms stack. **Deviation:** there is no back button, because lists and forms already share one column and Escape or Cancel closes a form |
 | Small modal and confirm dialog | Full width with 16 px margin on each side |
 | Proposal cards | Full width, rows stacked; Accept and Decline share the row, each at least 44 px high |

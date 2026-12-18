@@ -53,3 +53,30 @@ test("a game state that cannot be loaded shows an error in the scene header, not
   expect(await within(scene).findByText("Could not load the scene")).toBeTruthy();
   expect(within(scene).queryByText("No location yet")).toBeNull();
 });
+
+// V2-S12 review r2 N2: on a phone the scene header already says place and time, so the strip has no second location chip (the top bar keeps Game state).
+describe("the location and time chip above the input", () => {
+  afterEach(() => { delete window.matchMedia; });
+  const media = (matches) => { window.matchMedia = jest.fn().mockImplementation(() => ({ matches, addEventListener: jest.fn(), removeEventListener: jest.fn() })); };
+
+  test("wide screen: the chip shows the place and the time", async () => {
+    media(false);
+    render(<GameMaster />);
+    expect(await screen.findByRole("button", { name: "Old Mill · Dusk" })).toBeTruthy();
+  });
+
+  test("phone: no chip, the scene header still shows the place and the Game state tool is there", async () => {
+    media(true);
+    render(<GameMaster />);
+    const scene = await screen.findByRole("banner", { name: "Scene" });
+    expect(await within(scene).findByRole("heading", { level: 2, name: "Old Mill" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Old Mill · Dusk" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Game state" })).toBeTruthy();
+  });
+});
+
+// V2-S12 review r1 N1 and r2 N1: the placeholder is short, with no trailing dots (a lone ". . ." wrapped onto a second line at 375px).
+test("the input placeholder is exactly 'Describe your action or dialogue'", async () => {
+  render(<GameMaster />);
+  expect((await screen.findByPlaceholderText("Describe your action or dialogue")).getAttribute("placeholder")).toBe("Describe your action or dialogue");
+});

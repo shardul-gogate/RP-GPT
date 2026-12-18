@@ -11,7 +11,7 @@ import { useFullSave } from "./hooks/useFullSave";
 import { useSummary } from "./hooks/useSummary";
 import TopAppBar from "./components/TopAppBar";
 import { SceneHeader } from "./components/ui/SceneHeader";
-import StoryLayout from "./components/StoryLayout";
+import StoryLayout, { useIsPhone } from "./components/StoryLayout";
 import { useSmallModal } from "./hooks/useSmallModal";
 import { useLargeModal } from "./hooks/useLargeModal";
 import SavedGamesModal from "./components/SavedGamesModal";
@@ -45,6 +45,7 @@ import toast from "react-hot-toast";
 import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack } from "./utils/turns";
 
 export default function GameMaster() {
+  const phone = useIsPhone(); // on a phone the scene header already shows the place and time, and the top bar has Game state: no location chip
   const [prompt, setPrompt] = useState("");
   const [loadBusy, setLoadBusy] = useState(false);
   const [turns, setTurnsState] = useState([]);
@@ -432,7 +433,7 @@ export default function GameMaster() {
               onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)}
               quick={{ proposals: worldProposals, ctx: proposalCtx, busy: proposalsBusy, onAccept: acceptProposal, onDecline: declineProposal }}
             />
-            <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
+            {!phone && <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />}
             <SummaryBanner pending={pendingSum} run={summaryDraft.run} onOpen={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} onRetry={handleRetrySummary} />
           </>
         }

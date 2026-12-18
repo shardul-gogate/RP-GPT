@@ -897,7 +897,21 @@ legend {
     .modal-title {
         font-size: var(--fs-large);
     }
-    /* the chips and the summary banner scroll in their own box too, and the story always keeps a third of the screen */
+    /* the chips and the summary banner scroll sideways in their own box: its right edge fades, so a cut-off chip reads as "more" (V2-S12 review r2 N3) */
+    .chip-strip::after {
+        content: "";
+        position: sticky;
+        right: 0;
+        flex: none;
+        align-self: stretch;
+        width: var(--space-5);
+        background: linear-gradient(to right, transparent, var(--surface-0));
+        pointer-events: none;
+    }
+    /* a long list of tabs wraps onto more rows instead of clipping a name */
+    .ui-tabs {
+        flex-wrap: wrap;
+    }
     .ollama-banner {
         font-size: var(--fs-body);
     }

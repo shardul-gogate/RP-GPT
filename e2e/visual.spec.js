@@ -36,6 +36,10 @@ test.describe("stories", () => {
         await page.evaluate(() => document.fonts.ready);
         // No horizontal scrolling at phone width (V2_UI §3).
         if (name !== "desktop") expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "the page scrolls sideways").toBe(true);
+        // A saved game's name has room (V2-S12 review r2 S1): on a phone it was one letter per line when its row did not wrap.
+        if (name === "phone" && story.id.startsWith("screens-saved-games--")) {
+          for (const width of await page.$$eval(".saved-game-name", (els) => els.map((e) => e.getBoundingClientRect().width))) expect(width, "the save name is squeezed").toBeGreaterThan(150);
+        }
         await expect(page).toHaveScreenshot(`${story.id}--${name}.png`);
       });
     }

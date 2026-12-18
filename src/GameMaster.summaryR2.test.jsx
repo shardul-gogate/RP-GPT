@@ -61,3 +61,14 @@ describe("N10: a draft cancelled by a world update is asked for again", () => {
     await waitFor(() => expect(drafts()).toHaveLength(before + 2));
   });
 });
+
+// V2-S12 review r2 N4: "Summarize now" is the one primary button of the dialog, "Merge older chapters" is secondary.
+test("Summarize now is primary and Merge older chapters is secondary", async () => {
+  reset(story(8, 20));
+  rewire();
+  await renderGame();
+  const dialog = await openSummary();
+  expect(within(dialog).getByText("Summarize now").className).toContain("ui-btn--primary");
+  expect(within(dialog).getByText("Merge older chapters").className).toContain("ui-btn--secondary");
+  expect(within(dialog).getByText("Merge older chapters").className).not.toContain("ui-btn--primary");
+});

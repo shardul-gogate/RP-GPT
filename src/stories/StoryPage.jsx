@@ -1,4 +1,4 @@
-import StoryLayout from "../components/StoryLayout";
+import StoryLayout, { useIsPhone } from "../components/StoryLayout";
 import TopAppBar from "../components/TopAppBar";
 import Canvas from "../components/Canvas";
 import { WorldPanel, LocationChip } from "../components/WorldPanel";
@@ -17,6 +17,7 @@ export default function StoryPage({
   turns = defaultTurns, gameState = defaultState, pending = 0, generating = false, banner = null,
   summaryRun = null, summaryPending = null, extras = null, worldStatus = "ready", input = "", quickOpen = false,
 }) {
+  const phone = useIsPhone(); // as in GameMaster: no location chip on a phone
   return (
     <StoryLayout
       banner={banner}
@@ -27,7 +28,7 @@ export default function StoryPage({
       strip={
         <>
           <PendingChip count={pending} onClick={noop} quick={{ proposals: [pTime, pEnter].slice(0, pending), ctx: proposalCtx, busy: false, onAccept: noop, onDecline: noop, defaultOpen: quickOpen }} />
-          <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={noop} />
+          {!phone && <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={noop} />}
           <SummaryBanner pending={summaryPending} run={summaryRun} onOpen={noop} onRetry={noop} />
         </>
       }
