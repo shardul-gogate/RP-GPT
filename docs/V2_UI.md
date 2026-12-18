@@ -139,3 +139,76 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 - **Screenshots:** `npm run test:visual` builds Storybook, serves `storybook-static` with the pinned `http-server`, and Playwright opens every story from the build's `index.json` at desktop 1280 x 800 and phone 375 x 667 and calls `toHaveScreenshot()`. Chromium only. Animations off, reduced motion on, time zone UTC, locale en-US. Every request that is not the local server is aborted (so Google Fonts never load) and the Storybook preview (`.storybook/preview.css`) sets a fixed fallback font stack. The phone run also fails if the page scrolls sideways.
 - **Baselines** are PNG files in `e2e/__screenshots__/`, one per story and viewport, with no platform suffix. The folder is about 6 MB, over the 3 MB rule, so it is **git-ignored** and made on the machine by `npm run test:visual:update` (about 15 seconds). Run `npx playwright install chromium` once first. The screenshots are the demo material: open the folder to see every state. A baseline is only valid on the machine that made it (fonts and rendering differ between operating systems).
 - Colour tokens, spacing and sizes are CSS variables in `:root` of `src/App.css`. `src/utils/contrast.test.js` checks every text and background pair of the tokens against WCAG AA (4.5:1; 3:1 for the focus ring). Every control shows a 3 px focus ring on keyboard focus.
+
+## 12. Design system (planned, V2-S12)
+
+**Status: planned.** Sections 1 to 11 describe the app as V2-S11 built it. This section is the target for [V2-S12](STORIES.md); the wireframes are in [V2_WIREFRAMES.html](V2_WIREFRAMES.html) (open it in a browser; every screen at desktop and phone width, and a components sheet). When V2-S12 is built, this section is changed to match what was built.
+
+### 12.1 Goals
+
+- **Intuitive:** the common jobs take fewer steps (accept a change from the chip, edit from the world panel, one place for Undo), and the top bar is grouped by purpose.
+- **Gaming friendly:** a scene header (location and time as a title), cards with a type mark for characters, locations, quests and story bytes, an accent colour for "your move", calm surfaces with depth. Atmosphere comes from tokens and small SVG icons, not from images or web fonts.
+- **Modern and consistent:** one component library, one set of tokens, no one-off styles on any page.
+
+### 12.2 Tokens
+
+All are CSS variables in `:root` of `src/App.css`. Names below are the planned names; V2-S12 keeps the V2-S11 names that already exist and adds the rest.
+
+| Group | Tokens | Rule |
+|---|---|---|
+| Surface | `--surface-0` (page), `--surface-1` (panels), `--surface-2` (cards), `--surface-3` (popovers, modals) | Higher number sits closer to the viewer and is lighter |
+| Text | `--text`, `--text-muted`, `--text-on-accent` | Every text and surface pair passes AA (4.5:1) in `contrast.test.js` |
+| Accent | `--accent` (your move, primary button), `--accent-quiet` (hover, selected row), `--focus` | The focus ring is 3 px and passes 3:1 |
+| State | `--state-pending`, `--state-accepted`, `--state-declined`, `--state-stale` (out of date), `--state-error`, `--state-warning` | Each state also has a text label and an icon: colour is never the only signal |
+| Type | `--font-ui`, `--font-story` (serif stack, system fonts only), sizes `--fs-small` 14, `--fs-body` 18, `--fs-large` 21, `--fs-story` 24, `--fs-title` 28; `--lh` 1.4 | Body text is never under 14 px; the story text is the largest body size |
+| Space | `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 24, `--space-6` 32 | Layout uses only these |
+| Radius and elevation | `--radius-s` 6, `--radius-m` 12, `--radius-l` 20; `--elev-1`, `--elev-2`, `--elev-3` (shadows) | Cards use m, modals l, chips pill |
+| Motion | `--dur-fast` 120 ms, `--dur` 200 ms, `--ease` | Only opacity, transform and colour move. Under `prefers-reduced-motion: reduce` all durations are 0 and no animation runs |
+| Size | `--touch` 44 | Minimum target on the phone |
+
+### 12.3 Components
+
+All live in `src/components/ui/`, take props and callbacks, and call no backend hook. Every one has a story for each state and a phone and desktop screenshot.
+
+| Component | Purpose | States and variants | Keyboard and roles |
+|---|---|---|---|
+| `Button` | Any action | primary, secondary, quiet, danger; default, hover, focus, pressed, disabled, busy (spinner, `aria-busy`) | Real `button`; Enter and Space |
+| `IconButton` | Icon-only action (top bar, close) | same as Button; needs an `aria-label` and a tooltip | Real `button` |
+| `TextField`, `TextArea`, `Select`, `Checkbox` | Form input with label, hint and error line | default, focus, filled, invalid (message under the field, `aria-invalid`, `aria-describedby`), disabled | Native controls with a visible label |
+| `Chip` | Short status or filter | state (pending, location and time, summary), filter (on, off), removable (with a remove button of 44 px on the phone) | `button` when it acts; `role="status"` when it announces |
+| `Badge` | Small label on a row or card | AI, locked, sample, group, out of date, declined | Text, not colour alone |
+| `Card` | One world item or quest | character, location, quest, story byte, generic; normal, selected, archived, pending, out of date | Whole card is one tab stop when it opens something |
+| `Tabs` | Switch between a few views inside a window (plot point types, Changes filters) | selected, unselected, disabled | `role="tablist"`; arrows, Home, End; Tab leaves the list |
+| `Modal` | Large window and small dialog on `ModalShell` and `ConfirmDialog` | large (full screen on phone), small, confirm (`alertdialog`), busy | `role="dialog"`, `aria-modal`, label, focus in and back, Tab trapped, Escape closes the top layer |
+| `Popover` | The pending chip's quick Accept and Decline | closed, open, empty | Opens on Enter or click, Escape closes and returns focus |
+| `Toast` | Short result message | info, success, error | `role="status"`; errors `role="alert"`; never the only place an error shows |
+| `EmptyState`, `LoadingState`, `ErrorState` | The three non-filled states of every screen (section 10) | `ErrorState` has Retry | `role="status"`; error `role="alert"` |
+| `List`, `ListRow` | Any list (plot points, quests, saved games) | default, selected, archived; with trailing actions | One tab stop per row action; arrows move between rows |
+| `ReviewRow` | A proposal or a change-log entry (builds on `ProposalCard` and `ChangeLogRow`) | pending, linked group, out of date, declined, accepting; applied by user or AI, undone, undo newer first, grouped, turn removed | Names its target in the label, as in section 9 |
+| `SceneHeader` | Location and time above the story | filled, no location yet, loading | Heading level 2 |
+| `TopBar` | Grouped actions: Story (Prompt, Changes), World (Plot points, Quests, Game state), Game (Save, Load, Settings, Summary) | desktop row with group labels; phone bottom bar with a "More" sheet | `role="toolbar"`, arrow keys inside a group |
+
+### 12.4 Rules
+
+1. A screen uses these components and tokens only. It adds layout (grid, gap, size by token), nothing else.
+2. A native `button`, `input`, `select` or `textarea` outside `src/components/ui/` fails the design guard test; so does a hex colour in `src/App.css` outside the token block.
+3. A new look for a control is a change to its component, in one place, with its stories updated.
+4. Colour never carries meaning alone: every state has a label (section 9).
+5. Reduced motion turns movement off; the app reads the same without it.
+6. Phone and desktop use the same components. Only layout changes at 700 px (section 3).
+
+### 12.5 Screen to component map
+
+| Screen | Built from |
+|---|---|
+| Story view | `SceneHeader`, story turns, `Chip`, `Button`, `TextArea`, `ReviewRow` (inline proposals) |
+| World panel | `Card`, `Chip`, `List`, `EmptyState`, `ErrorState` |
+| Review inbox, pending chip | `Modal`, `ReviewRow`, `Popover`, `Chip`, `Button` |
+| Changes log | `Modal`, `Tabs`, `ReviewRow`, `Select`, `EmptyState` |
+| Prompt preview | `Modal`, `Card`, `Badge`, `ErrorState` |
+| Settings | `Modal`, `Tabs`, `TextField`, `Select`, `Checkbox`, `Button` |
+| Plot point, character, location, story byte editors | `Modal`, `Tabs`, `List`, `Card`, `TextField`, `TextArea`, `Checkbox`, `Chip`, `Badge` |
+| Quests | `Modal`, `List`, `Card`, `Select`, `TextField` |
+| Game state | `Modal`, `TextField`, `Select`, `Chip` |
+| Summary draft and merge | `Modal`, `Card`, `TextArea`, `Button`, `Chip` |
+| Saved games dialog | `Modal`, `List`, `TextField`, `Button`, confirm dialog |
