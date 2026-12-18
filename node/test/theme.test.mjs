@@ -56,3 +56,38 @@ test("hostile or wrong theme values get 400 and change nothing", async () => {
   }
   assert.equal(live(), before);
 });
+
+// Review r1 S1: the theme is a player preference, so Load Game never changes it.
+const saveAs = async (name, theme) => {
+  await post(theme === undefined ? {} : { theme });
+  assert.equal((await app.call("POST", "/api/fullsave", { gameName: name })).status, 200);
+};
+const loadKeeps = async (name, expected) => {
+  assert.equal((await app.call("POST", "/api/loadgame", { gameName: name })).status, 200);
+  const got = JSON.parse(live());
+  assert.equal(got.theme, expected);
+  assert.equal("theme" in got, expected !== undefined);
+};
+
+test("Load Game keeps the live theme: saved under hud, live terminal, load gives terminal", async () => {
+  await saveAs("th-hud", "hud");
+  await post({ theme: "terminal" });
+  await loadKeeps("th-hud", "terminal");
+});
+
+test("Load Game keeps the live theme when the save has none (an old save)", async () => {
+  await saveAs("th-none", undefined);
+  await post({ theme: "terminal" });
+  await loadKeeps("th-none", "terminal");
+});
+
+test("Load Game with no live theme leaves none, even when the save has one", async () => {
+  await saveAs("th-tavern", "tavern");
+  await post({});
+  await loadKeeps("th-tavern", undefined);
+});
+
+test("Load Game with the same theme in both leaves the file as the save wrote it", async () => {
+  await saveAs("th-same", "hud");
+  await loadKeeps("th-same", "hud");
+});

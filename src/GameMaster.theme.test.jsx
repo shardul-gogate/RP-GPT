@@ -116,3 +116,17 @@ test("resolveTheme and applyTheme: only the four ids count, anything else is Sto
   applyTheme("<script>");
   expect(root().hasAttribute("data-theme")).toBe(false);
 });
+
+test("Load Game keeps the page theme (review r1 S1): the server keeps the player's theme, the client changes and re-saves nothing", async () => {
+  server[ApiPaths.Api_Settings] = { ...base, theme: "terminal" };
+  server[ApiPaths.Api_SavedGames] = [{ name: "save1", modified: "2024-01-01T00:00:00.000Z" }];
+  await loaded();
+  await waitFor(() => expect(root().getAttribute("data-theme")).toBe("terminal"));
+  fireEvent.click(screen.getByTitle("Load"));
+  const loadButton = await screen.findByLabelText("Load save1");
+  await act(async () => { fireEvent.click(loadButton); });
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_LoadGame, { gameName: "save1" }));
+  await act(async () => {});
+  expect(root().getAttribute("data-theme")).toBe("terminal");
+  expect(api.post.mock.calls.some(([u]) => u === ApiPaths.Api_Settings)).toBe(false);
+});

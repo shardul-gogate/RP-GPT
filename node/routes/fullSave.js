@@ -204,6 +204,10 @@ const lastModified = async (dir) => {
 // checked, and written into a staging folder beside live/. Only then is the staging folder renamed into place,
 // so a failure at any step leaves live/ as it was.
 // shortcut: the two renames are not one atomic step; if the second fails the first is undone. A crash between them leaves live.old-* beside live/.
+const liveTheme = async () => {
+    try { return JSON.parse(await fs.promises.readFile(path.join(LiveDir, "ollamasettings.json"), "utf8")).theme; } catch { return undefined; }
+};
+
 const swapInSave = async (loadDir) => {
     const suffix = `${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
     const stageDir = path.join(DataDir, `live.new-${suffix}`);
@@ -218,7 +222,17 @@ const swapInSave = async (loadDir) => {
             let invalid;
             try { parsed[file] = JSON.parse(text); invalid = validateResourceBody(resourceForFile[file], parsed[file]); } catch { invalid = "not valid JSON."; }
             if (invalid) throw Object.assign(new Error(`Save has an invalid ${file}: ${invalid}`), { code: "EBADSAVE" });
-            await fs.promises.writeFile(path.join(stageDir, file), text, "utf8");
+            let out = text;
+            if (file === "ollamasettings.json") {
+                // The theme is a player preference, not game data: Load Game keeps the live one (none stays none), whatever the save holds.
+                const keep = await liveTheme();
+                if (parsed[file].theme !== keep) {
+                    const { theme, ...rest } = parsed[file];
+                    parsed[file] = keep === undefined ? rest : { ...rest, theme: keep };
+                    out = JSON.stringify(parsed[file], null, 2);
+                }
+            }
+            await fs.promises.writeFile(path.join(stageDir, file), out, "utf8");
         }
         // The pointers of the saved game state must lead to items in the saved plot points.
         const badPointer = checkGameStatePointers(parsed["gamestate.json"], parsed["plotpoints.json"]);
