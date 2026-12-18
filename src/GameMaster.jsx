@@ -10,12 +10,13 @@ import { usePlotPoints } from "./hooks/usePlotPoints";
 import { useFullSave } from "./hooks/useFullSave";
 import { useSummary } from "./hooks/useSummary";
 import TopAppBar from "./components/TopAppBar";
+import { SceneHeader } from "./components/ui/SceneHeader";
 import StoryLayout from "./components/StoryLayout";
 import { useSmallModal } from "./hooks/useSmallModal";
 import { useLargeModal } from "./hooks/useLargeModal";
 import SavedGamesModal from "./components/SavedGamesModal";
 import PlotPointsModal from "./components/PlotPointsModal";
-import { LargeModalTypeEnum } from "./utils/enums";
+import { LargeModalTypeEnum, QuestStateEnum } from "./utils/enums";
 import QuestsModal from "./components/QuestsModal";
 import GameStateModal from "./components/GameStateModal";
 import { WorldPanel, LocationChip } from "./components/WorldPanel";
@@ -380,6 +381,8 @@ export default function GameMaster() {
   const worldProposals = worldProposalsOnly(proposals);
   const proposalCtx = { plotPoints, quests, proposals: worldProposals };
   const lastTurn = turns[turns.length - 1];
+  const nameOfLocation = plotPoints.find((p) => p.id === gameState.currentLocationId)?.name;
+  const activeQuest = quests.find((q) => q.state === QuestStateEnum.ACTIVE && !q.sample);
   // Under a reply: its proposals, and (under the last reply, when nothing is being written) the world update chip.
   const renderTurnExtras = (turn) => {
     const own = worldProposals.filter((p) => p.turnId === turn.id);
@@ -404,6 +407,7 @@ export default function GameMaster() {
             openLargeModal={openLargeModal}
           />
         }
+        scene={<SceneHeader location={nameOfLocation} time={[gameState.timeOfDay, gameState.day].filter(Boolean).join(" · ")} quest={activeQuest?.name} state={gameStateStatus === "loading" ? "loading" : "filled"} />}
         story={
           <Canvas
             turns={turns}
@@ -424,7 +428,11 @@ export default function GameMaster() {
         }
         strip={
           <>
-            <PendingChip count={pendingCount(worldProposals)} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
+            <PendingChip
+              count={pendingCount(worldProposals)}
+              onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)}
+              quick={{ proposals: worldProposals, ctx: proposalCtx, busy: proposalsBusy, onAccept: acceptProposal, onDecline: declineProposal }}
+            />
             <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
             <SummaryBanner pending={pendingSum} run={summaryDraft.run} onOpen={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} onRetry={handleRetrySummary} />
           </>

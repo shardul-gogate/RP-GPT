@@ -1,4 +1,6 @@
+import { Button } from "./ui/Button"
 import { useEffect } from "react";
+import { EmptyState, ErrorState, LoadingState } from "./ui/States";
 import ModalShell from "./ModalShell";
 import ProposalCards from "./ProposalCards";
 import { pendingCount, turnPreview } from "../utils/proposals";
@@ -16,16 +18,11 @@ export default function ReviewModal({ closeModal, proposals, status, refetch, bu
     <ModalShell label="Review" onClose={closeModal}>
       <div className="plot-point-toolbar">
         <span role="status">{count === 1 ? "1 pending change" : `${count} pending changes`}</span>
-        <button disabled={busy || count === 0} onClick={onAcceptAll}>Accept all</button>
+        <Button variant="primary" disabled={busy || count === 0} onClick={onAcceptAll}>Accept all</Button>
       </div>
-      {status === "loading" && <span className="state-note state-loading">Loading proposals…</span>}
-      {status === "error" && (
-        <>
-          <span role="alert" className="state-note state-error">Could not load the proposals</span>
-          <button onClick={refetch}>Retry</button>
-        </>
-      )}
-      {status === "ready" && proposals.length === 0 && <span className="state-note">Nothing to review.</span>}
+      {status === "loading" && <LoadingState>Loading proposals…</LoadingState>}
+      {status === "error" && <ErrorState message="Could not load the proposals" onRetry={refetch} />}
+      {status === "ready" && proposals.length === 0 && <EmptyState>Nothing to review.</EmptyState>}
       {status === "ready" && turnIds.map((turnId) => (
         <section key={turnId} aria-label={`From: ${turnPreview(turns, turnId)}`}>
           <h2>From: {turnPreview(turns, turnId)}</h2>

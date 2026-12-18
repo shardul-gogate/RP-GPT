@@ -1,3 +1,4 @@
+import { Checkbox } from "./ui/Fields";
 import ListField from "./ListField";
 import { PlotPointLimits as L } from "../utils/constants";
 
@@ -9,10 +10,7 @@ export default function PinnedAliasFields({ aliases, onAliasesChange, showPinned
       <ListField label="Aliases" items={aliases} onChange={onAliasesChange} />
       {showPinned && (
         <>
-          <label className="check-row">
-            <input type="checkbox" checked={pinned} disabled={pinLimitReached} onChange={(e) => onPinnedChange(e.target.checked)} />
-            Pinned
-          </label>
+          <Checkbox label="Pinned" className="check-row" checked={pinned} disabled={pinLimitReached} onChange={(e) => onPinnedChange(e.target.checked)} />
           {pinLimitReached && <span className="field-note">{pinnedCount} of {L.pinnedMax} pinned</span>}
         </>
       )}

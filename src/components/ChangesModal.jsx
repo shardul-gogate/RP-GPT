@@ -1,4 +1,6 @@
+import { Select } from "./ui/Fields"
 import { useEffect, useState } from "react"
+import { EmptyState, ErrorState, LoadingState } from "./ui/States"
 import ModalShell from "./ModalShell"
 import ChangeLogRow from "./ChangeLogRow"
 import { FileLabels, logRows, newerEntries, rowHasNewer } from "../utils/changes"
@@ -26,24 +28,19 @@ export default function ChangesModal ({ closeModal, entries, status, refetch, un
   return (
     <ModalShell label="Changes" onClose={closeModal}>
       <div className="plot-point-toolbar">
-        <select aria-label="Filter by source" value={source} onChange={(e) => setSource(e.target.value)}>
+        <Select aria-label="Filter by source" value={source} onChange={(e) => setSource(e.target.value)}>
           <option value="">All sources</option>
           <option value="user">User</option>
           <option value="ai">AI</option>
-        </select>
-        <select aria-label="Filter by file" value={file} onChange={(e) => setFile(e.target.value)}>
+        </Select>
+        <Select aria-label="Filter by file" value={file} onChange={(e) => setFile(e.target.value)}>
           <option value="">All files</option>
           {Object.entries(FileLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+        </Select>
       </div>
-      {status === "loading" && <span className="state-note state-loading">Loading changes…</span>}
-      {status === "error" && (
-        <>
-          <span role="alert" className="state-note state-error">Could not load the changes</span>
-          <button onClick={refetch}>Retry</button>
-        </>
-      )}
-      {status === "ready" && rows.length === 0 && <span className="state-note">No changes yet.</span>}
+      {status === "loading" && <LoadingState>Loading changes…</LoadingState>}
+      {status === "error" && <ErrorState message="Could not load the changes" onRetry={refetch} />}
+      {status === "ready" && rows.length === 0 && <EmptyState>No changes yet.</EmptyState>}
       {status === "ready" && (
         <ul className="change-log" aria-label="Change log">
           {rows.map((row) => <ChangeLogRow key={row.entries[0].id} row={row} {...rowFlags(row, entries, turnIds)} busy={busy} onUndo={() => handleUndo(row)} />)}

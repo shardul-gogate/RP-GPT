@@ -1,5 +1,6 @@
 import { useRef, useEffect } from "react";
 import { InputIcon } from "./InputIcon";
+import { TextArea } from "./ui/Fields";
 import { InputIconEnum } from "../utils/enums";
 
 export default function UserInput({ value, onChange, placeholder, onSend, eraseLastMessage, retry, continueChat }) {
@@ -14,7 +15,7 @@ export default function UserInput({ value, onChange, placeholder, onSend, eraseL
 
   return (
     <div className="user-input-area">
-      <textarea
+      <TextArea
         className="user-input"
         ref={textareaRef}
         value={value}

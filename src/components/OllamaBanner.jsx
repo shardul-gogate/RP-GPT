@@ -1,3 +1,4 @@
+import { Button } from "./ui/Button";
 // Shown while Ollama is unreachable. Not dismissible: it clears itself when Ollama answers.
 export default function OllamaBanner({ reachable, url, serverDown, checking, onRetry }) {
   if (reachable !== false) return null;
@@ -8,9 +9,9 @@ export default function OllamaBanner({ reachable, url, serverDown, checking, onR
           ? "Cannot reach the RP-GPT server. Start it (npm start in node/) and retry."
           : `Cannot reach Ollama at ${url}. Start Ollama, or set OLLAMA_URL and restart the server.`}
       </span>
-      <button className="ollama-banner-retry" onClick={onRetry} disabled={checking}>
+      <Button className="ollama-banner-retry" onClick={onRetry} disabled={checking}>
         {checking ? "Checking…" : "Retry now"}
-      </button>
+      </Button>
     </div>
   );
 }

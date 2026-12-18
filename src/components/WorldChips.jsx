@@ -1,10 +1,50 @@
-// The "N pending changes" chip beside the input (V2_UI §5). Counts pending proposals only; hidden at 0. A click opens the review inbox.
-export function PendingChip({ count, onClick }) {
+import { faChevronUp } from "@fortawesome/free-solid-svg-icons"
+import { Button, IconButton } from "./ui/Button"
+import { Chip } from "./ui/Chip"
+import { Popover } from "./ui/Popover"
+import { acceptableGroups, describeProposal } from "../utils/proposals"
+
+// The "N pending changes" chip beside the input (V2_UI §5, §12). Counts pending proposals only; hidden at 0. A click opens the review inbox.
+// quick (optional): { proposals, ctx, busy, onAccept, onDecline }. It adds a small button beside the chip that opens a popover with
+// Accept and Decline for each pending change, so a change can be settled without opening the inbox.
+export function PendingChip({ count, onClick, quick }) {
   if (count === 0) return null;
   return (
-    <span role="status">
-      <button className="world-chip" onClick={onClick}>{count === 1 ? "1 pending change" : `${count} pending changes`}</button>
+    <span role="status" className="pending-chip">
+      <Chip tone="pending" onClick={onClick}>{count === 1 ? "1 pending change" : `${count} pending changes`}</Chip>
+      {quick && <QuickReview onOpenInbox={onClick} {...quick} />}
     </span>
+  );
+}
+
+function QuickReview({ proposals, ctx, busy, onAccept, onDecline, onOpenInbox }) {
+  const groups = acceptableGroups(proposals);
+  return (
+    <Popover
+      label="Quick review"
+      empty={groups.length === 0 ? "Nothing to review." : undefined}
+      trigger={(props) => <IconButton icon={faChevronUp} iconSize="sm" label="Quick review" {...props} />}
+    >
+      {(close) => (
+        <>
+          <ul className="quick-review-list">
+            {groups.map((g) => {
+              const summary = g.members.map((p) => describeProposal(p, ctx).title).join("; ");
+              return (
+                <li key={g.key} className="quick-review-row">
+                  <span>{summary}</span>
+                  <span className="quick-review-actions">
+                    <Button variant="primary" disabled={busy} aria-label={`Accept change: ${summary}`} onClick={() => onAccept(g.members[0].id)}>Accept</Button>
+                    <Button disabled={busy} aria-label={`Decline change: ${summary}`} onClick={() => onDecline(g.members[0].id)}>Decline</Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <Button variant="quiet" onClick={() => { close(false); onOpenInbox(); }}>Open the inbox</Button>
+        </>
+      )}
+    </Popover>
   );
 }
 
@@ -16,23 +56,23 @@ export function WorldUpdateChip({ mode, run, turnId, onRun, onStop }) {
   if (mine?.status === "running") {
     return (
       <span role="status">
-        updating world <button onClick={onStop}>Stop</button>
+        updating world <Button onClick={onStop}>Stop</Button>
       </span>
     );
   }
   if (mine?.status === "failed") {
     return (
       <span role="status" className="state-error">
-        world update failed{mine.message ? ` (${mine.message})` : ""} <button onClick={onRun}>Retry</button>
+        world update failed{mine.message ? ` (${mine.message})` : ""} <Button onClick={onRun}>Retry</Button>
       </span>
     );
   }
   if (mine?.status === "skipped") {
-    return <span role="status"><button onClick={onRun}>skipped, Update world</button></span>;
+    return <span role="status"><Button onClick={onRun}>skipped, Update world</Button></span>;
   }
   return (
     <span role="status">
-      <button onClick={onRun}>Update world</button>
+      <Button onClick={onRun}>Update world</Button>
       {mine?.status === "done" && (mine.count === 0 ? " no changes proposed" : ` ${mine.count} ${mine.count === 1 ? "change" : "changes"} proposed`)}
     </span>
   );

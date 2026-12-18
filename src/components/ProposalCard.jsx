@@ -1,3 +1,6 @@
+import { Badge } from "./ui/Chip";
+import { Button } from "./ui/Button";
+import { ReviewRow } from "./ui/ReviewRow";
 import { describeProposal } from "../utils/proposals";
 
 // One proposal, or one linked group, as a card (V2_UI §5). `group` is from groupProposals(): { key, members, status }.
@@ -8,20 +11,33 @@ export default function ProposalCard({ group, ctx, busy, onAccept, onDecline }) 
   const described = group.members.map((p) => ({ p, d: describeProposal(p, ctx) }));
   const summary = described.map(({ d }) => d.title).join("; ");
   if (group.status === "declined") {
-    return <li className="proposal proposal-declined">declined: {summary}</li>;
+    return <ReviewRow state="declined" className="proposal proposal-declined">declined: {summary}</ReviewRow>;
   }
   const stale = group.status === "stale";
   return (
-    <li className={`proposal${stale ? " proposal-stale" : ""}${group.members.length > 1 ? " proposal-group" : ""}`} aria-busy={busy || undefined}>
-      {(group.members.length > 1 || stale) && (
-        <div className="proposal-labels">
-          {group.members.length > 1 && <span className="plot-point-badge">These go together</span>}
-          {stale && <span className="plot-point-badge">out of date</span>}
-        </div>
-      )}
+    <ReviewRow
+      state={stale ? "stale" : group.members.length > 1 ? "group" : "pending"}
+      className={`proposal${stale ? " proposal-stale" : ""}${group.members.length > 1 ? " proposal-group" : ""}`}
+      aria-busy={busy || undefined}
+      labels={(group.members.length > 1 || stale) ? (
+        <>
+          {group.members.length > 1 && <Badge tone="warning">These go together</Badge>}
+          {stale && <Badge tone="stale">out of date</Badge>}
+        </>
+      ) : undefined}
+      actions={
+        <>
+          {!stale && (
+            <Button variant="primary" disabled={busy} onClick={() => onAccept(first.id)} aria-label={`Accept change: ${summary}`}>Accept</Button>
+          )}
+          <Button disabled={busy} onClick={() => onDecline(first.id)} aria-label={`Decline change: ${summary}`}>Decline</Button>
+          {busy && <span className="ui-spinner" aria-hidden="true" />}
+        </>
+      }
+    >
       {described.map(({ p, d }) => (
         <div key={p.id} className="proposal-card">
-          <div className="proposal-title"><span className="plot-point-badge">AI</span> <strong>{d.title}</strong>
+          <div className="proposal-title"><Badge tone="ai">AI</Badge> <strong>{d.title}</strong>
             <span className="proposal-kinds"> ({d.kinds.join(", ")})</span></div>
           <ul className="proposal-rows">
             {d.rows.map((r) => (
@@ -30,13 +46,6 @@ export default function ProposalCard({ group, ctx, busy, onAccept, onDecline }) 
           </ul>
         </div>
       ))}
-      <div className="proposal-buttons">
-        {!stale && (
-          <button className="primary" disabled={busy} onClick={() => onAccept(first.id)} aria-label={`Accept change: ${summary}`}>Accept</button>
-        )}
-        <button disabled={busy} onClick={() => onDecline(first.id)} aria-label={`Decline change: ${summary}`}>Decline</button>
-        {busy && <span className="spinner" aria-hidden="true" />}
-      </div>
-    </li>
+    </ReviewRow>
   );
 }
