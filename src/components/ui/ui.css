@@ -263,6 +263,7 @@
 /* ---- tabs ---- */
 .ui-tabs {
     display: flex;
+    overflow-x: auto; /* a long list scrolls inside the tab bar, never the page */
     gap: var(--space-1);
     border-bottom: 2px solid var(--border);
 }
@@ -571,6 +572,10 @@
     }
     .ui-card {
         padding: var(--space-3);
+    }
+    .ui-tab {
+        padding: var(--space-1) var(--space-3);
+        white-space: nowrap;
     }
     .ui-scene__time { font-size: var(--fs-body); }
     .ui-scene__quest { margin-left: 0; }

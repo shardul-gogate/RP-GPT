@@ -3,9 +3,9 @@ import { cx } from "./cx";
 
 // A small panel that opens from a trigger (V2_UI §12.3). `trigger({ ref, onClick, "aria-expanded", "aria-controls", "aria-haspopup" })` draws the
 // trigger. Enter or click opens, Escape closes and puts focus back on the trigger, a click outside closes. `children` is the panel (or a function
-// of `close`). Empty: pass `empty` to show that line instead.
-export function Popover({ trigger, label, children, empty, className }) {
-  const [open, setOpen] = useState(false);
+// of `close`). Empty: pass `empty` to show that line instead. defaultOpen is for stories.
+export function Popover({ trigger, label, children, empty, className, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
   const id = useId();

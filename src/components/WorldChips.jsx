@@ -5,7 +5,7 @@ import { Popover } from "./ui/Popover"
 import { acceptableGroups, describeProposal } from "../utils/proposals"
 
 // The "N pending changes" chip beside the input (V2_UI §5, §12). Counts pending proposals only; hidden at 0. A click opens the review inbox.
-// quick (optional): { proposals, ctx, busy, onAccept, onDecline }. It adds a small button beside the chip that opens a popover with
+// quick (optional): { proposals, ctx, busy, onAccept, onDecline, defaultOpen (stories) }. It adds a small button beside the chip that opens a popover with
 // Accept and Decline for each pending change, so a change can be settled without opening the inbox.
 export function PendingChip({ count, onClick, quick }) {
   if (count === 0) return null;
@@ -17,11 +17,12 @@ export function PendingChip({ count, onClick, quick }) {
   );
 }
 
-function QuickReview({ proposals, ctx, busy, onAccept, onDecline, onOpenInbox }) {
+function QuickReview({ proposals, ctx, busy, onAccept, onDecline, onOpenInbox, defaultOpen }) {
   const groups = acceptableGroups(proposals);
   return (
     <Popover
       label="Quick review"
+      defaultOpen={defaultOpen}
       empty={groups.length === 0 ? "Nothing to review." : undefined}
       trigger={(props) => <IconButton icon={faChevronUp} iconSize="sm" label="Quick review" {...props} />}
     >
