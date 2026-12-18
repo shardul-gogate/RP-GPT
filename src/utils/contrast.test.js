@@ -4,12 +4,38 @@ import path from "path";
 // WCAG AA (V2-S11): every text colour of App.css on the background it is drawn on has a contrast of at least 4.5:1
 // (3:1 for the focus ring, a non-text mark). The colours come from the tokens in :root, so a changed token is checked at once.
 const css = fs.readFileSync(path.join(__dirname, "..", "App.css"), "utf8");
+const themesCss = fs.readFileSync(path.join(__dirname, "..", "themes.css"), "utf8");
 const uiCss = fs.readFileSync(path.join(__dirname, "..", "components", "ui", "ui.css"), "utf8");
-const token = (name) => {
-  const m = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6}|white)\\s*;`));
-  if (!m) throw new Error(`token --${name} not found in :root`);
-  return m[1] === "white" ? "#ffffff" : m[1];
+
+// V2-S13: the same checks run for each of the four themes. The values come from :root of App.css (Storybook, the default),
+// then the [data-theme] block of themes.css on top of it. The Tavern story page ("tavern-page") has its own block of values.
+const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+const declarations = (block) => Object.fromEntries([...block.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+const blockAfter = (text, selector) => {
+  const i = stripComments(text).indexOf(`${selector} {`);
+  if (i === -1) throw new Error(`no block ${selector}`);
+  const clean = stripComments(text);
+  return declarations(clean.slice(i, clean.indexOf("}", i)));
 };
+const THEMES = {
+  storybook: () => blockAfter(css, ":root"),
+  tavern: () => ({ ...blockAfter(css, ":root"), ...blockAfter(themesCss, ':root[data-theme="tavern"]') }),
+  "tavern-page": () => ({ ...THEMES.tavern(), ...blockAfter(themesCss, ':root[data-theme="tavern"] .canvas') }),
+  hud: () => ({ ...blockAfter(css, ":root"), ...blockAfter(themesCss, ':root[data-theme="hud"]') }),
+  terminal: () => ({ ...blockAfter(css, ":root"), ...blockAfter(themesCss, ':root[data-theme="terminal"]') }),
+};
+const themeNames = Object.keys(THEMES);
+let currentTheme = "storybook";
+const tokenIn = (name, theme) => {
+  const values = THEMES[theme]();
+  let v = values[name];
+  for (let n = 0; v !== undefined && /^var\(--[a-z0-9-]+\)$/.test(v) && n < 10; n++) v = values[v.slice(6, -1)];
+  if (v === undefined) throw new Error(`token --${name} not found for ${theme}`);
+  if (v === "white") return "#ffffff";
+  if (!/^#[0-9a-fA-F]{6}$/.test(v)) throw new Error(`token --${name} of ${theme} is not a plain colour: ${v}`);
+  return v;
+};
+const token = (name) => tokenIn(name, currentTheme);
 const channel = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 const luminance = (hex) => [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16))).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
@@ -54,14 +80,38 @@ const textPairs = [
   ]),
 ];
 
-test.each(textPairs)("%s on %s has a contrast of at least 4.5:1 (%s)", (fg, bg) => {
-  expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+describe.each(themeNames)("theme %s", (theme) => {
+  beforeEach(() => { currentTheme = theme; });
+
+  test.each(textPairs)("%s on %s has a contrast of at least 4.5:1 (%s)", (fg, bg) => {
+    expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("the focus ring has a contrast of at least 3:1 on the page, the panels and the cards", () => {
+    for (const bg of ["surface-0", "surface-1", "surface-2", "surface-3"]) {
+      expect(ratio(token("focus"), token(bg))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  // borders that mark a control (the field border is the accent) are not text: 3:1 (WCAG 1.4.11)
+  test("the field border (accent) has a contrast of at least 3:1 on every surface", () => {
+    for (const bg of ["surface-0", "surface-1", "surface-2", "surface-3"]) {
+      expect(ratio(token("accent"), token(bg))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test("the scene header, your own turns and the paper page keep their text readable", () => {
+    for (const fg of ["text", "text-muted", "scene-quest"]) expect(ratio(token(fg), token("scene-bg"))).toBeGreaterThanOrEqual(4.5);
+    const you = THEMES[theme]()["you-bg"] === "transparent" ? "surface-1" : "you-bg";
+    expect(ratio(token("you-ink"), token(you))).toBeGreaterThanOrEqual(4.5);
+    // the story page: ink on paper
+    expect(ratio(token("ink"), token("paper"))).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
-test("the focus ring has a contrast of at least 3:1 on the page, the panels and the cards", () => {
-  for (const bg of ["surface-0", "surface-1", "surface-2", "surface-3"]) {
-    expect(ratio(token("focus"), token(bg))).toBeGreaterThanOrEqual(3);
-  }
+test("a theme has all four sets of values, and there is no classic or fifth theme", () => {
+  expect([...css.matchAll(/data-theme="([a-z]+)"/g)].length).toBe(0);
+  expect([...new Set([...themesCss.matchAll(/data-theme="([a-z]+)"/g)].map((m) => m[1]))].sort()).toEqual(["hud", "tavern", "terminal"]);
 });
 
 test("the checker itself: black on white is 21:1 and grey on grey fails", () => {

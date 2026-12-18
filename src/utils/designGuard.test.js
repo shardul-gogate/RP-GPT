@@ -141,3 +141,50 @@ test("on a phone the Reply length field takes its own full row above the icons, 
 test("the input row's Reply length label is not larger than body text (V2-S15 review N2)", () => {
   expect(bodyOf(read("components", "ui", "ui.css"), ".game-state .ui-field__label")).toMatch(/font-size:\s*var\(--fs-body\)/);
 });
+
+// V2-S13: the four themes.
+const themes = read("themes.css").replace(/\/\*[\s\S]*?\*\//g, "");
+
+test("themes.css holds custom properties only (a block of --name: value lines, nothing else)", () => {
+  const blocks = [...themes.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  expect(blocks.map((b) => b[1].trim())).toEqual([
+    ':root[data-theme="tavern"]', ':root[data-theme="tavern"] .canvas', ':root[data-theme="hud"]', ':root[data-theme="terminal"]',
+  ]);
+  for (const [, , body] of blocks) {
+    const lines = body.split(";").map((l) => l.trim()).filter(Boolean);
+    expect(lines.length).toBeGreaterThan(5);
+    for (const line of lines) expect(line).toMatch(/^--[a-z0-9-]+\s*:/);
+  }
+  expect(themes.replace(/([^{}]+)\{([^{}]*)\}/g, "").trim()).toBe("");
+});
+
+test("there is no fifth theme: only the three blocks exist (Storybook is :root), and the picker offers four ids", () => {
+  expect([...new Set([...themes.matchAll(/data-theme="([a-z]+)"/g)].map((m) => m[1]))].sort()).toEqual(["hud", "tavern", "terminal"]);
+  expect(read("utils", "constants.js")).toMatch(/ThemeLimits = \{ "themes": \["tavern", "hud", "storybook", "terminal"\], "default": "storybook" \}/);
+});
+
+test("ui.css skin rules for a theme sit under a [data-theme] selector and use tokens only (no hex, no rgb)", () => {
+  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  expect(css).not.toMatch(/rgba?\(/);
+  expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+});
+
+test("the only animation that is not a spinner is the HUD pulse, it sits under [data-theme=\"hud\"], and reduced motion stops it (the * rule)", () => {
+  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const uses = [...css.matchAll(/([^{}]+)\{[^{}]*animation:\s*ui-pulse/g)].map((m) => m[1].trim());
+  expect(uses).toEqual(['[data-theme="hud"] .ui-chip--pending']);
+  const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+  expect(block).toMatch(/\*, \*::before, \*::after\s*\{[^}]*animation:\s*none\s*!important/);
+});
+
+test("every theme rule is under one of the three theme selectors", () => {
+  const css = read("components", "ui", "ui.css");
+  for (const m of css.matchAll(/^(\[data-theme="[a-z]+"\][^{]*)\{/gm)) expect(m[1]).toMatch(/^\[data-theme="(tavern|hud|terminal)"\]/);
+});
+
+test("a phone control in every theme keeps the touch size: the skin sets no min-height or height smaller than --touch on buttons", () => {
+  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const skin = css.slice(css.indexOf("body {\n    background-image"));
+  expect(skin.length).toBeGreaterThan(1000);
+  for (const m of skin.matchAll(/\.ui-(btn|chip|input|select|check-row)[^{]*\{([^}]*)\}/g)) expect(m[2]).not.toMatch(/(min-)?height:\s*\d/);
+});

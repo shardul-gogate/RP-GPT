@@ -1,6 +1,7 @@
 import { Button } from "./ui/Button"
 import { TextField, TextArea, Select } from "./ui/Fields"
 import ModalShell from './ModalShell';
+import ThemePicker from './ThemePicker';
 import { useState } from 'react';
 import { ContextLimits } from '../utils/constants';
 import PromptOptionsSection from './PromptOptionsSection';
@@ -12,6 +13,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   const [systemInstructions, setSystemInstructions] = useState(settings.systemInstructions);
   const [summaryInstructions, setSummaryInstructions] = useState(settings.summaryInstructions);
   const [options, setOptions] = useState(settings.options);
+  const [theme, setTheme] = useState(settings.theme); // undefined until the user picks one: an untouched Save adds no theme
   const [fields, setFields] = useState(() => initialFields(settings));
   const setField = (name, value) => setFields((f) => ({ ...f, [name]: value }));
   const errors = validateFields(fields);
@@ -20,6 +22,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   const handleSave = () => {
     if (invalid) return;
     const next = { ...settings, ollamaModel, summaryModel, systemInstructions, summaryInstructions, options, ...toSettingsFields(fields) };
+    if (theme !== undefined) next.theme = theme;
     // A blank budget means the default, so a stored value must go.
     if (fields.contextBudgetWords.trim() === "") delete next.contextBudgetWords;
     if (fields.genre.trim() === "") delete next.genre;
@@ -49,6 +52,7 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
           }
         </Select>
       </label>
+      <ThemePicker value={theme} onChange={setTheme} />
       <PromptOptionsSection fields={fields} setField={setField} errors={errors} systemInstructions={systemInstructions} setSystemInstructions={setSystemInstructions} />
       <fieldset className="settings-section">
         <legend>Context</legend>

@@ -921,6 +921,89 @@ legend {
 }
 
 
+/* ---- the four themes: skin rules (V2-S13) ----
+   The tokens are in :root of App.css (Storybook, the default) and in themes.css (the other three). Everything below uses tokens only,
+   so a rule that is the same in every theme is not scoped, and a rule that belongs to one theme sits under its [data-theme] selector.
+   Storybook is the default, so its few own rules are under :root:not([data-theme]) (the attribute is removed for the default theme). */
+body {
+    background-image: radial-gradient(1200px 500px at 20% -10%, var(--page-glow) 0, transparent 70%);
+    text-shadow: var(--glow-text);
+}
+
+.ui-btn { border-width: var(--border-w); border-radius: var(--radius-btn); box-shadow: var(--elev-1); }
+.ui-btn--quiet { box-shadow: none; }
+.ui-btn--primary { box-shadow: var(--elev-1), var(--glow); }
+.ui-input, .ui-popover__panel, .confirm-dialog { border-width: var(--border-w); }
+.ui-card { border-width: var(--border-w) var(--border-w) var(--border-w) 4px; }
+.ui-list-row, .ui-scene, .canvas { border-style: solid; border-color: var(--border); border-width: var(--border-w); }
+.ui-chip { border-width: var(--border-w); border-radius: var(--radius-chip); text-transform: var(--label-case); letter-spacing: var(--label-ls); }
+.ui-badge { border-radius: var(--radius-chip); text-transform: var(--label-case); letter-spacing: var(--label-ls); }
+.ui-topbar__group-label { text-transform: var(--label-case); letter-spacing: var(--label-ls); }
+.canvas { border-radius: var(--radius-m); background-color: var(--paper); color: var(--ink); background-image: linear-gradient(180deg, var(--sheen), transparent); box-shadow: var(--elev-2); }
+.ui-card, .ui-list-row { background-image: linear-gradient(180deg, var(--sheen), transparent); }
+.ui-scene { background-color: var(--scene-bg); box-shadow: var(--elev-2); border-radius: var(--radius-l); }
+.ui-scene__quest { color: var(--scene-quest); }
+.ui-scene__time { color: var(--text-muted); }
+.large-modal { border-width: var(--border-w); }
+.canvas-message[data-role="user"] { color: var(--you-ink); background-color: var(--you-bg); border-radius: var(--radius-s); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ui-tab[aria-selected="true"] { border-bottom: var(--border-w) solid var(--accent); }
+.ui-textarea { box-shadow: var(--glow-field); }
+
+:root:not([data-theme]) .ui-btn:hover:not(:disabled),
+:root[data-theme="storybook"] .ui-btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: var(--elev-2); }
+:root:not([data-theme]) .ui-btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+:root:not([data-theme]) .ui-scene__quest::before { content: "\2605  "; }
+:root:not([data-theme]) .ui-scene__title { font-family: var(--font-ui); font-weight: 900; }
+
+/* Tavern: double frames, small-caps buttons, ornament on the scene title. The story page is parchment (tokens in themes.css). */
+[data-theme="tavern"] .ui-btn { font-variant: small-caps; letter-spacing: 0.05em; }
+[data-theme="tavern"] .ui-card, [data-theme="tavern"] .ui-list-row, [data-theme="tavern"] .ui-scene { border-style: double; border-width: 3px; }
+[data-theme="tavern"] .ui-card { border-left-width: 4px; }
+[data-theme="tavern"] .large-modal { border-style: double; border-width: 3px; border-color: var(--accent); }
+[data-theme="tavern"] .ui-scene { text-align: center; justify-content: center; }
+[data-theme="tavern"] .ui-scene__title { font-variant: small-caps; font-weight: normal; letter-spacing: 0.03em; }
+[data-theme="tavern"] .ui-scene__title::before, [data-theme="tavern"] .ui-scene__title::after { content: "\2766"; color: var(--accent); font-size: 0.7em; margin: 0 0.6em; }
+[data-theme="tavern"] .canvas-message[data-role="user"] { font-style: italic; }
+[data-theme="tavern"] .ui-topbar__group-label, [data-theme="tavern"] .modal-title { font-variant: small-caps; letter-spacing: 0.05em; }
+
+/* HUD: glow, uppercase labels, a pulse on the pending chip */
+[data-theme="hud"] .ui-btn { font-weight: 600; }
+[data-theme="hud"] .ui-btn--primary { letter-spacing: 0.1em; }
+[data-theme="hud"] .ui-btn:hover:not(:disabled) { border-color: var(--accent); }
+[data-theme="hud"] .ui-scene { border-color: var(--accent); }
+[data-theme="hud"] .ui-scene__quest { text-transform: uppercase; letter-spacing: 0.1em; }
+[data-theme="hud"] .ui-scene__quest::before { content: "\25C6  "; }
+[data-theme="hud"] .ui-chip--pending { box-shadow: var(--glow-chip); animation: ui-pulse 2.4s ease-in-out infinite; }
+[data-theme="hud"] .ui-card__mark { color: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
+[data-theme="hud"] .large-modal { border-color: var(--accent); }
+[data-theme="hud"] .modal-title { text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800; }
+@keyframes ui-pulse { 50% { opacity: 0.78; } }
+
+/* Terminal: square, flat, brackets and prefixes as text, scan lines over the page */
+[data-theme="terminal"] body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 1000; background: repeating-linear-gradient(0deg, var(--scan) 0 1px, transparent 1px 3px); }
+[data-theme="terminal"] .ui-btn:not(.ui-icon-btn)::before { content: "["; }
+[data-theme="terminal"] .ui-btn:not(.ui-icon-btn)::after { content: "]"; }
+[data-theme="terminal"] .ui-btn--quiet:not(.ui-icon-btn)::before, [data-theme="terminal"] .ui-btn--quiet:not(.ui-icon-btn)::after { color: var(--border); }
+[data-theme="terminal"] .ui-btn:hover:not(:disabled) { background-color: var(--accent-quiet); color: var(--accent); border-color: var(--accent); }
+[data-theme="terminal"] .ui-btn--primary { font-weight: 700; }
+[data-theme="terminal"] .ui-scene { border-left: 3px solid var(--accent); }
+[data-theme="terminal"] .ui-scene__title { font-weight: 700; }
+[data-theme="terminal"] .ui-scene__title::before { content: "> "; color: var(--accent); }
+[data-theme="terminal"] .ui-scene__quest::before { content: "# "; }
+[data-theme="terminal"] .canvas-message[data-role="assistant"]::before { content: "gm> "; color: var(--accent); }
+[data-theme="terminal"] .canvas-message[data-role="user"]::before { content: "you> "; color: var(--state-pending); }
+[data-theme="terminal"] .ui-chip::before { content: "("; }
+[data-theme="terminal"] .ui-chip::after { content: ")"; }
+[data-theme="terminal"] .ui-badge::before { content: "<"; }
+[data-theme="terminal"] .ui-badge::after { content: ">"; }
+[data-theme="terminal"] .large-modal, [data-theme="terminal"] .confirm-dialog { border-color: var(--accent); }
+[data-theme="terminal"] .modal-title::before { content: "== "; color: var(--accent); }
+[data-theme="terminal"] .modal-title::after { content: " =="; color: var(--accent); }
+[data-theme="terminal"] .ui-tab[aria-selected="true"] { background-color: var(--accent-quiet); color: var(--accent); }
+[data-theme="terminal"] legend::before { content: "[ "; }
+[data-theme="terminal"] legend::after { content: " ]"; }
+[data-theme="terminal"] .ui-topbar__group-label::before { content: "/ "; }
+
 /* people who ask for less motion get none: no transition and no animation runs (V2-S12) */
 @media (prefers-reduced-motion: reduce) {
     :root {
