@@ -59,7 +59,7 @@ export const buildExtractionMessages = ({ plotpoints, gamestate, quests }, { pla
     const loc = byId.get(gamestate.currentLocationId);
     const present = gamestate.presentCharacterIds.map((id) => byId.get(id)).filter(Boolean);
     const text = `${playerText}\n${replyText}`;
-    const player = alive.find((p) => p.type === "character" && p.isPlayer === true && !p.sample);
+    const player = alive.find((p) => p.type === "character" && p.isPlayer === true); // a sample cannot be the Player Character (the validator refuses it)
     const inScene = new Set([loc?.id, player?.id, ...present.map((c) => c.id)]);
     const cards = alive.filter((p) => (p.type === "character" || p.type === "location") && !p.locked && !inScene.has(p.id) && mentioned(text, p)).slice(0, W.cardsMax);
     const live = quests.filter((q) => q.state === "Inactive" || q.state === "Active").slice(0, 5);

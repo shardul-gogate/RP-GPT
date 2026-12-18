@@ -166,10 +166,25 @@ test("extraction: isPlayer false cannot clear the flag on the Player Character, 
   assert.equal(r2.proposals[0].change.value.isPlayer, true);
 });
 
-test("extraction: an AI pin on the Player Character is dropped, not a pinned-limit drop", () => {
+test("extraction: an AI pin on the Player Character is skipped; an op that changes nothing else is dropped as no_change", () => {
   const r = build([{ op: "update", id: "pp_mira0001", pinned: true }]);
   assert.equal(r.proposals.length, 0);
-  assert.equal(r.dropped[0].reason, "invalid");
+  assert.equal(r.dropped[0].reason, "no_change");
+});
+
+test("extraction: an AI pin on the Player Character skips only the pin; the other new facts stand", () => {
+  const r = build([{ op: "update", id: "pp_mira0001", goal: "Find the key", pinned: true }]);
+  assert.equal(r.dropped.length, 0);
+  assert.equal(r.proposals.length, 1);
+  assert.equal(r.proposals[0].change.value.goal, "Find the key");
+  assert.notEqual(r.proposals[0].change.value.pinned, true);
+  assert.equal(r.proposals[0].change.value.isPlayer, true);
+});
+
+test("extraction prompt: the Player Character is not repeated under 'Other known people' when the turn names it", () => {
+  const c = buildExtractionMessages(state(), { playerText: "I greet Mira", replyText: "Mira smiles." })[1].content;
+  assert.match(c, /Player character \(the one the player controls\): Mira \(id pp_mira0001\)/);
+  assert.doesNotMatch(c, /Mira \(character, id pp_mira0001\)/);
 });
 
 test("extraction prompt: names the Player Character when set and is unchanged when not", () => {

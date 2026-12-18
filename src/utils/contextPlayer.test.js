@@ -16,6 +16,11 @@ test("the Player Character's full card is in Scene under its label even when it 
   expect(sec(r, "scene").included[0].reason).toBe("Player character");
 });
 
+test("the label text is the one the spec fixes", () => {
+  expect(PLAYER_LABEL).toBe("Player character (the character the player controls)");
+  expect(sceneOf(build({ turns, plotPoints: [player()], gameState: gs() }))).toContain("Player character (the character the player controls):\nHero");
+});
+
 test("the card sits after the location and before the present characters", () => {
   const mill = loc("Mill", { ambience: "creaky" });
   const mira = full("Mira");

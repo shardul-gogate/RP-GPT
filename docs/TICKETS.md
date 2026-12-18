@@ -374,6 +374,7 @@ Depends on: V2-S3, V2-S5, V2-S6, V2-S7, V2-S12 · Branch: `feature/v2-s14-player
 - [x] The prompt preview shows the card with the reason "Player character"
 - [x] The extraction prompt names the Player Character when set and is unchanged when not set
 - [x] Load Game with and without the flag; an old save has none
+- [x] Review r1 fixes: literal label asserted; PC not under "Other known people"; sample Character cannot tick the box; AI pin on the PC skips only the pin
 - [x] Editor tests (checkbox, switch confirm, disabled Pinned checkbox, badge, keyboard)
 - [x] V2_UI.md section 8 and V2_WIREFRAMES.html (Character editor) updated
 - [x] Gates in STORIES section 1 pass; the screenshot suite was not run (owner ruling 2026-12-18)

@@ -325,3 +325,15 @@ test("the checkbox is reachable and toggles with the keyboard (Space) like the o
   expect(box.type).toBe("checkbox")
   expect(box.tabIndex).not.toBe(-1)
 })
+
+test("the Player Character checkbox is disabled on a sample Character", () => {
+  open([{ ...mira, sample: true }, tomas])
+  fireEvent.click(screen.getByLabelText("Edit Mira"))
+  expect(screen.getByLabelText(asPlayer).disabled).toBe(true)
+})
+
+test("the Player Character checkbox is enabled on a normal Character", () => {
+  open([mira, tomas])
+  fireEvent.click(screen.getByLabelText("Edit Mira"))
+  expect(screen.getByLabelText(asPlayer).disabled).toBe(false)
+})

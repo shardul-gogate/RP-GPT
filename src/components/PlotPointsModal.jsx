@@ -173,6 +173,7 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
           pinLimitReached={pinLimitReached}
           pinnedCount={countPinned(plotPoints, draft.id)}
           isPlayer={draft.isPlayer === true}
+          playerDisabled={draft.sample === true}
           onPlayerChange={isCharacter ? onPlayerChange : undefined}
         />
       )}

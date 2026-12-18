@@ -181,7 +181,7 @@ const run = (state, output, { turnId, now, newId }, note, dropped, total) => {
             if (item.type !== "story_byte") {
                 for (const k of item.type === "character" ? CharacterScalars : ["ambience"]) { const v = str(raw, k); if (v !== "") item[k] = v; }
                 for (const k of item.type === "character" ? CharacterLists : ["aliases"]) item[k] = appendList(item[k], strList(raw, k, L.listItemMax), L.listMax, partial);
-                if (item.type === "character" && typeof get(raw, "pinned") === "boolean") item.pinned = get(raw, "pinned");
+                if (item.type === "character" && !item.isPlayer && typeof get(raw, "pinned") === "boolean") item.pinned = get(raw, "pinned");
             } else {
                 const plot = str(raw, "plot");
                 if (plot !== "") item.plot = plot;
