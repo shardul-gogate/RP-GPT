@@ -10,7 +10,8 @@ import { usePlotPoints } from "./hooks/usePlotPoints";
 import { useFullSave } from "./hooks/useFullSave";
 import { useSummary } from "./hooks/useSummary";
 import TopAppBar from "./components/TopAppBar";
-import StoryLayout from "./components/StoryLayout";
+import { SceneHeader } from "./components/ui/SceneHeader";
+import StoryLayout, { useIsPhone } from "./components/StoryLayout";
 import { useSmallModal } from "./hooks/useSmallModal";
 import { useLargeModal } from "./hooks/useLargeModal";
 import SavedGamesModal from "./components/SavedGamesModal";
@@ -39,10 +40,12 @@ import { PendingChip, WorldUpdateChip } from "./components/WorldChips";
 import { useProposals } from "./hooks/useProposals";
 import { useWorldUpdate } from "./hooks/useWorldUpdate";
 import { pendingCount, appliedEntriesOfTurn } from "./utils/proposals";
+import { sceneProps } from "./utils/scene";
 import toast from "react-hot-toast";
 import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack } from "./utils/turns";
 
 export default function GameMaster() {
+  const phone = useIsPhone(); // on a phone the scene header already shows the place and time, and the top bar has Game state: no location chip
   const [prompt, setPrompt] = useState("");
   const [loadBusy, setLoadBusy] = useState(false);
   const [turns, setTurnsState] = useState([]);
@@ -404,6 +407,7 @@ export default function GameMaster() {
             openLargeModal={openLargeModal}
           />
         }
+        scene={<SceneHeader {...sceneProps({ gameState, plotPoints, quests, status: gameStateStatus })} />}
         story={
           <Canvas
             turns={turns}
@@ -424,8 +428,12 @@ export default function GameMaster() {
         }
         strip={
           <>
-            <PendingChip count={pendingCount(worldProposals)} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
-            <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
+            <PendingChip
+              count={pendingCount(worldProposals)}
+              onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)}
+              quick={{ proposals: worldProposals, ctx: proposalCtx, busy: proposalsBusy, onAccept: acceptProposal, onDecline: declineProposal }}
+            />
+            {!phone && <LocationChip gameState={gameState} plotPoints={plotPoints} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />}
             <SummaryBanner pending={pendingSum} run={summaryDraft.run} onOpen={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} onRetry={handleRetrySummary} />
           </>
         }
@@ -436,7 +444,7 @@ export default function GameMaster() {
           <UserInput
             value={prompt}
             onChange={setPrompt}
-            placeholder="Describe your action or dialogue . . ."
+            placeholder="Describe your action or dialogue"
             onSend={handleSend}
             eraseLastMessage={eraseLastMessage}
             retry={handleRetry}

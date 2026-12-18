@@ -4,6 +4,7 @@ import path from "path";
 // WCAG AA (V2-S11): every text colour of App.css on the background it is drawn on has a contrast of at least 4.5:1
 // (3:1 for the focus ring, a non-text mark). The colours come from the tokens in :root, so a changed token is checked at once.
 const css = fs.readFileSync(path.join(__dirname, "..", "App.css"), "utf8");
+const uiCss = fs.readFileSync(path.join(__dirname, "..", "components", "ui", "ui.css"), "utf8");
 const token = (name) => {
   const m = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6}|white)\\s*;`));
   if (!m) throw new Error(`token --${name} not found in :root`);
@@ -15,27 +16,42 @@ const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x,
 
 // [text token, background token, where it is used]
 const textPairs = [
-  ["text-color", "background-color", "page text"],
-  ["text-color", "surface-color", "panels, cards, banners"],
-  ["text-color", "hover-background-color", "plot point and quest cards, buttons"],
-  ["text-color", "disabled-text-color", "button hover"],
-  ["text-color", "warning-background-color", "Ollama banner"],
-  ["muted-text-color", "background-color", "notes, empty states"],
-  ["muted-text-color", "surface-color", "stale proposals, change log head"],
-  ["on-primary-color", "primary-accent-color", "main buttons"],
-  ["primary-accent-color", "background-color", "accent text"],
-  ["secondary-accent-color", "background-color", "your turns, loading mark"],
-  ["secondary-accent-color", "surface-color", "chips"],
-  ["error-text-color", "background-color", "errors"],
-  ["error-text-color", "surface-color", "failed summary banner"],
-  ["error-text-color", "hover-background-color", "inactive and failed quests"],
-  ["error-text-color", "error-background-color", "refused notice"],
-  ["warning-text-color", "warning-background-color", "warning notice"],
-  ["warning-text-color", "surface-color", "undo note"],
-  ["success-text-color", "hover-background-color", "completed quests"],
-  ["background-color", "text-color", "trigger and alias chips"],
+  ["text", "surface-0", "page text"],
+  ["text", "surface-1", "panels, cards, banners"],
+  ["text", "surface-2", "plot point and quest cards, buttons"],
+  ["text", "surface-3", "button hover"],
+  ["text", "state-warning-bg", "Ollama banner"],
+  ["text-muted", "surface-0", "notes, empty states"],
+  ["text-muted", "surface-1", "stale proposals, change log head"],
+  ["text-on-accent", "accent", "main buttons"],
+  ["accent", "surface-0", "accent text"],
+  ["state-pending", "surface-0", "your turns, loading mark"],
+  ["state-pending", "surface-1", "chips"],
+  ["state-error", "surface-0", "errors"],
+  ["state-error", "surface-1", "failed summary banner"],
+  ["state-error", "surface-2", "inactive and failed quests"],
+  ["state-error", "state-error-bg", "refused notice"],
+  ["state-warning", "state-warning-bg", "warning notice"],
+  ["state-warning", "surface-1", "undo note"],
+  ["state-accepted", "surface-2", "completed quests"],
+  ["surface-0", "text", "trigger and alias chips"],
   ["white", "success-color", "success toast"],
   ["white", "error-color", "error toast"],
+  // V2-S12: the surfaces, text and every state colour of the design system on every surface they can be drawn on
+  ["text", "state-error-bg", "error rows"],
+  ["text", "accent-quiet", "selected rows and pressed filter chips"],
+  // disabled text is drawn on a transparent control, so on the page, the panels and the cards (WCAG exempts it; it is checked anyway)
+  ...["surface-0", "surface-1", "surface-2"].map((bg) => ["text-disabled", bg, "disabled controls"]),
+  ...["surface-0", "surface-1", "surface-2", "surface-3"].flatMap((bg) => [
+    ["text", bg, "body text"],
+    ["text-muted", bg, "notes and hints"],
+    ["accent", bg, "your move, the scene quest"],
+    ["state-pending", bg, "pending chips and rows"],
+    ["state-accepted", bg, "accepted and completed"],
+    ["state-stale", bg, "out of date"],
+    ["state-error", bg, "errors"],
+    ["state-warning", bg, "warnings and groups"],
+  ]),
 ];
 
 test.each(textPairs)("%s on %s has a contrast of at least 4.5:1 (%s)", (fg, bg) => {
@@ -43,8 +59,8 @@ test.each(textPairs)("%s on %s has a contrast of at least 4.5:1 (%s)", (fg, bg) 
 });
 
 test("the focus ring has a contrast of at least 3:1 on the page, the panels and the cards", () => {
-  for (const bg of ["background-color", "surface-color", "hover-background-color"]) {
-    expect(ratio(token("focus-color"), token(bg))).toBeGreaterThanOrEqual(3);
+  for (const bg of ["surface-0", "surface-1", "surface-2", "surface-3"]) {
+    expect(ratio(token("focus"), token(bg))).toBeGreaterThanOrEqual(3);
   }
 });
 
@@ -56,9 +72,7 @@ test("the checker itself: black on white is 21:1 and grey on grey fails", () => 
 // N9: a colour written straight into a rule is not covered by the pairs above, so every colour in a rule must be a var(--token) from :root.
 // The exceptions are listed here, each with its reason. Anything else fails, so a new colour is a token (and a pair above) or a new line here.
 const allowedLiterals = [
-  // overlay and shadow: translucent black over whatever is behind, so there is no single background to check
-  ["background-color", "rgba(0, 0, 0, 0.7)"], // .modal-overlay
-  ["box-shadow", "0 4px 6px rgba(0,0,0,0.3)"], // .notification-toast, .small-modal
+  // none: the overlay and the shadows are tokens (--overlay, --elev-1..3) in :root, where the checks above do not look
 ];
 // every CSS named colour: a name is a literal colour like a hex
 const namedColours = new Set("aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen".split(" "));
@@ -66,7 +80,7 @@ const keywords = new Set(["transparent", "none", "inherit", "currentColor", "ini
 const colourProps = /^(color|background|background-image|background-color|border|border-color|border-top|border-right|border-bottom|border-left|border-top-color|border-right-color|border-bottom-color|border-left-color|outline|outline-color|box-shadow|text-shadow|fill|stroke|accent-color|caret-color)$/;
 
 test("every colour in a rule is a var(--token), apart from the listed exceptions", () => {
-  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/, "");
+  const rules = (css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/, "") + uiCss).replace(/\/\*[\s\S]*?\*\//g, "");
   const found = [];
   for (const m of rules.matchAll(/([a-z-]+)\s*:\s*([^;{}]+?)\s*(?:;|(?=\}))/g)) {
     const [, prop, value] = m;

@@ -1,3 +1,9 @@
+import { Button } from "./ui/Button"
+import { Badge, Chip } from "./ui/Chip"
+import { Card } from "./ui/Card"
+import { EmptyState } from "./ui/States"
+import { TextField, TextArea, Select, Checkbox } from "./ui/Fields"
+import { Tabs, tabId } from "./ui/Tabs"
 import { useState } from "react"
 import ModalShell from "./ModalShell"
 import ListField from "./ListField"
@@ -32,7 +38,7 @@ export default function PlotPointsModal ({ closeModal, plotPoints, savePlotPoint
   return (
     <ModalShell label="Plot points" title="Plot Points" onClose={closeModal} onEscape={handleEscape}>
       <div className="plot-point-toolbar">
-        <input
+        <TextField
           type="text"
           placeholder="Filter"
           aria-label="Filter plot points"
@@ -40,25 +46,28 @@ export default function PlotPointsModal ({ closeModal, plotPoints, savePlotPoint
           disabled={!!editing}
           onChange={(e) => setFilter(e.target.value)}
         />
-        <select aria-label="Type" value={typeFilter} disabled={!!editing} onChange={(e) => setTypeFilter(e.target.value)}>
-          <option value="">All types</option>
-          {Object.values(T).map((t) => <option key={t} value={t}>{PlotPointTypeLabels[t]}</option>)}
-        </select>
         <label>
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          <Checkbox checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           Show archived
         </label>
         {Object.values(T).map((t) => (
-          <button key={t} disabled={!!editing} onClick={() => setEditing({ item: blankPlotPoint(t), isNew: true })}>
+          <Button key={t} disabled={!!editing} onClick={() => setEditing({ item: blankPlotPoint(t), isNew: true })}>
             Add {PlotPointTypeLabels[t]}
-          </button>
+          </Button>
         ))}
       </div>
-      <div className="cards-grid">
+      <Tabs
+        label="Type"
+        idPrefix="pp-type"
+        value={typeFilter}
+        onChange={setTypeFilter}
+        tabs={[{ id: "", label: "All types", disabled: !!editing && typeFilter !== "" }, ...Object.values(T).map((t) => ({ id: t, label: PlotPointTypeLabels[t], disabled: !!editing && typeFilter !== t }))]}
+      />
+      <div className="cards-grid" role="tabpanel" aria-labelledby={tabId("pp-type", typeFilter)}>
         {editing?.isNew && (
           <EditPlotPointCard key={editing.item.id} plotPoint={editing.item} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
         )}
-        {visible.length === 0 && !editing && <span className="state-note">No items. Add a Character, Location or Story Byte.</span>}
+        {visible.length === 0 && !editing && <EmptyState>No items. Add a Character, Location or Story Byte.</EmptyState>}
         {visible.map((plotPoint) => (
           editing && !editing.isNew && editing.item.id === plotPoint.id ? (
             <EditPlotPointCard key={plotPoint.id} plotPoint={plotPoint} plotPoints={plotPoints} onSave={handleSave} onCancel={() => setEditing(null)} />
@@ -87,15 +96,14 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
   const stamp = plotPoint.timestamp ? [plotPoint.timestamp.year && `Year ${plotPoint.timestamp.year}`, plotPoint.timestamp.day, plotPoint.timestamp.timeOfDay].filter(Boolean).join(", ") : ""
   const restoreBlocked = plotPoint.archived && plotPoint.pinned && !canPin(plotPoints, plotPoint.id)
   return (
-    <div className="plot-point-card" aria-label={`${PlotPointTypeLabels[plotPoint.type]}: ${title}`}>
-      <div className="plot-point-badges">
-        <span className="plot-point-badge">{PlotPointTypeLabels[plotPoint.type]}</span>
-        {plotPoint.pinned && <span className="plot-point-badge">Pinned</span>}
-        {plotPoint.locked && <span className="plot-point-badge">Locked</span>}
-        {plotPoint.source === "ai" && <span className="plot-point-badge">AI</span>}
-        {plotPoint.sample && <span className="plot-point-badge">Sample</span>}
-        {plotPoint.archived && <span className="plot-point-badge">Archived</span>}
-      </div>
+    <Card className="plot-point-card" badges={<>
+        <Badge>{PlotPointTypeLabels[plotPoint.type]}</Badge>
+        {plotPoint.pinned && <Badge>Pinned</Badge>}
+        {plotPoint.locked && <Badge>Locked</Badge>}
+        {plotPoint.source === "ai" && <Badge tone="ai">AI</Badge>}
+        {plotPoint.sample && <Badge>Sample</Badge>}
+        {plotPoint.archived && <Badge tone="declined">Archived</Badge>}
+      </>} kind={plotPoint.type === T.CHARACTER ? "character" : plotPoint.type === T.LOCATION ? "location" : "byte"} state={plotPoint.archived ? "archived" : "normal"} label={`${PlotPointTypeLabels[plotPoint.type]}: ${title}`}>
       {plotPoint.type === T.STORY_BYTE ? (
         <>
           <span className="card-description">{plotPoint.plot}</span>
@@ -104,7 +112,7 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
           {characters.length > 0 && <span>With: {characters.join(", ")}</span>}
           {plotPoint.legacyKeywords?.length > 0 && (
             <div className="plot-point-triggers" aria-label="Old trigger words">
-              {plotPoint.legacyKeywords.map((k) => <span className="plot-point-trigger" key={k}>{k}</span>)}
+              {plotPoint.legacyKeywords.map((k) => <Chip key={k}>{k}</Chip>)}
             </div>
           )}
         </>
@@ -121,13 +129,13 @@ function PlotPointCard ({ plotPoint, plotPoints, disabled, onEdit, onArchive }) 
         </>
       )}
       <div className="plot-point-actions">
-        <button disabled={disabled} onClick={onEdit} aria-label={`Edit ${title}`}>Edit</button>
-        <button disabled={disabled || restoreBlocked} onClick={onArchive} aria-label={`${plotPoint.archived ? "Restore" : "Archive"} ${title}`}>
+        <Button disabled={disabled} onClick={onEdit} aria-label={`Edit ${title}`}>Edit</Button>
+        <Button disabled={disabled || restoreBlocked} onClick={onArchive} aria-label={`${plotPoint.archived ? "Restore" : "Archive"} ${title}`}>
           {plotPoint.archived ? "Restore" : "Archive"}
-        </button>
+        </Button>
         {restoreBlocked && <span>3 of 3 pinned</span>}
       </div>
-    </div>
+    </Card>
   )
 }
 
@@ -143,10 +151,10 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
   const characters = plotPoints.filter((p) => p.type === T.CHARACTER && !draft.characterIds?.includes(p.id) && !p.archived)
 
   return (
-    <form className="plot-point-card plot-point-form" aria-label={`Edit ${PlotPointTypeLabels[draft.type]}`}
+    <form className="ui-card plot-point-card plot-point-form" aria-label={`Edit ${PlotPointTypeLabels[draft.type]}`}
       onSubmit={(e) => { e.preventDefault(); if (valid) onSave(draft) }}>
       {!isStoryByte && (
-        <label>Name <input type="text" maxLength={L.nameMax} {...text("name")} /></label>
+        <label>Name <TextField type="text" maxLength={L.nameMax} {...text("name")} /></label>
       )}
       {!isStoryByte && (
         <PinnedAliasFields
@@ -161,28 +169,28 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
       )}
       {isCharacter && (
         <>
-          <label>Age <textarea maxLength={L.textMax} {...text("age")} /></label>
+          <label>Age <TextArea maxLength={L.textMax} {...text("age")} /></label>
           <ListField label="Skills" items={draft.skills} onChange={set("skills")} />
           <ListField label="Personality traits" items={draft.traits} onChange={set("traits")} />
-          <label>Appearance <textarea maxLength={L.textMax} {...text("appearance")} /></label>
-          <label>Goal <textarea maxLength={L.textMax} {...text("goal")} /></label>
-          <label>Description <textarea maxLength={L.textMax} {...text("description")} /></label>
+          <label>Appearance <TextArea maxLength={L.textMax} {...text("appearance")} /></label>
+          <label>Goal <TextArea maxLength={L.textMax} {...text("goal")} /></label>
+          <label>Description <TextArea maxLength={L.textMax} {...text("description")} /></label>
         </>
       )}
       {draft.type === T.LOCATION && (
-        <label>Ambience <textarea maxLength={L.textMax} {...text("ambience")} /></label>
+        <label>Ambience <TextArea maxLength={L.textMax} {...text("ambience")} /></label>
       )}
       {isStoryByte && (
         <>
-          <label>Plot <textarea maxLength={L.textMax} {...text("plot")} /></label>
-          <label>Year <input type="text" maxLength={L.nameMax} value={draft.timestamp.year} onChange={(e) => set("timestamp")({ ...draft.timestamp, year: e.target.value })} /></label>
-          <label>Day <input type="text" maxLength={L.nameMax} value={draft.timestamp.day} onChange={(e) => set("timestamp")({ ...draft.timestamp, day: e.target.value })} /></label>
-          <label>Time of day <input type="text" maxLength={L.nameMax} value={draft.timestamp.timeOfDay} onChange={(e) => set("timestamp")({ ...draft.timestamp, timeOfDay: e.target.value })} /></label>
+          <label>Plot <TextArea maxLength={L.textMax} {...text("plot")} /></label>
+          <label>Year <TextField type="text" maxLength={L.nameMax} value={draft.timestamp.year} onChange={(e) => set("timestamp")({ ...draft.timestamp, year: e.target.value })} /></label>
+          <label>Day <TextField type="text" maxLength={L.nameMax} value={draft.timestamp.day} onChange={(e) => set("timestamp")({ ...draft.timestamp, day: e.target.value })} /></label>
+          <label>Time of day <TextField type="text" maxLength={L.nameMax} value={draft.timestamp.timeOfDay} onChange={(e) => set("timestamp")({ ...draft.timestamp, timeOfDay: e.target.value })} /></label>
           <label>Location
-            <select value={draft.locationId} onChange={(e) => set("locationId")(e.target.value)}>
+            <Select value={draft.locationId} onChange={(e) => set("locationId")(e.target.value)}>
               <option value="">None</option>
               {locations.map((l) => <option key={l.id} value={l.id}>{l.name}{l.archived ? " (archived)" : ""}</option>)}
-            </select>
+            </Select>
           </label>
           <div>
             Characters ({draft.characterIds.length}/{L.listMax})
@@ -191,30 +199,27 @@ function EditPlotPointCard ({ plotPoint, plotPoints, onSave, onCancel }) {
                 const c = byId(plotPoints, id)
                 const name = c ? c.name : id
                 return (
-                  <span className="plot-point-trigger" key={id}>
-                    {name}
-                    <button type="button" aria-label={`Remove character: ${name}`} onClick={() => set("characterIds")(draft.characterIds.filter((i) => i !== id))}>x</button>
-                  </span>
+                  <Chip key={id} onRemove={() => set("characterIds")(draft.characterIds.filter((i) => i !== id))} removeLabel={`Remove character: ${name}`}>{name}</Chip>
                 )
               })}
             </div>
-            <select aria-label="Add character" value="" disabled={draft.characterIds.length >= L.listMax}
+            <Select aria-label="Add character" value="" disabled={draft.characterIds.length >= L.listMax}
               onChange={(e) => e.target.value && set("characterIds")([...draft.characterIds, e.target.value])}>
               <option value="">Add a character...</option>
               {characters.filter((c) => !draft.characterIds.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </Select>
           </div>
           <ListField label="Old trigger words" items={draft.legacyKeywords ?? []} onChange={set("legacyKeywords")} max={L.legacyKeywordsMax} />
           <span>Old trigger words are no longer matched. Copy the useful ones into the aliases of a Character or Location.</span>
         </>
       )}
       <label>
-        <input type="checkbox" checked={draft.locked} onChange={(e) => set("locked")(e.target.checked)} />
+        <Checkbox checked={draft.locked} onChange={(e) => set("locked")(e.target.checked)} />
         Locked (the AI may not change it)
       </label>
       <div className="plot-point-actions">
-        <button type="submit" disabled={!valid}>Save</button>
-        <button type="button" onClick={onCancel}>Cancel</button>
+        <Button type="submit" variant="primary" disabled={!valid}>Save</Button>
+        <Button type="button" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   )

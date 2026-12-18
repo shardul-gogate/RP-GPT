@@ -1,3 +1,5 @@
+import { Button } from "./ui/Button"
+import { TextField, Select, Checkbox } from "./ui/Fields"
 import { useState } from "react"
 import ModalShell from "./ModalShell"
 import { GameStateLimits as L } from "../utils/constants"
@@ -30,15 +32,15 @@ function GameStateForm ({ gameState, plotPoints, saveGameState, onDone }) {
 
   return (
     <div className="game-state-form">
-      <label>Time of day <input type="text" maxLength={L.fieldMax} value={timeOfDay} onChange={(e) => setTimeOfDay(e.target.value)} /></label>
-      <label>Day <input type="text" maxLength={L.fieldMax} value={day} onChange={(e) => setDay(e.target.value)} /></label>
-      <label>Year <input type="text" maxLength={L.fieldMax} value={year} onChange={(e) => setYear(e.target.value)} /></label>
+      <label>Time of day <TextField type="text" maxLength={L.fieldMax} value={timeOfDay} onChange={(e) => setTimeOfDay(e.target.value)} /></label>
+      <label>Day <TextField type="text" maxLength={L.fieldMax} value={day} onChange={(e) => setDay(e.target.value)} /></label>
+      <label>Year <TextField type="text" maxLength={L.fieldMax} value={year} onChange={(e) => setYear(e.target.value)} /></label>
       <label>
         Location
-        <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+        <Select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
           <option value="">(none)</option>
           {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
+        </Select>
       </label>
       {locations.length === 0 && <span>No locations yet. Add one in Plot Points.</span>}
       <fieldset>
@@ -46,14 +48,14 @@ function GameStateForm ({ gameState, plotPoints, saveGameState, onDone }) {
         {characters.length === 0 && <span>No characters yet. Add one in Plot Points.</span>}
         {characters.map((c) => (
           <label key={c.id}>
-            <input type="checkbox" checked={presentIds.includes(c.id)} disabled={full && !presentIds.includes(c.id)} onChange={() => toggle(c.id)} />
+            <Checkbox checked={presentIds.includes(c.id)} disabled={full && !presentIds.includes(c.id)} onChange={() => toggle(c.id)} />
             {c.name}
           </label>
         ))}
       </fieldset>
       <div className="plot-point-actions">
-        <button onClick={onDone}>Cancel</button>
-        <button onClick={save}>Save</button>
+        <Button onClick={onDone}>Cancel</Button>
+        <Button variant="primary" onClick={save}>Save</Button>
       </div>
     </div>
   )

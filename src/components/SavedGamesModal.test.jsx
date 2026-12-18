@@ -157,3 +157,10 @@ test("the confirm dialog is modal, labelled and takes focus", async () => {
   expect(dialog.getAttribute("aria-label")).toBeTruthy();
   expect(document.activeElement).toBe(dialog);
 });
+
+test("the saves are one named list with a row per save, and no Load button is primary", async () => {
+  open();
+  const list = await screen.findByRole("list", { name: "Saved games" });
+  expect(list.querySelectorAll("li")).toHaveLength(2);
+  expect(screen.getByLabelText("Load alpha").className).not.toContain("ui-btn--primary");
+});

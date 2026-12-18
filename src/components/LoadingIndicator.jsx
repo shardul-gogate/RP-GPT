@@ -1,10 +1,7 @@
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faStop } from '@fortawesome/free-solid-svg-icons';
+import { faStop } from "@fortawesome/free-solid-svg-icons";
+import { IconButton } from "./ui/Button";
 
+// Shown while a reply is written: a turning ring with a Stop button in its middle.
 export default function LoadingIndicator({ onStop }) {
-    return (
-        <button className="loading-indicator" onClick={onStop} title="Stop Generating" aria-label="Stop Generating" type="button">
-            <FontAwesomeIcon className="loading-indicator-stop-icon" icon={faStop} size='2x' />
-        </button>
-    );
+  return <IconButton className="loading-indicator" icon={faStop} label="Stop Generating" onClick={onStop} />;
 }

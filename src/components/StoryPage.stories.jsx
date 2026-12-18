@@ -24,3 +24,4 @@ export const WithProposalsAndChips = {
     ),
   },
 };
+export const QuickReviewOpen = { args: { turns, pending: 2, quickOpen: true } };

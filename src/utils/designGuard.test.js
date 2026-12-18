@@ -1,0 +1,129 @@
+import fs from "fs";
+import path from "path";
+
+// The design rules of V2_UI §12.4, as a test (V2-S12):
+//  1. A native button, input, select or textarea outside src/components/ui/ fails. Screens use the shared components.
+//  2. A hex colour in a stylesheet outside the token block of App.css fails.
+//  3. Reduced motion turns every transition and animation off.
+const src = path.join(__dirname, "..");
+const read = (...p) => fs.readFileSync(path.join(src, ...p), "utf8");
+const native = /<(button|input|select|textarea)[\s>/]/;
+
+const jsxFiles = (dir) => fs.readdirSync(path.join(src, dir), { withFileTypes: true })
+  .filter((e) => e.isFile() && /\.jsx$/.test(e.name) && !/\.(test|stories)\.jsx$/.test(e.name))
+  .map((e) => path.join(dir, e.name));
+const screens = [...jsxFiles("."), ...jsxFiles("components"), ...jsxFiles("stories")];
+
+test("the checker itself: it finds a native control and a hex outside :root", () => {
+  expect(native.test("<div><button onClick={x}>Go</button></div>")).toBe(true);
+  expect(native.test("<Button onClick={x}>Go</Button><TextField />")).toBe(false);
+  expect(/#[0-9a-fA-F]{3,8}\b/.test("a { color: #fff; }")).toBe(true);
+});
+
+test("there are screens to check", () => {
+  expect(screens.length).toBeGreaterThan(20);
+});
+
+test.each(screens)("%s uses no native button, input, select or textarea", (file) => {
+  expect(native.test(read(file))).toBe(false);
+});
+
+const withoutRoot = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/g, "");
+
+test("App.css and ui.css hold no hex colour outside the token block", () => {
+  for (const css of [read("App.css"), read("components", "ui", "ui.css")]) {
+    expect(withoutRoot(css).match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
+  }
+});
+
+test("under prefers-reduced-motion no transition or animation runs and the durations are zero", () => {
+  const css = read("components", "ui", "ui.css");
+  const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+  expect(block).toMatch(/--dur-fast:\s*0ms/);
+  expect(block).toMatch(/--dur:\s*0ms/);
+  expect(block).toMatch(/animation:\s*none\s*!important/);
+  expect(block).toMatch(/transition:\s*none\s*!important/);
+});
+
+test("every transition uses the duration tokens", () => {
+  for (const css of [read("App.css"), read("components", "ui", "ui.css")]) {
+    for (const m of css.matchAll(/transition:\s*([^;]+);/g)) {
+      if (m[1].trim() === "none !important") continue;
+      expect(m[1]).toMatch(/var\(--dur/);
+    }
+  }
+});
+
+// V2-S12 review S3: App.css lays the screens out and holds the tokens; the look (colour, background, font, border, shadow) is in ui.css.
+const lookProps = /^(color|background(-.*)?|font(-.*)?|box-shadow|text-decoration(-.*)?|border(-.*)?|outline.*|opacity|cursor|accent-color)$/;
+const declarations = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/g, "")
+  .match(/[a-z-]+\s*:[^;{}]+(?=;|\})/g) ?? [];
+
+test("the checker itself: it finds a look property", () => {
+  expect(declarations("a { color: red; margin: 0 }").filter((d) => lookProps.test(d.split(":")[0].trim()))).toEqual(["color: red"]);
+});
+
+test("App.css holds layout only: no colour, background, font, border, shadow or outline declaration outside the token block", () => {
+  const bad = declarations(read("App.css")).filter((d) => lookProps.test(d.split(":")[0].trim()));
+  expect(bad).toEqual([]);
+});
+
+test("the focus ring is a visible 3px outline in the focus colour on every control", () => {
+  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = css.match(/:focus-visible\s*\{([^}]*)\}/);
+  expect(rule).not.toBeNull();
+  expect(rule[1]).toMatch(/outline:\s*3px solid var\(--focus\)/);
+  expect(rule[1]).not.toMatch(/outline:\s*none/);
+});
+
+test("on a phone buttons, chips, fields and checkbox rows are at least the touch size (44px)", () => {
+  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phone = css.slice(css.indexOf("@media (max-width: 700px)"));
+  for (const sel of [".ui-btn, .ui-chip--action", ".ui-input, .ui-select", ".ui-check-row"]) {
+    const i = phone.indexOf(sel);
+    expect(i).toBeGreaterThan(-1);
+    expect(phone.slice(i, phone.indexOf("}", i))).toMatch(/min-height:\s*var\(--touch\)/);
+  }
+  expect(read("App.css")).toMatch(/--touch:\s*44px/);
+});
+
+// V2-S12 review r2: layout rules that only the screenshots caught. The text of all phone (max-width: 700px) blocks of a stylesheet, comments removed.
+const phoneBlocks = (css) => {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  let out = "";
+  for (let start = clean.indexOf("@media (max-width: 700px)"); start !== -1; start = clean.indexOf("@media (max-width: 700px)", start + 1)) {
+    let depth = 0;
+    for (let i = clean.indexOf("{", start); i < clean.length; i++) {
+      if (clean[i] === "{") depth++;
+      if (clean[i] === "}" && --depth === 0) { out += clean.slice(start, i); break; }
+    }
+  }
+  return out;
+};
+const bodyOf = (css, selector) => css.match(new RegExp(`(?:^|[}\\s])${selector.replace(/[.>\[\]]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+
+test("on a phone the story area can shrink: .canvas has min-height 0 (a larger value pushed the story off the screen)", () => {
+  expect(bodyOf(phoneBlocks(read("App.css")), ".canvas")).toMatch(/min-height:\s*0\b/);
+});
+
+test("on a desktop the saved-games list scrolls inside max-height 320px (the third row was clipped at 260px)", () => {
+  expect(bodyOf(read("App.css"), ".saved-games-list")).toMatch(/max-height:\s*320px/);
+});
+
+test("on a phone a saved-game row wraps, and its name or rename field takes a full row (not one letter per line)", () => {
+  const css = phoneBlocks(read("App.css"));
+  expect(bodyOf(css, ".saved-game")).toMatch(/flex-wrap:\s*wrap/);
+  expect(bodyOf(css, ".saved-game > .ui-list-row__body")).toMatch(/flex:\s*1 1 100%/);
+});
+
+test("on a phone the chip strip fades at its right edge (a sticky ::after, not a mask) and tabs wrap instead of clipping", () => {
+  const css = phoneBlocks(read("components", "ui", "ui.css"));
+  expect(bodyOf(css, ".chip-strip::after")).toMatch(/linear-gradient/);
+  expect(bodyOf(css, ".chip-strip::after")).toMatch(/position:\s*sticky/);
+  expect(bodyOf(css, ".chip-strip")).not.toMatch(/mask/); // a mask would clip the popover sheet, which is fixed inside the strip
+  expect(bodyOf(css, ".ui-tabs")).toMatch(/flex-wrap:\s*wrap/);
+});
+
+test("no comment in ui.css claims the story keeps a third of the screen (the rule is gone)", () => {
+  expect(read("components", "ui", "ui.css")).not.toMatch(/keeps a third/);
+});

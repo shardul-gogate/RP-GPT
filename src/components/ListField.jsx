@@ -1,3 +1,6 @@
+import { Button } from "./ui/Button";
+import { Chip } from "./ui/Chip";
+import { TextField } from "./ui/Fields";
 import { useState } from "react";
 import { PlotPointLimits as L } from "../utils/constants";
 
@@ -16,14 +19,11 @@ export default function ListField({ label, items, onChange, max = L.listMax, ite
       <legend>{label} ({items.length}/{max})</legend>
       <div className="plot-point-triggers">
         {items.map((item) => (
-          <span className="plot-point-trigger" key={item}>
-            {item}
-            <button type="button" aria-label={`Remove ${label}: ${item}`} onClick={() => onChange(items.filter((i) => i !== item))}>x</button>
-          </span>
+          <Chip key={item} onRemove={() => onChange(items.filter((i) => i !== item))} removeLabel={`Remove ${label}: ${item}`}>{item}</Chip>
         ))}
       </div>
       <div className="list-field-add">
-        <input
+        <TextField
           type="text"
           aria-label={`New ${label}`}
           value={text}
@@ -32,7 +32,7 @@ export default function ListField({ label, items, onChange, max = L.listMax, ite
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
         />
-        <button type="button" disabled={full || !text.trim()} onClick={add} aria-label={`Add ${label}`}>Add</button>
+        <Button type="button" disabled={full || !text.trim()} onClick={add} aria-label={`Add ${label}`}>Add</Button>
       </div>
       {full && <span className="field-note">Limit of {max} reached.</span>}
     </fieldset>

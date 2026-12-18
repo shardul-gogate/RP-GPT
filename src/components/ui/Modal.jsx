@@ -1,0 +1,62 @@
+import { useEffect, useRef } from "react";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
+import { IconButton, Button } from "./Button";
+import { useModalFocus } from "../../hooks/useModalFocus";
+
+// The windows of the app (V2_UI §4, §9, §12.3).
+//   Modal: a large window. role="dialog", aria-modal, labelled; on open, focus moves in; Tab stays inside; on close, focus returns to the opener.
+//          Escape calls onEscape (default onClose), so a window with an open form can close the form first. Full screen on the phone.
+//   Dialog: a small window with a title (the saved games dialog). Escape calls onEscape.
+//   ConfirmDialog: role="alertdialog", takes focus, Escape cancels. It asks; the caller acts. busy turns both buttons off.
+export function Modal({ label, title = label, onClose, onEscape, children }) {
+  const dialogRef = useRef(null);
+  useModalFocus(dialogRef);
+  return (
+    <div className="modal-overlay" onKeyDown={(e) => { if (e.key === "Escape") (onEscape ?? onClose)(); }}>
+      <div className="large-modal" role="dialog" aria-modal="true" aria-label={label} ref={dialogRef} tabIndex={-1}>
+        <div className="close-large-modal">
+          <h1 className="modal-title">{title}</h1>
+          <IconButton icon={faXmark} label="Close" onClick={onClose} />
+        </div>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Dialog({ title, onEscape, children }) {
+  return (
+    <div className="modal-overlay" onKeyDown={(e) => { if (e.key === "Escape") onEscape?.(); }}>
+      <div className="small-modal" role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ConfirmDialog({ message, confirmLabel = "Confirm", cancelLabel = "Cancel", busy = false, onConfirm, onCancel }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  return (
+    <div className="modal-overlay">
+      <div
+        className="confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Confirm"
+        aria-describedby="confirm-dialog-message"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
+        ref={ref}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}
+      >
+        <p id="confirm-dialog-message">{message}</p>
+        <div className="confirm-dialog-buttons">
+          <Button disabled={busy} onClick={onCancel}>{cancelLabel}</Button>
+          <Button variant="danger" disabled={busy} onClick={onConfirm}>{busy ? "Working…" : confirmLabel}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

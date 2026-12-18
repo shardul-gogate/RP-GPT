@@ -100,9 +100,9 @@ test("Undo of a plain update does not ask first", async () => {
 
 test("filters by source and by file", () => {
   open();
-  fireEvent.change(screen.getByLabelText("Filter by source"), { target: { value: "ai" } });
+  fireEvent.click(screen.getByRole("tab", { name: "AI" }));
   expect(screen.getAllByRole("listitem").filter((li) => li.className === "change-row")).toHaveLength(1);
-  fireEvent.change(screen.getByLabelText("Filter by source"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("tab", { name: "All sources" }));
   fireEvent.change(screen.getByLabelText("Filter by file"), { target: { value: "gamestate" } });
   expect(screen.getAllByRole("listitem").filter((li) => li.className === "change-row")).toHaveLength(2);
   fireEvent.change(screen.getByLabelText("Filter by file"), { target: { value: "quests" } });

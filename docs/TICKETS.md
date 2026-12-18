@@ -26,7 +26,7 @@ The Version 2 stories (`V2-Sn`) have their own status table and tickets below.
 
 Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/v2-sNN-short-name` merge back into it. The one-story-at-a-time rule applies across both tables.
 
-**V2 stories merged: 11 of 13** (V2-S10 is deferred, optional and not built). Current story: none (V2-S11 is merged and `In review`; V2-S12 is `Todo`). V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9 and V2-S11 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11, V2-S12.
+**V2 stories merged: 12 of 13** (V2-S10 is deferred, optional and not built). V2-S12 is merged locally into `rpgpt-v2` and `In review`. V2-S1, V2-S2a, V2-S2b, V2-S3, V2-S4, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S11 and V2-S12 are merged with their manual browser checks still open. Order: V2-S1, V2-S3, V2-S4, V2-S2a, V2-S2b, V2-S5, V2-S6, V2-S7, V2-S8, V2-S9, V2-S10, V2-S11, V2-S12.
 
 | ID | Story | Size | Status | PR | Started | Merged | Notes |
 |---|---|---|---|---|---|---|---|
@@ -42,7 +42,7 @@ Plan: [V2_PLAN.md](V2_PLAN.md). Epic branch `rpgpt-v2`; story branches `feature/
 | V2-S9 | Auto summary | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` on 2026-12-17 after two independent reviews, but not `Done`. Gate 4 (manual browser check with real Ollama) and the owner's review are open; nothing was run against a real model. Data rewrite: the owner's live `summary.json` was `[]`, so nothing changed (backup and md5s in `/tmp/rpgpt-live-backup-v2s9`). Report: `/tmp/rpgpt-v2/s09-build-report.md` |
 | V2-S10 | Optional semantic memory search | M | Deferred | | | | Optional; deferred (conductor, 2026-12-17): needs a real embedding model to test. V2-S11 does not depend on it |
 | V2-S11 | UI/UX design and screenshot tooling | L | In review | | 2026-12-17 | 2026-12-17 | Squash-merged locally into `rpgpt-v2` after two independent reviews, but not `Done`: gate 4 (manual browser check with real Ollama) has not been run. Last story by owner ruling (2026-12-16). Baselines are git-ignored (6 MB, over the 3 MB rule) and valid on one machine; make them with `npm run test:visual:update` |
-| V2-S12 | UI/UX refresh and shared design system | L | Todo | | | | Owner request 2026-12-18. Docs and wireframes only so far ([V2_UI.md](V2_UI.md) section 12, [V2_WIREFRAMES.html](V2_WIREFRAMES.html)). Depends on V2-S11, which is `In review`: start only after the one-story rule allows it |
+| V2-S12 | UI/UX refresh and shared design system | L | In review | 2026-12-18 | | 2026-12-18 | Built on `feature/v2-s12-ui-refresh` (from `rpgpt-v2` 3d90135), squash-merged locally into `rpgpt-v2`, not `Done`: gate 4 (browser check with real Ollama) was not run. One neutral dark theme; style variants are V2-S13. Report `/tmp/rpgpt-v2/s12-build-report.md`. Review r2 fixes: light checks only (clean npm ci, root tests, build, build-storybook, one break per fix). The screenshot suite was run in full while fixing (twice, baselines regenerated, git-ignored), then not run again as the owner ruled; it is not a gate for this round. After the merge the screenshot suite was not run (owner ruling 2026-12-18); the baselines are git-ignored, so a fresh machine needs `npm run test:visual:update` before `npm run test:visual`. Review r3 nit N1 fixed (`designGuard.test.js` pins the desktop saved-games list `max-height: 320px`; a break to 260px fails it). N2 (Delete wraps to a second line at 320 px) skipped: it fits and reads fine |
 
 ## Story tickets
 
@@ -334,21 +334,28 @@ Notes: built on `feature/v2-s11-ui-ux` from `rpgpt-v2` 4fcf932; report `/tmp/rpg
 
 ### V2-S12: UI/UX refresh and shared design system
 Depends on: V2-S11 · Branch: `feature/v2-s12-ui-refresh` · Spec: STORIES.md V2-S12 · Design: [V2_UI.md](V2_UI.md) section 12, [V2_WIREFRAMES.html](V2_WIREFRAMES.html)
-- [ ] Every shared component listed in Scope exists in `src/components/ui/` with a story for each state, at desktop and phone width
-- [ ] Every screen uses the shared components; the design guard test passes (no native form controls outside `ui/`, no hex colours outside the token block)
-- [ ] No one-off styles: `src/App.css` holds layout only outside the token block
-- [ ] Tokens cover colour, type, spacing, radius, elevation and motion; the contrast test covers every pair and the focus ring (AA)
-- [ ] With `prefers-reduced-motion: reduce`, no transition or animation runs
-- [ ] Keyboard: every control is reachable and operable; Tabs, modals, popovers and toasts follow V2_UI.md (component tests)
-- [ ] Flows: Accept and Decline from the chip popover; top-bar groups; Undo from one place (component tests)
-- [ ] Phone and desktop screenshots exist for every story; none scrolls sideways
-- [ ] `npm run test:visual` passes twice in a row; one deliberate token change fails it
-- [ ] Every existing root and `node/` test still passes; none deleted, skipped or loosened (test-file diff listed here)
-- [ ] `npm run build` and `npm run build-storybook` work; `dependencies` unchanged
-- [ ] V2_UI.md section 12 and V2_WIREFRAMES.html match the built screens
-- [ ] Gates in STORIES §1 pass
+- [x] Every shared component listed in Scope exists in `src/components/ui/` with a story for each state, at desktop and phone width
+- [x] Every screen uses the shared components; the design guard test passes (no native form controls outside `ui/`, no hex colours outside the token block)
+- [x] No one-off styles: `src/App.css` holds the tokens and layout only; every colour, background, font, border, shadow and outline moved to `ui.css` (review r1 S3); `designGuard.test.js` fails any such declaration in `App.css`
+- [x] Tokens cover colour, type, spacing, radius, elevation and motion; the contrast test covers every pair and the focus ring (AA)
+- [x] With `prefers-reduced-motion: reduce`, no transition or animation runs
+- [x] Keyboard: Tabs, modals, popovers, top bar and toasts follow V2_UI.md (component tests); Tabs are on the plot point type and Changes source filters, List on the saved games, the Toast host on every toast and its errors are `role="alert"` (review r1 S4; tested)
+- [x] Flows: Accept and Decline from the chip popover; top-bar groups; Undo from one place (component tests)
+- [x] Phone and desktop screenshots exist for every story; none scrolls sideways (the spec fails a story that does)
+- [x] `npm run test:visual` passes twice in a row; one deliberate token change fails it
+- [x] Every existing root and `node/` test still passes; none deleted, skipped or loosened (test-file diff listed here)
+- [x] `npm run build` and `npm run build-storybook` work; `dependencies` unchanged
+- [x] V2_UI.md section 12 matches the built components; V2_WIREFRAMES.html shows the built phone bar (two rows of icons, no More sheet), the Quick review button and no Settings Tabs (review r1 S5); the remaining differences are listed in V2_UI §12.6
+- [ ] Gates in STORIES §1 pass (gate 4, the manual browser check with real Ollama, was not run)
 
-Notes: planning only (docs and wireframes added on `docs/v2-s12-ui-refresh`). No app code yet.
+Notes: built on `feature/v2-s12-ui-refresh` from `rpgpt-v2` 3d90135; report `/tmp/rpgpt-v2/s12-build-report.md`. Review round 1 (`/tmp/rpgpt-v2/s12-review-r1.md`) findings fixed in new commits; fix report `/tmp/rpgpt-v2/s12-fix-report-r1.md`. Round 1 fixes: App.css is layout only; Tabs and List on screens; the phone story area no longer covered by chips or the popover (bottom sheet); 44 px fields; the top bar is after the input in the page on a phone; the error toast was not an alert (fixed); scene header shares one helper and shows a load error; 320 x 568 screenshots of the story view. Round 1 not run: gate 4, real phone, other browsers, `node/` tests (no node file changed). The visual suite is timing-sensitive under heavy machine load (select widths differ by 1 to 2 px with 8 workers); it passed twice with `--workers=3`.
+- **Library:** `src/components/ui/` has Button, IconButton, TextField, TextArea, Select, Checkbox, Chip, Badge, Card, Tabs, Modal (with Dialog and ConfirmDialog), Popover, Toast and ToastHost, EmptyState, LoadingState, ErrorState, List, ListRow, ReviewRow, SceneHeader and TopBar, with `ui.css` for their look. `ModalShell` and `ConfirmDialog` are one-line re-exports so imports and tests are unchanged. `IconButton.jsx` and `CardIconButton.jsx` (enum buttons) were deleted; `InputIcon`, `LoadingIndicator`, `TopAppBar` are built on the library.
+- **Tokens:** `:root` in `App.css` now has surface 0 to 3, text, accent, state, type, space 1 to 6, radius s/m/l, elevation, motion and `--touch`. The overlay and shadows are tokens too. The Google Fonts imports are gone (system and serif stacks only). `App.css` is layout only; no hex outside `:root` (`designGuard.test.js`).
+- **Flows:** top bar in groups Story, World, Game (a bottom bar on the phone); a scene header above the story; a quick-review button beside the pending chip opens a popover with Accept and Decline per pending change and "Open the inbox". The chip itself still opens the inbox (existing tests click it). Undo stays in Changes, the one place.
+- **Test files changed (no test deleted, skipped or loosened):** `src/utils/contrast.test.js`: token names renamed to the new ones (text-color to text, background-color to surface-0, surface-color to surface-1, hover-background-color to surface-2, disabled-text-color to surface-3, primary-accent-color to accent, secondary-accent-color to state-pending, focus-color to focus, muted-text-color to text-muted, on-primary-color to text-on-accent, error-text-color to state-error, error-background-color to state-error-bg, warning-text-color to state-warning, warning-background-color to state-warning-bg, success-text-color to state-accepted); it now reads `ui.css` too; the two allowed literal colours were removed (they are tokens now, so the rule is stricter); about 40 pairs and the focus ring on four surfaces were added. Added: `designGuard.test.js`, `ui/ui.test.jsx`, `WorldChips.quick.test.jsx`. Every other existing test file is unchanged.
+- **Gates after review r1 (light, owner ruling; clean `npm ci`):** root 638 tests in 40 suites; `npm run build` compiled; `npm run build-storybook` completed; `npm run test:visual` 320 passed twice (155 stories, plus the story view at 320 x 568); baselines regenerated (`test:visual:update`) because the screens changed; 24 deliberate breaks for the new fixes, all caught (`/tmp/rpgpt-v2/s12-breaks-r1-all.log`). `node/` tests not run (no node file changed). Not run: gate 4, real phone, other browsers.
+- **Gates of the first build (superseded):** root 617 tests in 36 suites (523 before the new tests were added, 513 at V2-S11); `node/` tests not run, no node file changed; `npm run build` compiled; `npm run build-storybook` completed; `npm run test:visual` 310 passed twice in a row (155 stories, desktop 1280 x 800 and phone 375 x 667). A deliberate token change (`--accent`) made 169 of 310 fail and reverting it passed. Eight deliberate code breaks (Tabs arrows, Popover focus return, a hex in App.css, a native button in WorldPanel, the reduced-motion rule, the wrong id on Decline, the TopBar arrow wrap, aria-invalid) were each caught by a test. **Not run:** gate 4 (browser check with real Ollama), a clean `npm ci` of the final head, `node/` tests, real-phone check, other browsers.
+- **Deviations:** the static `Toast` component has no screen of its own (`ToastHost` gives it to every toast), and `List` is not used for plot points and quests (those are cards in a grid). Settings keeps its fieldsets, no Tabs. The world panel Edit button opens the Game state editor, not the editor of one item (review r1 N8: not built). The phone has a two-row bottom bar of icons, not Story, World, Game and More buttons. Icons are the existing FontAwesome set, not new SVG files. The Card type mark is an icon only. `window.confirm` calls are kept.
 
 ## Other tickets
 

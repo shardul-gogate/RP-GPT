@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, within, waitFor, act } from "@testing-library/react";
 import PlotPointsModal from "./PlotPointsModal";
-import { blankPlotPoint } from "../utils/plotPoints";
+import { blankPlotPoint, PlotPointTypeLabels } from "../utils/plotPoints";
 
 const base = { rev: 1, locked: false, archived: false, source: "user", createdAt: "t", updatedAt: "t" };
 const mira = { ...blankPlotPoint("character"), id: "pp_mira0001", name: "Mira", aliases: ["the ranger"], skills: ["archery"] };
@@ -207,10 +207,10 @@ test("an old-format item without a type or aliases does not crash the list", asy
 
 test("type filter, archived toggle and text filter (name, alias, old trigger word)", async () => {
   open([mira, mill, byte]);
-  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "location" } });
+  fireEvent.click(screen.getByRole("tab", { name: PlotPointTypeLabels.location }));
   expect(screen.getByLabelText("Location: Old Mill")).toBeTruthy();
   expect(screen.queryByLabelText("Character: Mira")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("tab", { name: "All types" }));
   fireEvent.change(screen.getByLabelText("Filter plot points"), { target: { value: "ranger" } });
   expect(screen.getByLabelText("Character: Mira")).toBeTruthy();
   expect(screen.queryByLabelText("Location: Old Mill")).toBeNull();

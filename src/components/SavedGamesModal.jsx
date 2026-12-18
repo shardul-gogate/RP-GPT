@@ -1,3 +1,8 @@
+import { Button } from "./ui/Button"
+import { List, ListRow } from "./ui/List"
+import { Dialog } from "./ui/Modal"
+import { EmptyState, ErrorState, LoadingState } from "./ui/States"
+import { TextField } from "./ui/Fields"
 import { useEffect, useRef, useState } from 'react';
 import { SmallModalTypEnum } from '../utils/enums';
 
@@ -55,13 +60,12 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
   };
 
   return (
-    <div className="modal-overlay" onKeyDown={handleKeyDown}>
-      <div className="small-modal">
-        <h2>{isSave ? 'Save Game' : 'Load Game'}</h2>
+    <div onKeyDown={handleKeyDown}>
+      <Dialog title={isSave ? 'Save Game' : 'Load Game'}>
 
         {isSave && (
           <div className="saved-games-new">
-            <input
+            <TextField
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -69,42 +73,56 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
               aria-label="Game name"
               onKeyDown={onEnter(handleSave)}
             />
-            <button onClick={handleSave} disabled={!trimmed || saves === null}>Save</button>
+            <Button variant="primary" onClick={handleSave} disabled={!trimmed || saves === null}>Save</Button>
           </div>
         )}
 
-        <div className="saved-games-list">
-          {saves === null && <p className="state-note state-loading">Loading saves...</p>}
-          {listFailed && <p className="state-note state-error">Could not load saves.</p>}
-          {saves && saves.length === 0 && !listFailed && <p className="state-note">No saved games yet.</p>}
-          {saves && saves.map((save) => (
-            <div className="saved-game" key={save.name}>
-              {renaming && renaming.name === save.name ? (
-                <>
-                  <input
+        {saves === null && <LoadingState>Loading saves...</LoadingState>}
+        {listFailed && <ErrorState message="Could not load saves." />}
+        {saves && saves.length === 0 && !listFailed && <EmptyState>No saved games yet.</EmptyState>}
+        {saves && saves.length > 0 && (
+          <List label="Saved games" className="saved-games-list">
+            {saves.map((save) => (
+              renaming && renaming.name === save.name ? (
+                <ListRow
+                  key={save.name}
+                  className="saved-game"
+                  actions={
+                    <>
+                      <Button onClick={handleRename}>OK</Button>
+                      <Button onClick={() => setRenaming(null)}>Cancel</Button>
+                    </>
+                  }
+                >
+                  <TextField
                     type="text"
                     aria-label={`New name for ${save.name}`}
                     value={renaming.value}
                     onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
                     onKeyDown={onEnter(handleRename)}
                   />
-                  <button onClick={handleRename}>OK</button>
-                  <button onClick={() => setRenaming(null)}>Cancel</button>
-                </>
+                </ListRow>
               ) : (
-                <>
+                <ListRow
+                  key={save.name}
+                  className="saved-game"
+                  actions={
+                    <>
+                      {!isSave && <Button aria-label={`Load ${save.name}`} onClick={() => onConfirm(save.name)}>Load</Button>}
+                      <Button aria-label={`Rename ${save.name}`} onClick={() => setRenaming({ name: save.name, value: save.name })}>Rename</Button>
+                      <Button variant="danger" aria-label={`Delete ${save.name}`} onClick={() => setConfirming({ kind: 'delete', name: save.name })}>Delete</Button>
+                    </>
+                  }
+                >
                   <span className="saved-game-name">
                     {save.name}
                     <small> {new Date(save.modified).toLocaleString()}</small>
                   </span>
-                  {!isSave && <button aria-label={`Load ${save.name}`} onClick={() => onConfirm(save.name)}>Load</button>}
-                  <button aria-label={`Rename ${save.name}`} onClick={() => setRenaming({ name: save.name, value: save.name })}>Rename</button>
-                  <button aria-label={`Delete ${save.name}`} onClick={() => setConfirming({ kind: 'delete', name: save.name })}>Delete</button>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
+                </ListRow>
+              )
+            ))}
+          </List>
+        )}
 
         {confirming && (
           <div className="saved-games-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm" tabIndex={-1} ref={confirmRef}>
@@ -113,17 +131,17 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
                 ? `Delete '${confirming.name}'? This cannot be undone.`
                 : `A save named '${confirming.name}' exists. Overwrite it?`}
             </p>
-            <button onClick={() => setConfirming(null)}>Cancel</button>
-            <button onClick={confirming.kind === 'delete' ? handleDelete : () => onConfirm(confirming.name)}>
+            <Button onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button variant={confirming.kind === 'delete' ? 'danger' : 'primary'} onClick={confirming.kind === 'delete' ? handleDelete : () => onConfirm(confirming.name)}>
               {confirming.kind === 'delete' ? 'Confirm delete' : 'Overwrite'}
-            </button>
+            </Button>
           </div>
         )}
 
         <div className="small-modal-buttons">
-          <button onClick={onCancel}>Close</button>
+          <Button onClick={onCancel}>Close</Button>
         </div>
-      </div>
+      </Dialog>
     </div>
   );
 }

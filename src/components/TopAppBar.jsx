@@ -1,24 +1,28 @@
-import { IconButton } from "./IconButton";
-import { IconButtonEnum, LargeModalTypeEnum, SmallModalTypEnum } from "../utils/enums";
+import { faGear, faScroll, faBook, faFloppyDisk, faDownload, faUpload, faWandSparkles, faLocationDot, faEye, faClockRotateLeft, faInbox } from "@fortawesome/free-solid-svg-icons";
+import { TopBar } from "./ui/TopBar";
+import { LargeModalTypeEnum, SmallModalTypEnum } from "../utils/enums";
 
+// The top bar of the page (V2_UI §2, §12.3): the title and the tools in three groups. Opens the windows; owns no state.
 export default function TopAppBar({ saveHistory, openSmallModal, openLargeModal }) {
-
-  return (
-    <div className='top-app-bar'>
-      <div className="top-app-bar-title">RP-GPT</div>
-      <div className='top-app-bar-button-row' role="toolbar" aria-label="Tools">
-        <IconButton icon={IconButtonEnum.QUICK_SAVE} onClick={saveHistory} />
-        <IconButton icon={IconButtonEnum.FULL_SAVE} onClick={() => openSmallModal(SmallModalTypEnum.SAVE)} />
-        <IconButton icon={IconButtonEnum.LOAD} onClick={() => openSmallModal(SmallModalTypEnum.LOAD)} />
-        <IconButton icon={IconButtonEnum.PLOT_POINTS} onClick={() => openLargeModal(LargeModalTypeEnum.PLOT_POINTS)} />
-        <IconButton icon={IconButtonEnum.GAME_STATE} onClick={() => openLargeModal(LargeModalTypeEnum.GAME_STATE)} />
-        <IconButton icon={IconButtonEnum.QUESTS} onClick={() => openLargeModal(LargeModalTypeEnum.QUESTS)} />
-        <IconButton icon={IconButtonEnum.REVIEW} onClick={() => openLargeModal(LargeModalTypeEnum.REVIEW)} />
-        <IconButton icon={IconButtonEnum.CHANGES} onClick={() => openLargeModal(LargeModalTypeEnum.CHANGES)} />
-        <IconButton icon={IconButtonEnum.PROMPT_PREVIEW} onClick={() => openLargeModal(LargeModalTypeEnum.PROMPT_PREVIEW)} />
-        <IconButton icon={IconButtonEnum.SUMMARIZE} onClick={() => openLargeModal(LargeModalTypeEnum.SUMMARIZE)} />
-        <IconButton icon={IconButtonEnum.SETTINGS} onClick={() => openLargeModal(LargeModalTypeEnum.SETTINGS)} />
-      </div>
-    </div>
-  );
+  const large = (type) => () => openLargeModal(type);
+  const groups = [
+    { label: "Story", items: [
+      { id: "prompt", icon: faEye, label: "Prompt preview", onClick: large(LargeModalTypeEnum.PROMPT_PREVIEW) },
+      { id: "changes", icon: faClockRotateLeft, label: "Changes", onClick: large(LargeModalTypeEnum.CHANGES) },
+      { id: "review", icon: faInbox, label: "Review", onClick: large(LargeModalTypeEnum.REVIEW) },
+    ] },
+    { label: "World", items: [
+      { id: "plot", icon: faBook, label: "Plot Points", onClick: large(LargeModalTypeEnum.PLOT_POINTS) },
+      { id: "quests", icon: faScroll, label: "Quests", onClick: large(LargeModalTypeEnum.QUESTS) },
+      { id: "state", icon: faLocationDot, label: "Game state", onClick: large(LargeModalTypeEnum.GAME_STATE) },
+    ] },
+    { label: "Game", items: [
+      { id: "quick", icon: faFloppyDisk, label: "Quick Save", onClick: saveHistory },
+      { id: "save", icon: faDownload, label: "Full Save", onClick: () => openSmallModal(SmallModalTypEnum.SAVE) },
+      { id: "load", icon: faUpload, label: "Load", onClick: () => openSmallModal(SmallModalTypEnum.LOAD) },
+      { id: "summary", icon: faWandSparkles, label: "Summarize", onClick: large(LargeModalTypeEnum.SUMMARIZE) },
+      { id: "settings", icon: faGear, label: "Settings", onClick: large(LargeModalTypeEnum.SETTINGS) },
+    ] },
+  ];
+  return <TopBar title="RP-GPT" groups={groups} />;
 }

@@ -26,7 +26,7 @@ Where each V2 screen sits, how it behaves, and which states it shows. **Status: 
 |   ...                                        |                           |
 +----------------------------------------------+---------------------------+
 | [chip: 3 pending changes]  [chip: Location . Evening]  [summary banner]  |   (one strip, wraps)
-| Input  [ Describe your action . . . ]  Send  Retry  Continue  Erase      |
+| Input  [ Describe your action or dialogue ]  Send  Retry  Continue  Erase      |
 +--------------------------------------------------------------------------+
 ```
 
@@ -57,8 +57,8 @@ One breakpoint at **700 px** (`@media (max-width: 700px)` in `src/App.css`). Bet
 | Surface | At 700 px or less (as built) |
 |---|---|
 | Top bar | The title sits above the icons, which form a grid of 6 per row (two rows), each at least 44 px. Labels are tooltips and accessible names. **Deviation from the draft:** there is no overflow menu for Save, Load and Quick save: 11 icons fit in two rows, and a menu would add a control and a click for no gain |
-| World panel | Hidden, except for its one-line note and Retry: "Loading the world…", "Could not load the world" (with Retry) and "Could not refresh the world" show just above the chips. The location and time chip above the input shows Location and Time; tapping it opens the game state editor |
-| Chips (pending, location and time, summary) | One strip that wraps; the pending chip is first |
+| World panel | Hidden, except for its one-line note and Retry: "Loading the world…", "Could not load the world" (with Retry) and "Could not refresh the world" show just above the chips. The location and time chip above the input shows Location and Time on a wide screen only (on a phone the scene header already says it, and the Game state tool in the top bar opens the editor); tapping the chip opens the game state editor |
+| Chips (pending, location and time, summary) | One strip; the pending chip is first. On a phone the strip is one row that scrolls sideways with a faded right edge, and it has no location chip |
 | Large modals | Full screen (no border, no radius), single column; cards, settings rows and forms stack. **Deviation:** there is no back button, because lists and forms already share one column and Escape or Cancel closes a form |
 | Small modal and confirm dialog | Full width with 16 px margin on each side |
 | Proposal cards | Full width, rows stacked; Accept and Decline share the row, each at least 44 px high |
@@ -140,9 +140,9 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 - **Baselines** are PNG files in `e2e/__screenshots__/`, one per story and viewport, with no platform suffix. The folder is about 6 MB, over the 3 MB rule, so it is **git-ignored** and made on the machine by `npm run test:visual:update` (about 15 seconds). Run `npx playwright install chromium` once first. The screenshots are the demo material: open the folder to see every state. A baseline is only valid on the machine that made it (fonts and rendering differ between operating systems).
 - Colour tokens, spacing and sizes are CSS variables in `:root` of `src/App.css`. `src/utils/contrast.test.js` checks every text and background pair of the tokens against WCAG AA (4.5:1; 3:1 for the focus ring). Every control shows a 3 px focus ring on keyboard focus.
 
-## 12. Design system (planned, V2-S12)
+## 12. Design system (built, V2-S12)
 
-**Status: planned.** Sections 1 to 11 describe the app as V2-S11 built it. This section is the target for [V2-S12](STORIES.md); the wireframes are in [V2_WIREFRAMES.html](V2_WIREFRAMES.html) (open it in a browser; every screen at desktop and phone width, and a components sheet). When V2-S12 is built, this section is changed to match what was built.
+**Status: built** on `feature/v2-s12-ui-refresh`, in review. Sections 1 to 11 describe the app as V2-S11 built it; where they name a plain element or a one-row top bar, section 12 wins. The wireframes are in [V2_WIREFRAMES.html](V2_WIREFRAMES.html); differences from them are in 12.6.
 
 ### 12.1 Goals
 
@@ -152,7 +152,7 @@ Read-only. Sections in the order of V2_PLAN §4 (Rules, Summary, Memory, Mention
 
 ### 12.2 Tokens
 
-All are CSS variables in `:root` of `src/App.css`. Names below are the planned names; V2-S12 keeps the V2-S11 names that already exist and adds the rest.
+All are CSS variables in `:root` of `src/App.css`. Names below are the built names; V2-S12 kept the V2-S11 names that already exist and adds the rest.
 
 | Group | Tokens | Rule |
 |---|---|---|
@@ -178,15 +178,15 @@ All live in `src/components/ui/`, take props and callbacks, and call no backend 
 | `Chip` | Short status or filter | state (pending, location and time, summary), filter (on, off), removable (with a remove button of 44 px on the phone) | `button` when it acts; `role="status"` when it announces |
 | `Badge` | Small label on a row or card | AI, locked, sample, group, out of date, declined | Text, not colour alone |
 | `Card` | One world item or quest | character, location, quest, story byte, generic; normal, selected, archived, pending, out of date | Whole card is one tab stop when it opens something |
-| `Tabs` | Switch between a few views inside a window (plot point types, Changes filters) | selected, unselected, disabled | `role="tablist"`; arrows, Home, End; Tab leaves the list |
+| `Tabs` | Switch between a few views inside a window (built into the plot point type filter and the Changes source filter) | selected, unselected, disabled | `role="tablist"`; arrows, Home, End; Tab leaves the list |
 | `Modal` | Large window and small dialog on `ModalShell` and `ConfirmDialog` | large (full screen on phone), small, confirm (`alertdialog`), busy | `role="dialog"`, `aria-modal`, label, focus in and back, Tab trapped, Escape closes the top layer |
-| `Popover` | The pending chip's quick Accept and Decline | closed, open, empty | Opens on Enter or click, Escape closes and returns focus |
+| `Popover` | The pending chip's quick Accept and Decline | closed, open, empty | Opens on Enter or click and moves focus into the panel; Escape or Close returns focus to the trigger; Tab or a click outside closes. A bottom sheet on a phone |
 | `Toast` | Short result message | info, success, error | `role="status"`; errors `role="alert"`; never the only place an error shows |
 | `EmptyState`, `LoadingState`, `ErrorState` | The three non-filled states of every screen (section 10) | `ErrorState` has Retry | `role="status"`; error `role="alert"` |
 | `List`, `ListRow` | Any list (plot points, quests, saved games) | default, selected, archived; with trailing actions | One tab stop per row action; arrows move between rows |
 | `ReviewRow` | A proposal or a change-log entry (builds on `ProposalCard` and `ChangeLogRow`) | pending, linked group, out of date, declined, accepting; applied by user or AI, undone, undo newer first, grouped, turn removed | Names its target in the label, as in section 9 |
 | `SceneHeader` | Location and time above the story | filled, no location yet, loading | Heading level 2 |
-| `TopBar` | Grouped actions: Story (Prompt, Changes), World (Plot points, Quests, Game state), Game (Save, Load, Settings, Summary) | desktop row with group labels; phone bottom bar with a "More" sheet | `role="toolbar"`, arrow keys inside a group |
+| `TopBar` | Grouped actions: Story (Prompt, Changes), World (Plot points, Quests, Game state), Game (Save, Load, Settings, Summary) | desktop row with group labels; phone bottom bar of two rows of icons (no labels, no More sheet) | `role="toolbar"`, arrow keys inside a group |
 
 ### 12.4 Rules
 
@@ -202,13 +202,27 @@ All live in `src/components/ui/`, take props and callbacks, and call no backend 
 | Screen | Built from |
 |---|---|
 | Story view | `SceneHeader`, story turns, `Chip`, `Button`, `TextArea`, `ReviewRow` (inline proposals) |
-| World panel | `Card`, `Chip`, `List`, `EmptyState`, `ErrorState` |
+| World panel | `Card`, `Chip`, `Button`, `LoadingState`, `ErrorState` |
 | Review inbox, pending chip | `Modal`, `ReviewRow`, `Popover`, `Chip`, `Button` |
-| Changes log | `Modal`, `Tabs`, `ReviewRow`, `Select`, `EmptyState` |
+| Changes log | `Modal`, `Tabs` (source), `ReviewRow`, `Select` (file), `EmptyState` |
 | Prompt preview | `Modal`, `Card`, `Badge`, `ErrorState` |
-| Settings | `Modal`, `Tabs`, `TextField`, `Select`, `Checkbox`, `Button` |
-| Plot point, character, location, story byte editors | `Modal`, `Tabs`, `List`, `Card`, `TextField`, `TextArea`, `Checkbox`, `Chip`, `Badge` |
-| Quests | `Modal`, `List`, `Card`, `Select`, `TextField` |
+| Settings | `Modal`, `TextField`, `TextArea`, `Select`, `Button` (sections stay fieldsets, no Tabs) |
+| Plot point, character, location, story byte editors | `Modal`, `Tabs` (type), `Card`, `TextField`, `TextArea`, `Checkbox`, `Chip`, `Badge` |
+| Quests | `Modal`, `Card`, `Select`, `TextField` |
 | Game state | `Modal`, `TextField`, `Select`, `Chip` |
 | Summary draft and merge | `Modal`, `Card`, `TextArea`, `Button`, `Chip` |
 | Saved games dialog | `Modal`, `List`, `TextField`, `Button`, confirm dialog |
+
+### 12.6 As built: differences from the plan and the wireframes
+
+- **Token names:** the plan's names are the built names (`--surface-0..3`, `--text`, `--text-muted`, `--accent`, `--accent-quiet`, `--focus`, `--state-pending/accepted/stale/error/warning`, `--fs-*`, `--space-1..6`, `--radius-s/m/l`, `--elev-1..3`, `--dur-fast`, `--dur`, `--ease`, `--touch`). `--state-declined` is `--text-muted` (a dashed border and the word "declined" carry it). Extra tokens: `--border`, `--text-disabled`, `--text-on-accent`, `--overlay`, `--font-ui`, `--font-story`, `--state-error-bg`, `--state-warning-bg`, `--white`, `--success-color`, `--error-color` (solid toasts).
+- **Where the look lives:** `src/components/ui/ui.css` (components) and `src/App.css` (tokens and layout). `designGuard.test.js` fails a native control outside `ui/` and a hex outside `:root`. `contrast.test.js` covers every text, state and focus pair on every surface.
+- **Top bar:** one `role="toolbar"` with three labelled groups (Story: Prompt preview, Changes, Review; World: Plot Points, Quests, Game state; Game: Quick Save, Full Save, Load, Summarize, Settings). Left and Right arrows move between buttons across groups. At 700 px the bar sits at the bottom, the labels hide and the buttons wrap onto two rows of 44 px targets. The wireframe's Story / World / Game / More buttons with a More sheet were not built.
+- **Pending chip:** the chip still opens the inbox; a small "Quick review" button beside it opens the popover (Accept and Decline per pending change, "Open the inbox"). Out-of-date changes are not offered there. Undo stays only in Changes.
+- **Where Tabs, List and Toast are used (review r1, S4):** `Tabs` filter the plot point types and the Changes source (the file filter stays a `Select`). `ListRow` and `List` draw the saved games list. `ToastHost` gives every `react-hot-toast` toast the `Toast` look and makes errors `role="alert"` (the library default is `status`, so the host re-renders error toasts with alert props). Not on a screen: the static `Toast` component (the host is its screen use) and `List` for plot points and quests (those are cards in a grid, not rows). Settings keeps its fieldsets, because every field must stay visible for validation errors.
+- **World panel Edit (review r1, N8):** the Edit button opens the Game state editor, not the editor of one item. Editing an item from its card needs a per-item entry point in the plot point and quest editors and is not built.
+- **Phone order and sizes (review r1):** on a phone the top bar is rendered after the input (not moved with CSS), so Tab order follows the screen. Fields and checkbox rows are 44 px; the chip strip is one row that scrolls inside its own box; the quick review popover is a bottom sheet with a Close button.
+- **Card:** the type mark is an icon (aria-hidden); the card text or a Badge says the kind in words.
+- **Icons:** the existing FontAwesome set; no new SVG files.
+- **Fonts:** system UI stack and a serif stack for the story and the scene title; the Google Fonts imports were removed.
+- **Reduced motion:** `prefers-reduced-motion: reduce` sets `--dur-fast` and `--dur` to 0 and `animation: none`, `transition: none` on everything.

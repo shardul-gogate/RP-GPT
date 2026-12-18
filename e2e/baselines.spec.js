@@ -45,7 +45,7 @@ test("no baseline is a blank image, and every story has a baseline at both width
   const missing = [];
   const blank = [];
   for (const story of stories) {
-    for (const width of ["desktop", "phone"]) {
+    for (const width of ["desktop", "phone", ...(story.id.startsWith("screens-story-view--") ? ["narrow"] : [])]) {
       const file = path.join(dir, `${story.id}--${width}.png`);
       if (!fs.existsSync(file)) missing.push(path.basename(file));
       else if (distinctValues(file) < MIN_DISTINCT) blank.push(path.basename(file));

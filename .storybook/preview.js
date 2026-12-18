@@ -1,4 +1,5 @@
 import "../src/index.css";
+import "../src/components/ui/ui.css";
 import "../src/App.css";
 import "./preview.css";
 
