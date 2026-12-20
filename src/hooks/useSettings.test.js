@@ -35,6 +35,16 @@ describe("useSettings", () => {
     act(() => result.current.saveSettings(old));
     expect(api.post.mock.calls.at(-1)[1]).toEqual({ ollamaModel: "m1", summaryModel: "m1", genre: "Noir" });
   });
+  // V2-S17: an old save or file may still hold theme. It never reaches state or a POST, so the server's 400 is never hit by the app.
+  test("theme is dropped on fetch, on save and on the model auto-correct", async () => {
+    api.get.mockResolvedValue({ ollamaModel: "gone", summaryModel: "m1", theme: "hud" });
+    const { result } = renderHook(() => useSettings(models));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    expect(api.post.mock.calls[0][1]).toEqual({ ollamaModel: "m1", summaryModel: "m1" });
+    expect(result.current.settings).not.toHaveProperty("theme");
+    act(() => result.current.saveSettings({ ollamaModel: "m1", theme: "terminal" }));
+    expect(api.post.mock.calls.at(-1)[1]).toEqual({ ollamaModel: "m1" });
+  });
   test("saveSettings sets and saves", async () => {
     api.get.mockResolvedValue({ a: 1 });
     const { result } = renderHook(() => useSettings());

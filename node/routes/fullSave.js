@@ -204,10 +204,6 @@ const lastModified = async (dir) => {
 // checked, and written into a staging folder beside live/. Only then is the staging folder renamed into place,
 // so a failure at any step leaves live/ as it was.
 // shortcut: the two renames are not one atomic step; if the second fails the first is undone. A crash between them leaves live.old-* beside live/.
-const liveTheme = async () => {
-    try { return JSON.parse(await fs.promises.readFile(path.join(LiveDir, "ollamasettings.json"), "utf8")).theme; } catch { return undefined; }
-};
-
 const swapInSave = async (loadDir) => {
     const suffix = `${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
     const stageDir = path.join(DataDir, `live.new-${suffix}`);
@@ -224,15 +220,11 @@ const swapInSave = async (loadDir) => {
             if (invalid) throw Object.assign(new Error(`Save has an invalid ${file}: ${invalid}`), { code: "EBADSAVE" });
             let out = text;
             if (file === "ollamasettings.json") {
-                // The theme is a player preference, not game data: Load Game keeps the live one (none stays none), whatever the save holds.
-                const keep = await liveTheme();
-                // The two fields removed in V2-S16 (an old save may still hold them) are dropped too, so a later settings write is not refused.
-                const { systemInstructions, summaryInstructions, ...rest } = parsed[file];
-                const hadOld = "systemInstructions" in parsed[file] || "summaryInstructions" in parsed[file];
-                if (hadOld || parsed[file].theme !== keep) {
-                    const { theme, ...bare } = rest;
-                    parsed[file] = keep === undefined ? bare : { ...bare, theme: keep };
-                    out = JSON.stringify(parsed[file], null, 2);
+                // The fields removed in V2-S16 and V2-S17 (systemInstructions, summaryInstructions, theme) are dropped from an old save, so a later settings write is not refused.
+                const { systemInstructions, summaryInstructions, theme, ...rest } = parsed[file];
+                if (Object.keys(rest).length !== Object.keys(parsed[file]).length) {
+                    parsed[file] = rest;
+                    out = JSON.stringify(rest, null, 2);
                 }
             }
             await fs.promises.writeFile(path.join(stageDir, file), out, "utf8");

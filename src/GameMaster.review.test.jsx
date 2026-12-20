@@ -87,8 +87,8 @@ const streamReply = (text = "Reply text.") => {
 };
 
 const send = async (text) => {
-  fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: text } });
-  await act(async () => { fireEvent.keyDown(screen.getByPlaceholderText(/Describe your action/), { key: "Enter" }); });
+  fireEvent.change(screen.getByLabelText("Describe your action"), { target: { value: text } });
+  await act(async () => { fireEvent.keyDown(screen.getByLabelText("Describe your action"), { key: "Enter" }); });
 };
 const click = async (name) => { await act(async () => { fireEvent.click(typeof name === "string" ? screen.getByText(name) : name); }); };
 const clickButton = (name) => click(screen.getByRole("button", { name }));
@@ -207,9 +207,13 @@ describe("review flow", () => {
     expect(screen.getByText("New location: Cellar")).toBeTruthy();
     // The move names the location the group creates.
     expect(screen.getByText(/Location: Tavern → Cellar/)).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /^Accept change/ })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /^Decline change/ })).toHaveLength(1);
-    await clickButton(/^Decline change/);
+    // S-B: the mockup's frame; the two changes are separate rows, the one Accept and Decline say "group"
+    expect(screen.getAllByRole("button", { name: /^Accept group/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Decline group/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Accept group/ }).textContent).toBe("Accept group");
+    expect(screen.queryByRole("button", { name: /^Accept change/ })).toBeNull();
+    expect(screen.getAllByText("pending")).toHaveLength(2);
+    await clickButton(/^Decline group/);
     // One call for the group: the first member's id (the server declines the whole group).
     expect(raw(ApiPaths.Api_Proposals_Status)).toEqual([{ ids: ["pr_new00001"], status: "declined" }]);
   });
@@ -360,7 +364,7 @@ describe("running, skipping and failing", () => {
     await renderGame();
     await click("Update world");
     await screen.findByText(/world update failed/);
-    await click("Retry");
+    await click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(raw(ApiPaths.Api_World_Extract)).toHaveLength(2));
     const [a, b] = raw(ApiPaths.Api_World_Extract);
     expect(a.runId).not.toBe(b.runId);
@@ -420,7 +424,7 @@ describe("Load Game, retry and erase", () => {
       return ok({});
     };
     await renderGame();
-    await act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Retry: regenerate last message")); });
     await waitFor(() => expect(raw(ApiPaths.Api_Proposals_Remove)).toEqual([{ ids: ["pr_loc00001"] }]));
     await waitFor(() => expect(raw(ApiPaths.Api_Changes_Undo)).toHaveLength(2));
     expect(window.confirm).toHaveBeenCalledTimes(1);
@@ -432,7 +436,7 @@ describe("Load Game, retry and erase", () => {
     server[ApiPaths.Api_Changes] = [{ id: "c_one00001", turnId: REPLY.id, groupId: "", at: T0, source: "ai", file: "gamestate", target: "gamestate", op: "set", before: gs(), after: gs(), status: "applied" }];
     window.confirm = jest.fn(() => false);
     await renderGame();
-    await act(async () => { fireEvent.click(screen.getByTitle("Delete Last Message")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Erase: delete last message")); });
     await waitFor(() => expect(raw(ApiPaths.Api_Proposals_Remove)).toEqual([{ ids: ["pr_ent00001"] }]));
     await waitFor(() => expect(window.confirm).toHaveBeenCalled());
     expect(raw(ApiPaths.Api_Changes_Undo)).toHaveLength(0);
@@ -441,7 +445,7 @@ describe("Load Game, retry and erase", () => {
 
   test("Retry of a reply with no proposals and no applied changes asks nothing", async () => {
     await renderGame();
-    await act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Retry: regenerate last message")); });
     await screen.findByText(/Reply text/);
     expect(window.confirm).not.toHaveBeenCalled();
     expect(raw(ApiPaths.Api_Proposals_Remove)).toHaveLength(0);
@@ -469,7 +473,7 @@ describe("review fixes (round 1)", () => {
     });
     render(<GameMaster />);
     await screen.findByText("Location: Market");
-    await act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Retry: regenerate last message")); });
     await waitFor(() => expect(api.postStream).toHaveBeenCalled());
     expect(order[0]).toBe("confirm");
     expect(order[1]).toBe("stream");
@@ -483,7 +487,7 @@ describe("review fixes (round 1)", () => {
     window.confirm = jest.fn(() => { order.push("confirm"); return false; });
     api.postStream.mockImplementation(async () => { order.push("stream"); });
     await renderGame();
-    await act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Retry: regenerate last message")); });
     await waitFor(() => expect(api.postStream).toHaveBeenCalled());
     expect(order).toEqual(["confirm", "stream"]);
     expect(raw(ApiPaths.Api_Changes_Undo)).toHaveLength(0);
@@ -538,7 +542,7 @@ describe("review fixes (round 1)", () => {
     await click("Update world");
     await screen.findByText(/updating world/);
     const [{ runId }] = raw(ApiPaths.Api_World_Extract);
-    await act(async () => { fireEvent.click(screen.getByTitle("Delete Last Message")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Erase: delete last message")); });
     await waitFor(() => expect(raw(ApiPaths.Api_World_Cancel)).toEqual([{ runId }]));
     expect(screen.queryByText(/updating world/)).toBeNull();
   });
@@ -570,7 +574,7 @@ describe("review inbox", () => {
     fireEvent.click(screen.getByTitle("Review"));
     expect(await screen.findByText("Could not load the proposals")).toBeTruthy();
     api.get.mockImplementation((url) => Promise.resolve(server[url]));
-    await click("Retry");
+    await click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Nothing to review.")).toBeTruthy();
   });
 
@@ -592,7 +596,7 @@ describe("retry wait window", () => {
     api.get.mockImplementation((url) => (url === ApiPaths.Api_Changes ? gate.then(() => server[url]) : Promise.resolve(server[url])));
     return async () => { await act(async () => { release(); }); await new Promise((r) => setTimeout(r, 50)); };
   };
-  const retryClick = () => act(async () => { fireEvent.click(screen.getByTitle("Regenerate Last Message")); });
+  const retryClick = () => act(async () => { fireEvent.click(screen.getByTitle("Retry: regenerate last message")); });
   const progressPosts = () => api.post.mock.calls.filter(([u]) => u === ApiPaths.Api_Progress).map(([, b]) => b.turns.map((t) => t.text));
 
   test("Stop Generating and the Update world button are not on screen during the wait", async () => {
@@ -629,7 +633,7 @@ describe("retry wait window", () => {
     await renderGame();
     const done = hold();
     await retryClick();
-    await act(async () => { fireEvent.click(screen.getByTitle("Delete Last Message")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Erase: delete last message")); });
     await done();
     expect(api.postStream).not.toHaveBeenCalled();
     expect(screen.queryByText("I knock")).toBeNull();
@@ -680,7 +684,7 @@ describe("retry wait window", () => {
     const done = hold();
     await retryClick();
     await retryClick();
-    await act(async () => { fireEvent.click(screen.getByTitle("Continue Generation")); });
+    await act(async () => { fireEvent.click(screen.getByTitle("Continue: continue generation")); });
     expect(api.postStream).not.toHaveBeenCalled();
     await done();
     expect(order).toEqual(["undo", "stream"]);

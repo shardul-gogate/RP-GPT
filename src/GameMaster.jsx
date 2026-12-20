@@ -42,7 +42,6 @@ import { useWorldUpdate } from "./hooks/useWorldUpdate";
 import { pendingCount, appliedEntriesOfTurn } from "./utils/proposals";
 import { sceneProps } from "./utils/scene";
 import toast from "react-hot-toast";
-import { setSavedTheme } from "./utils/theme";
 import { makeTurn, appendToTurn, editTurn, removeTurn, moveChaptersBack } from "./utils/turns";
 
 export default function GameMaster() {
@@ -109,10 +108,6 @@ export default function GameMaster() {
     onGenerateError: ollamaStatus.recheck,
   });
   const { settings, saveSettings, refetch: refetchSettings } = useSettings(models);
-  // The saved theme (V2-S13) is applied once the settings arrive and again when it changes; no theme means Storybook.
-  const settingsLoaded = settings !== null;
-  const savedTheme = settings?.theme;
-  useEffect(() => { if (settingsLoaded) setSavedTheme(savedTheme); }, [settingsLoaded, savedTheme]);
   // The worldUpdates mode as the last render saw it; absent means manual (V2-S7).
   const worldMode = settings?.worldUpdates ?? "manual";
   const worldModeRef = useRef(worldMode);
@@ -449,7 +444,6 @@ export default function GameMaster() {
           <UserInput
             value={prompt}
             onChange={setPrompt}
-            placeholder="Describe your action or dialogue"
             onSend={handleSend}
             eraseLastMessage={eraseLastMessage}
             retry={handleRetry}
@@ -460,7 +454,7 @@ export default function GameMaster() {
           />
         }
       />
-      {isSmallModalOpen && <SavedGamesModal smallModalTypeEnum={smallModalTypeEnum} listGames={listGames} renameGame={renameGame} deleteGame={deleteGame} onConfirm={handleSaveSmallModal} onCancel={handleCancelSmallModal} />}
+      {isSmallModalOpen && <SavedGamesModal smallModalTypeEnum={smallModalTypeEnum} listGames={listGames} renameGame={renameGame} deleteGame={deleteGame} onConfirm={handleSaveSmallModal} onCancel={handleCancelSmallModal} onSwitch={openSmallModal} />}
       {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.PLOT_POINTS &&
         <PlotPointsModal

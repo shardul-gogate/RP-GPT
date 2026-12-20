@@ -84,7 +84,7 @@ describe("the automatic draft", () => {
     await settle();
     expect(raw(ApiPaths.Api_Summary_Draft)).toHaveLength(1);
     kit.handlers[ApiPaths.Api_Summary_Draft] = undefined;
-    await click("Retry");
+    await click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(drafts()).toHaveLength(1));
     await screen.findByText(/pending a summary/);
   });

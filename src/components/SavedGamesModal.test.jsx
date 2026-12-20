@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import SavedGamesModal from "./SavedGamesModal";
 import { SmallModalTypEnum } from "../utils/enums";
 
@@ -75,9 +75,14 @@ test("Delete needs a confirm step, then deletes and re-lists", async () => {
   open();
   fireEvent.click(await screen.findByLabelText("Delete alpha"));
   expect(deleteGame).not.toHaveBeenCalled();
-  expect(screen.getByText(/Delete 'alpha'\?/)).toBeTruthy();
+  // S5: the confirm is its own small window (alertdialog) over the dialog, with the question as its title and Cancel and Delete
+  const confirm = screen.getByRole("alertdialog");
+  expect(within(confirm).getByRole("heading", { name: "Delete 'alpha'?" })).toBeTruthy();
+  expect(within(confirm).getByText("This cannot be undone.")).toBeTruthy();
+  expect(confirm.closest(".modal-overlay--confirm")).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Load Game" }).contains(confirm)).toBe(false);
   listGames.mockResolvedValue([saves[1]]);
-  fireEvent.click(screen.getByText("Confirm delete"));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(deleteGame).toHaveBeenCalledWith("alpha"));
   await waitFor(() => expect(screen.queryByText("alpha")).toBeNull());
   expect(screen.getByText("beta")).toBeTruthy();
@@ -88,7 +93,7 @@ test("cancelling the delete confirm deletes nothing", async () => {
   fireEvent.click(await screen.findByLabelText("Delete alpha"));
   fireEvent.click(screen.getByText("Cancel"));
   expect(deleteGame).not.toHaveBeenCalled();
-  expect(screen.queryByText("Confirm delete")).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
 test("Rename sends the new name and re-lists", async () => {
@@ -116,7 +121,7 @@ test("a failed rename keeps the rename field open", async () => {
 test("Close calls onCancel", async () => {
   open();
   await screen.findByText("alpha");
-  fireEvent.click(screen.getByText("Close"));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(onCancel).toHaveBeenCalled();
 });
 
@@ -145,7 +150,7 @@ test("Escape closes the confirm first, then the modal", async () => {
   fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(onCancel).not.toHaveBeenCalled();
-  fireEvent.keyDown(screen.getByText("Load Game"), { key: "Escape" });
+  fireEvent.keyDown(screen.getByRole("dialog", { name: "Load Game" }), { key: "Escape" });
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
@@ -163,4 +168,14 @@ test("the saves are one named list with a row per save, and no Load button is pr
   const list = await screen.findByRole("list", { name: "Saved games" });
   expect(list.querySelectorAll("li")).toHaveLength(2);
   expect(screen.getByLabelText("Load alpha").className).not.toContain("ui-btn--primary");
+});
+
+test("Load and Save tabs switch the mode and the footer has no Close (S-A)", async () => {
+  const onSwitch = jest.fn();
+  render(<SavedGamesModal smallModalTypeEnum={SmallModalTypEnum.LOAD} {...{ listGames, renameGame, deleteGame, onConfirm, onCancel, onSwitch }} />);
+  await screen.findByText("alpha");
+  expect(screen.getByRole("tab", { name: "Load" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("tab", { name: "Save" }));
+  expect(onSwitch).toHaveBeenCalledWith(SmallModalTypEnum.SAVE);
+  expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(1);
 });

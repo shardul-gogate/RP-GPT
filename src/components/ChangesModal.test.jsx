@@ -120,7 +120,7 @@ test("empty, loading and error states", () => {
   open({ status: "error" });
   expect(screen.getByRole("alert").textContent).toBe("Could not load the changes");
   const calls = refetch.mock.calls.length;
-  fireEvent.click(screen.getByText("Retry"));
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(refetch).toHaveBeenCalledTimes(calls + 1);
 });
 

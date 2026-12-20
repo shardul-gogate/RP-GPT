@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import SettingsModal from "./SettingsModal";
 
 test("saving keeps settings the form does not show (recentShare, summaryShare and an unknown key)", () => {
@@ -13,7 +13,7 @@ test("the summary model can be blank (the story model) and stays blank on Save",
   const saveSettings = jest.fn();
   const settings = { ollamaModel: "m", summaryModel: "", systemInstructions: "s", summaryInstructions: "x", options: {} };
   render(<SettingsModal settings={settings} saveSettings={saveSettings} ollamaModels={[{ model: "m" }, { model: "w" }]} closeModal={() => {}} />);
-  const select = screen.getByText("Select Summary Model:", { exact: false }).parentElement.querySelector("select");
+  const select = screen.getByLabelText("Summary model");
   expect(select.value).toBe("");
   expect(select.closest("fieldset").querySelector("legend").textContent).toBe("Summary"); // V2_UI §8: the summary model sits in the Summary section
   fireEvent.click(screen.getByText("Save"));
@@ -30,8 +30,8 @@ test("an invalid field is marked aria-invalid and tied to its message", () => {
   expect(input.getAttribute("aria-invalid")).toBeNull();
   fireEvent.change(input, { target: { value: "abc" } });
   expect(input.getAttribute("aria-invalid")).toBe("true");
-  const message = document.getElementById(input.getAttribute("aria-describedby"));
-  expect(message.getAttribute("role")).toBe("alert");
+  const message = input.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id)).find((el) => el.getAttribute("role") === "alert"); // the hint is described too
+  expect(message).toBeTruthy();
   expect(message.textContent.length).toBeGreaterThan(0);
 });
 
@@ -67,7 +67,7 @@ describe("story, context and world fields (V2-S8)", () => {
 
   test("the cut order is edited as three picks; choosing a layer already used swaps the two", () => {
     const saveSettings = open();
-    fireEvent.change(screen.getByLabelText("Cut first:"), { target: { value: "mentions" } });
+    fireEvent.change(screen.getByLabelText("Cut first"), { target: { value: "mentions" } });
     fireEvent.click(screen.getByText("Save"));
     expect(saveSettings.mock.calls[0][0].cutOrder).toEqual(["mentions", "summary", "memory"]);
   });
@@ -96,7 +96,7 @@ describe("story, context and world fields (V2-S8)", () => {
   test("the warning follows the story model chosen in the same form", () => {
     open({ ...base, worldModel: "w" });
     expect(screen.getByText(/world model differs/i)).toBeTruthy();
-    fireEvent.change(screen.getByText("Select Model:").nextSibling, { target: { value: "w" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "w" } });
     expect(screen.queryByText(/world model differs/i)).toBeNull();
   });
 });
@@ -138,4 +138,33 @@ describe("closing", () => {
     fireEvent.click(screen.getByTitle("Close"));
     expect(closeModal).toHaveBeenCalledTimes(1);
   });
+});
+
+// V2-S17: one look. There is no Appearance section and no Theme select, and an old settings object that holds theme saves without it.
+test("Settings has no Appearance section and no Theme select, and Save drops an old theme", () => {
+  const saveSettings = jest.fn();
+  render(<SettingsModal settings={{ ollamaModel: "m", summaryModel: "m", options: {}, theme: "hud" }} saveSettings={saveSettings} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
+  expect(screen.queryByText("Appearance")).toBeNull();
+  expect(screen.queryByText(/Theme/)).toBeNull();
+  expect(screen.queryByRole("option", { name: /Tavern|HUD|Storybook|Terminal/ })).toBeNull();
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[0][0]).not.toHaveProperty("theme");
+});
+
+// V2-S17 review S7: every field is the shared labelled field in the field grid, in the sections of the mockup; Cancel and Save are in the footer.
+test("Settings: every control has a visible label in a grid fieldset, House rules included, and Cancel closes", () => {
+  const closeModal = jest.fn();
+  const settings = { ollamaModel: "m", summaryModel: "", options: { temperature: 1, top_p: 1, top_k: 1, num_predict: 1, repeat_penalty: 1, repeat_last_n: 1, num_ctx: 1 } };
+  render(<SettingsModal settings={settings} saveSettings={() => {}} ollamaModels={[{ model: "m" }]} closeModal={closeModal} />);
+  for (const name of ["Model", "Persona", "Genre", "House rules", "Rules text sent to the model", "Context budget (words)", "Cut first", "World model", "Summary model", "recentShare", "temperature", "num_ctx"]) {
+    const control = screen.getByLabelText(name);
+    expect(control.closest("fieldset.settings-grid")).toBeTruthy();
+    expect(control.closest(".ui-field")).toBeTruthy();
+  }
+  expect(screen.getByLabelText("House rules").closest(".ui-field").className).toContain("settings-grid__wide");
+  expect(document.querySelector(".settings-ollama")).toBeNull();
+  const foot = document.querySelector(".ui-modal__foot");
+  expect(within(foot).getByText("Save")).toBeTruthy();
+  fireEvent.click(within(foot).getByText("Cancel"));
+  expect(closeModal).toHaveBeenCalled();
 });

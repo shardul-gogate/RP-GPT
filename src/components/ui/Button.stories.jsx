@@ -1,4 +1,3 @@
-import { faGear, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
 import { Button, IconButton } from "./Button";
 
 export default { title: "UI/Button", parameters: { layout: "padded" } };
@@ -18,5 +17,5 @@ export const Busy = { render: () => (
 ) };
 export const Focused = { render: () => <div style={row}><Button autoFocus>Focused (3 px ring)</Button></div> };
 export const Icons = { render: () => (
-  <div style={row}><IconButton icon={faGear} label="Settings" onClick={noop} /><IconButton icon={faPaperPlane} label="Send" variant="primary" onClick={noop} /><IconButton icon={faGear} label="Settings off" disabled /></div>
+  <div style={row}><IconButton icon={"set"} label="Settings" onClick={noop} /><IconButton icon={"send"} label="Send" variant="primary" onClick={noop} /><IconButton icon={"set"} label="Settings off" disabled /></div>
 ) };

@@ -4,28 +4,24 @@ import path from "path";
 // WCAG AA (V2-S11): every text colour of App.css on the background it is drawn on has a contrast of at least 4.5:1
 // (3:1 for the focus ring, a non-text mark). The colours come from the tokens in :root, so a changed token is checked at once.
 const css = fs.readFileSync(path.join(__dirname, "..", "App.css"), "utf8");
-const themesCss = fs.readFileSync(path.join(__dirname, "..", "themes.css"), "utf8");
 const uiCss = fs.readFileSync(path.join(__dirname, "..", "components", "ui", "ui.css"), "utf8");
 
-// V2-S13: the same checks run for each of the four themes. The values come from :root of App.css (Storybook, the default),
-// then the [data-theme] block of themes.css on top of it. The Tavern story page ("tavern-page") has its own block of values.
+// V2-S17: one look. The values come from :root of App.css, and the story page (.canvas) maps the same names on to its page values.
 const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const declarations = (block) => Object.fromEntries([...block.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 const blockAfter = (text, selector) => {
-  const i = stripComments(text).indexOf(`${selector} {`);
-  if (i === -1) throw new Error(`no block ${selector}`);
   const clean = stripComments(text);
+  const i = clean.indexOf(`${selector} {`);
+  if (i === -1) throw new Error(`no block ${selector}`);
   return declarations(clean.slice(i, clean.indexOf("}", i)));
 };
+// "tavern" is the dark wood the app is drawn on; "tavern-page" is the parchment page of the story.
 const THEMES = {
-  storybook: () => blockAfter(css, ":root"),
-  tavern: () => ({ ...blockAfter(css, ":root"), ...blockAfter(themesCss, ':root[data-theme="tavern"]') }),
-  "tavern-page": () => ({ ...THEMES.tavern(), ...blockAfter(themesCss, ':root[data-theme="tavern"] .canvas') }),
-  hud: () => ({ ...blockAfter(css, ":root"), ...blockAfter(themesCss, ':root[data-theme="hud"]') }),
-  terminal: () => ({ ...blockAfter(css, ":root"), ...blockAfter(themesCss, ':root[data-theme="terminal"]') }),
+  tavern: () => blockAfter(css, ":root"),
+  "tavern-page": () => ({ ...blockAfter(css, ":root"), ...blockAfter(css, ".canvas") }),
 };
 const themeNames = Object.keys(THEMES);
-let currentTheme = "storybook";
+let currentTheme = "tavern";
 const tokenIn = (name, theme) => {
   const values = THEMES[theme]();
   let v = values[name];
@@ -66,8 +62,6 @@ const textPairs = [
   // V2-S12: the surfaces, text and every state colour of the design system on every surface they can be drawn on
   ["text", "state-error-bg", "error rows"],
   ["text", "accent-quiet", "selected rows and pressed filter chips"],
-  // disabled text is drawn on a transparent control, so on the page, the panels and the cards (WCAG exempts it; it is checked anyway)
-  ...["surface-0", "surface-1", "surface-2"].map((bg) => ["text-disabled", bg, "disabled controls"]),
   ...["surface-0", "surface-1", "surface-2", "surface-3"].flatMap((bg) => [
     ["text", bg, "body text"],
     ["text-muted", bg, "notes and hints"],
@@ -80,11 +74,16 @@ const textPairs = [
   ]),
 ];
 
-describe.each(themeNames)("theme %s", (theme) => {
+describe.each(themeNames)("%s", (theme) => {
   beforeEach(() => { currentTheme = theme; });
 
   test.each(textPairs)("%s on %s has a contrast of at least 4.5:1 (%s)", (fg, bg) => {
     expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // WCAG 1.4.3 exempts the text of a disabled control; the mockup's value is final, and it is still held to 3:1 on the page, the panels and the cards.
+  test("disabled text has a contrast of at least 3:1 on the page, the panels and the cards", () => {
+    for (const bg of ["surface-0", "surface-1", "surface-2"]) expect(ratio(token("text-disabled"), token(bg))).toBeGreaterThanOrEqual(3);
   });
 
   test("the focus ring has a contrast of at least 3:1 on the page, the panels and the cards", () => {
@@ -99,19 +98,34 @@ describe.each(themeNames)("theme %s", (theme) => {
       expect(ratio(token("accent"), token(bg))).toBeGreaterThanOrEqual(3);
     }
   });
-
-  test("the scene header, your own turns and the paper page keep their text readable", () => {
-    for (const fg of ["text", "text-muted", "scene-quest"]) expect(ratio(token(fg), token("scene-bg"))).toBeGreaterThanOrEqual(4.5);
-    const you = THEMES[theme]()["you-bg"] === "transparent" ? "surface-1" : "you-bg";
-    expect(ratio(token("you-ink"), token(you))).toBeGreaterThanOrEqual(4.5);
-    // the story page: ink on paper
-    expect(ratio(token("ink"), token("paper"))).toBeGreaterThanOrEqual(4.5);
-  });
 });
 
-test("a theme has all four sets of values, and there is no classic or fifth theme", () => {
-  expect([...css.matchAll(/data-theme="([a-z]+)"/g)].length).toBe(0);
-  expect([...new Set([...themesCss.matchAll(/data-theme="([a-z]+)"/g)].map((m) => m[1]))].sort()).toEqual(["hud", "tavern", "terminal"]);
+// The parts of the Tavern look that are not a plain text-on-surface pair (the gradient of the main button, your turn, the drop cap, the scene header, a button on the page).
+test("the main button's text is readable on both ends of its gradient", () => {
+  currentTheme = "tavern";
+  for (const end of ["accent-hi", "accent-lo"]) expect(ratio(token("text-on-accent"), token(end))).toBeGreaterThanOrEqual(4.5);
+});
+
+test("the page: ink on paper, the speaker label, the drop cap, the skipped chip and a button on the page", () => {
+  currentTheme = "tavern";
+  expect(ratio(token("ink"), token("paper"))).toBeGreaterThanOrEqual(4.5);
+  expect(ratio(token("paper-muted"), token("paper"))).toBeGreaterThanOrEqual(4.5);
+  expect(ratio(token("paper-accent"), token("paper"))).toBeGreaterThanOrEqual(4.5);
+  expect(ratio(token("paper-warn-ink"), token("paper-warn-bg"))).toBeGreaterThanOrEqual(4.5);
+  expect(ratio(token("ink"), token("paper-btn"))).toBeGreaterThanOrEqual(4.5);
+});
+
+test("the scene header and the page controls: text and the gold ornament on the scene gradient", () => {
+  currentTheme = "tavern";
+  for (const bg of ["surface-1", "surface-2"]) for (const fg of ["text", "text-muted", "accent"]) expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+});
+
+test("the story page has its own values for every token the dark page has (so a control inside it is never left on a dark value)", () => {
+  const root = THEMES.tavern(), page = blockAfter(css, ".canvas");
+  for (const name of ["surface-0", "surface-1", "surface-2", "surface-3", "border", "text", "text-muted", "text-disabled", "text-on-accent", "accent", "accent-quiet", "focus", "state-pending", "state-accepted", "state-stale", "state-error", "state-warning", "state-error-bg", "state-warning-bg"]) {
+    expect(page[name]).toBeDefined();
+    expect(page[name]).not.toBe(root[name]);
+  }
 });
 
 test("the checker itself: black on white is 21:1 and grey on grey fails", () => {

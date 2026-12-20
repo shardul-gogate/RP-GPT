@@ -5,12 +5,14 @@ import { PerspectiveLabels, PersonaLabels } from "../utils/settingsForm";
 
 // The Story section of the Settings form (V2-S16): persona, genre, point of view and house rules, and a live preview of the Rules text
 // built from the unsaved values (the same buildRules the prompt and the preview use). The fixed rule texts are in utils/instructions.mjs.
-export default function PromptOptionsSection({ fields, setField, errors }) {
+// lead: a field placed first in the grid (the Settings window puts the story Model there).
+export default function PromptOptionsSection({ fields, setField, errors, lead }) {
   const rules = buildRules({ persona: fields.persona, genre: fields.genre, perspective: fields.perspective, houseRules: fields.houseRules });
   const count = [...fields.houseRules.trim()].length;
   return (
-    <fieldset className="settings-section">
+    <fieldset className="settings-section settings-grid">
       <legend>Story</legend>
+      {lead}
       <Select label="Persona" value={fields.persona} onChange={(e) => setField("persona", e.target.value)}>
         {PromptLimits.personas.map((p) => <option key={p} value={p}>{PersonaLabels[p]}</option>)}
       </Select>
@@ -26,6 +28,7 @@ export default function PromptOptionsSection({ fields, setField, errors }) {
       </Select>
       <TextArea
         className="settings-system-instructions"
+        fieldClassName="settings-grid__wide"
         label="House rules"
         hint={`Optional. Your own short rules, added at the end of the rules text. ${count} of ${PromptLimits.houseRulesMax} characters.`}
         error={errors.houseRules}
@@ -35,6 +38,7 @@ export default function PromptOptionsSection({ fields, setField, errors }) {
       />
       <TextArea
         className="settings-system-instructions"
+        fieldClassName="settings-grid__wide"
         label="Rules text sent to the model"
         hint={`Parts in order: ${rules.parts.map((p) => p.label).join(", ")}. Changing the persona, genre, perspective or house rules changes the start of the prompt, so Ollama recomputes the whole prompt on the next reply, once.`}
         rows={8}

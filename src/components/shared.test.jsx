@@ -71,6 +71,24 @@ test("the story view says what to do first when empty, and a turn can be opened 
   expect(screen.getByDisplayValue("Hello there")).toBeTruthy();
 });
 
+test("only the first reply of the story gets the drop cap class, and your own turn is not it (V2-S17)", () => {
+  const turns = [
+    { id: "t_1", role: "user", text: "I knock." },
+    { id: "t_2", role: "assistant", text: "The door opens." },
+    { id: "t_3", role: "assistant", text: "A second reply." },
+  ];
+  render(<Canvas turns={turns} onEditTurn={() => {}} />);
+  expect(screen.getByText("The door opens.").classList.contains("canvas-message--first-reply")).toBe(true);
+  expect(screen.getByText("A second reply.").classList.contains("canvas-message--first-reply")).toBe(false);
+  expect(screen.getByText("I knock.").classList.contains("canvas-message--first-reply")).toBe(false);
+  expect(screen.getByText("I knock.").dataset.role).toBe("user"); // the label "You" is CSS content on this role
+});
+
+test("a story with no reply yet has no drop cap", () => {
+  render(<Canvas turns={[{ id: "t_1", role: "user", text: "Hello" }]} onEditTurn={() => {}} />);
+  expect(document.querySelector(".canvas-message--first-reply")).toBeNull();
+});
+
 const sixTurns = () => Array.from({ length: 6 }, (_, i) => ({ id: `t_${i}`, role: "user", text: `turn ${i}` }));
 
 test("the story is ONE tab stop (roving tabindex): the last turn holds it, every turn is a button", () => {

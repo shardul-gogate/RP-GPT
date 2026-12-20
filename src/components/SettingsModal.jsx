@@ -1,7 +1,6 @@
 import { Button } from "./ui/Button"
 import { TextField, Select } from "./ui/Fields"
 import ModalShell from './ModalShell';
-import ThemePicker from './ThemePicker';
 import { useState } from 'react';
 import { ContextLimits } from '../utils/constants';
 import PromptOptionsSection from './PromptOptionsSection';
@@ -11,7 +10,6 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
   const [summaryModel, setSummaryModel] = useState(settings.summaryModel ?? '');
   const [options, setOptions] = useState(settings.options);
-  const [theme, setTheme] = useState(settings.theme); // undefined until the user picks one: an untouched Save adds no theme
   const [fields, setFields] = useState(() => initialFields(settings));
   const setField = (name, value) => setFields((f) => ({ ...f, [name]: value }));
   const errors = validateFields(fields);
@@ -20,10 +18,10 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   const handleSave = () => {
     if (invalid) return;
     const next = { ...settings, ollamaModel, summaryModel, options, ...toSettingsFields(fields) };
-    // V2-S16: an old file may still hold the two removed fields; the server refuses a POST that has them, so they are dropped here.
+    // An old file may still hold a removed field (V2-S16: the two instructions, V2-S17: theme); the server refuses a POST that has one, so they are dropped here.
     delete next.systemInstructions;
     delete next.summaryInstructions;
-    if (theme !== undefined) next.theme = theme;
+    delete next.theme;
     // A blank budget means the default, so a stored value must go.
     if (fields.contextBudgetWords.trim() === "") delete next.contextBudgetWords;
     if (fields.genre.trim() === "") delete next.genre;
@@ -42,163 +40,70 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   };
   const models = ollamaModels.map((m) => m.model);
 
+  // One option field of the Ollama sampling block: a labelled number box that keeps the other options.
+  const option = (key, label, parse) => (
+    <TextField label={label} type="number" value={options[key]} onChange={(e) => setOptions({ ...options, [key]: parse(e.target.value) })} />
+  );
+  const numeric = (name, label, extra) => (
+    <TextField label={label} type="text" inputMode="numeric" error={errors[name]} value={fields[name]} onChange={(e) => setField(name, e.target.value)} {...extra} />
+  );
+  const modelOptions = ollamaModels.map((model) => <option key={model.model} value={model.model}>{model.model}</option>);
+
+  // V2-S17 review S7: every field is the shared labelled field in the mockup's field grid (settings-grid), a section is a fieldset, Cancel and Save sit in the window's footer.
   return (
-    <ModalShell label="Settings" onClose={closeModal}>
-      <label className='settings-ollama'>
-        <span>Select Model: </span>
-        <Select value={ollamaModel} onChange={(e) => setOllamaModel(e.target.value)}>
-          {
-            ollamaModels.map(model => (
-              <option key={model.model} value={model.model}>{model.model}</option>
-            ))
-          }
-        </Select>
-      </label>
-      <ThemePicker value={theme} onChange={setTheme} />
-      <PromptOptionsSection fields={fields} setField={setField} errors={errors} />
-      <fieldset className="settings-section">
+    <ModalShell label="Settings" onClose={closeModal} footer={<><Button onClick={closeModal}>Cancel</Button><Button variant="primary" onClick={handleSave} disabled={invalid}>Save</Button></>}>
+      <PromptOptionsSection
+        fields={fields}
+        setField={setField}
+        errors={errors}
+        lead={<Select label="Model" value={ollamaModel} onChange={(e) => setOllamaModel(e.target.value)}>{modelOptions}</Select>}
+      />
+      <fieldset className="settings-section settings-grid">
         <legend>Context</legend>
-        <label className='settings-ollama'>
-          <span>Context budget (words, blank = default): </span>
-          <TextField type="text" inputMode="numeric" value={fields.contextBudgetWords} aria-invalid={errors.contextBudgetWords ? true : undefined} aria-describedby={errors.contextBudgetWords ? 'err-contextBudgetWords' : undefined} onChange={(e) => setField('contextBudgetWords', e.target.value)} />
-        </label>
-        {errors.contextBudgetWords && <span id="err-contextBudgetWords" role="alert">{errors.contextBudgetWords}</span>}
-        <label className='settings-ollama'>
-          <span>Recent turns kept whole (minimum): </span>
-          <TextField type="text" inputMode="numeric" value={fields.minRecentTurns} aria-invalid={errors.minRecentTurns ? true : undefined} aria-describedby={errors.minRecentTurns ? 'err-minRecentTurns' : undefined} onChange={(e) => setField('minRecentTurns', e.target.value)} />
-        </label>
-        {errors.minRecentTurns && <span id="err-minRecentTurns" role="alert">{errors.minRecentTurns}</span>}
-        <label className='settings-ollama'>
-          <span>Turns scanned for mentions: </span>
-          <TextField type="text" inputMode="numeric" value={fields.mentionTurns} aria-invalid={errors.mentionTurns ? true : undefined} aria-describedby={errors.mentionTurns ? 'err-mentionTurns' : undefined} onChange={(e) => setField('mentionTurns', e.target.value)} />
-        </label>
-        {errors.mentionTurns && <span id="err-mentionTurns" role="alert">{errors.mentionTurns}</span>}
+        {numeric("contextBudgetWords", "Context budget (words)", { hint: "Blank = default" })}
+        {numeric("minRecentTurns", "Recent turns kept whole (minimum)")}
+        {numeric("mentionTurns", "Turns scanned for mentions")}
         {['first', 'second', 'third'].map((place, i) => (
-          <label key={place} className='settings-ollama'>
-            <span>Cut {place}: </span>
-            <Select value={fields.cutOrder[i]} aria-invalid={errors.cutOrder ? true : undefined} aria-describedby={errors.cutOrder ? 'err-cutOrder' : undefined} onChange={(e) => setCut(i, e.target.value)}>
-              {ContextLimits.layers.map((l) => <option key={l} value={l}>{LayerLabels[l]}</option>)}
-            </Select>
-          </label>
+          <Select key={place} label={`Cut ${place}`} value={fields.cutOrder[i]} aria-invalid={errors.cutOrder ? true : undefined} onChange={(e) => setCut(i, e.target.value)}>
+            {ContextLimits.layers.map((l) => <option key={l} value={l}>{LayerLabels[l]}</option>)}
+          </Select>
         ))}
-        {errors.cutOrder && <span id="err-cutOrder" role="alert">{errors.cutOrder}</span>}
+        {errors.cutOrder && <span id="err-cutOrder" role="alert" className="ui-field__error settings-grid__wide">{errors.cutOrder}</span>}
       </fieldset>
-      <fieldset className="settings-section">
+      <fieldset className="settings-section settings-grid">
         <legend>World updates</legend>
-        <label className='settings-ollama'>
-          <span>World updates: </span>
-          <Select value={fields.worldUpdates} onChange={(e) => setField('worldUpdates', e.target.value)}>
-            {Object.entries(WorldUpdateLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </Select>
-        </label>
-        <label className='settings-ollama'>
-          <span>World model: </span>
-          <Select value={fields.worldModel} onChange={(e) => setField('worldModel', e.target.value)}>
-            <option value="">Same as the story model</option>
-            {/* A stored model that is not installed stays selectable, so Save does not change it by accident. */}
-            {fields.worldModel !== '' && !models.includes(fields.worldModel) && <option value={fields.worldModel}>{fields.worldModel} (not installed)</option>}
-            {models.map((m) => <option key={m} value={m}>{m}</option>)}
-          </Select>
-        </label>
+        <Select label="World updates" value={fields.worldUpdates} onChange={(e) => setField('worldUpdates', e.target.value)}>
+          {Object.entries(WorldUpdateLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select>
+        <Select label="World model" value={fields.worldModel} onChange={(e) => setField('worldModel', e.target.value)}>
+          <option value="">Same as the story model</option>
+          {/* A stored model that is not installed stays selectable, so Save does not change it by accident. */}
+          {fields.worldModel !== '' && !models.includes(fields.worldModel) && <option value={fields.worldModel}>{fields.worldModel} (not installed)</option>}
+          {models.map((m) => <option key={m} value={m}>{m}</option>)}
+        </Select>
         {worldModelDiffers(fields.worldModel, ollamaModel) && (
-          <span role="alert">The world model differs from the story model. Ollama may have to unload and reload models between a reply and its world update, which can slow the next reply.</span>
+          <p role="alert" className="notice notice-warning settings-grid__wide"><strong>Warning:</strong> The world model differs from the story model. Ollama may have to unload and reload models between a reply and its world update, which can slow the next reply.</p>
         )}
       </fieldset>
-      <fieldset className="settings-section">
+      <fieldset className="settings-section settings-grid">
         <legend>Summary</legend>
-        <label className='settings-ollama'>
-          <span>Select Summary Model: </span>
-          <Select value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
-            <option value="">Same as the story model</option>
-            {
-              ollamaModels.map(model => (
-                <option key={model.model} value={model.model}>{model.model}</option>
-              ))
-            }
-          </Select>
-        </label>
-        <label className='settings-ollama'>
-          <span>Summarize when the recent story passes this share of the context budget (recentShare): </span>
-          <TextField type="text" inputMode="decimal" value={fields.recentShare} aria-invalid={errors.recentShare ? true : undefined} aria-describedby={errors.recentShare ? 'err-recentShare' : undefined} onChange={(e) => setField('recentShare', e.target.value)} />
-        </label>
-        {errors.recentShare && <span id="err-recentShare" role="alert">{errors.recentShare}</span>}
-        <label className='settings-ollama'>
-          <span>Merge old chapters when the summary passes this share (summaryShare): </span>
-          <TextField type="text" inputMode="decimal" value={fields.summaryShare} aria-invalid={errors.summaryShare ? true : undefined} aria-describedby={errors.summaryShare ? 'err-summaryShare' : undefined} onChange={(e) => setField('summaryShare', e.target.value)} />
-        </label>
-        {errors.summaryShare && <span id="err-summaryShare" role="alert">{errors.summaryShare}</span>}
+        <Select label="Summary model" value={summaryModel} onChange={(e) => setSummaryModel(e.target.value)}>
+          <option value="">Same as the story model</option>
+          {modelOptions}
+        </Select>
+        <TextField label="recentShare" hint="Summarize when the recent story passes this share of the context budget." type="text" inputMode="decimal" error={errors.recentShare} value={fields.recentShare} onChange={(e) => setField('recentShare', e.target.value)} />
+        <TextField label="summaryShare" hint="Merge old chapters when the summary passes this share." type="text" inputMode="decimal" error={errors.summaryShare} value={fields.summaryShare} onChange={(e) => setField('summaryShare', e.target.value)} />
       </fieldset>
-      <label className='settings-ollama'>
-        <span>temperature: </span>
-        <TextField
-          type="number"
-          value={options.temperature}
-          onChange={(e) => setOptions(
-            { ...options, temperature: parseFloat(e.target.value) }
-          )}
-        />
-      </label>
-      <label className='settings-ollama'>
-        <span>top-p: </span>
-        <TextField
-          type="number"
-          value={options.top_p}
-          onChange={(e) => setOptions(
-            { ...options, top_p: parseFloat(e.target.value) }
-          )}
-        />
-      </label>
-      <label className='settings-ollama'>
-        <span>top-k: </span>
-        <TextField
-          type="number"
-          value={options.top_k}
-          onChange={(e) => setOptions(
-            { ...options, top_k: parseInt(e.target.value) }
-          )}
-        />
-      </label>
-      <label className='settings-ollama'>
-        <span>num_predict: </span>
-        <TextField
-          type="number"
-          value={options.num_predict}
-          onChange={(e) => setOptions(
-            { ...options, num_predict: parseInt(e.target.value) }
-          )}
-        />
-      </label>
-      <label className='settings-ollama'>
-        <span>repeat_penalty: </span>
-        <TextField
-          type="number"
-          value={options.repeat_penalty}
-          onChange={(e) => setOptions(
-            { ...options, repeat_penalty: parseFloat(e.target.value) }
-          )}
-        />
-      </label>
-      <label className='settings-ollama'>
-        <span>repeat_last_n: </span>
-        <TextField
-          type="number"
-          value={options.repeat_last_n}
-          onChange={(e) => setOptions(
-            { ...options, repeat_last_n: parseInt(e.target.value) }
-          )}
-        />
-      </label>
-      <label className='settings-ollama'>
-        <span>num_ctx: </span>
-        <TextField
-          type="number"
-          value={options.num_ctx}
-          onChange={(e) => setOptions(
-            { ...options, num_ctx: parseInt(e.target.value) }
-          )}
-        />
-      </label>
-      <Button variant="primary" className='settings-save-button' onClick={handleSave} disabled={invalid}>Save</Button>
+      <fieldset className="settings-section settings-grid">
+        <legend>Ollama options</legend>
+        {option("temperature", "temperature", parseFloat)}
+        {option("top_p", "top-p", parseFloat)}
+        {option("top_k", "top-k", parseInt)}
+        {option("num_predict", "num_predict", parseInt)}
+        {option("repeat_penalty", "repeat_penalty", parseFloat)}
+        {option("repeat_last_n", "repeat_last_n", parseInt)}
+        {option("num_ctx", "num_ctx", parseInt)}
+      </fieldset>
     </ModalShell>
   );
 }

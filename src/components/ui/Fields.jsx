@@ -17,11 +17,12 @@ function Field({ label, hint, error, control, id, className }) {
   );
 }
 
-const wrap = (Tag, base) => forwardRef(function Control({ label, hint, error, className, id, ...rest }, ref) {
+// fieldClassName: a class for the field wrapper (the label, the control, the hint and the error), when a label is given.
+const wrap = (Tag, base) => forwardRef(function Control({ label, hint, error, className, fieldClassName, id, ...rest }, ref) {
   const auto = useId();
   const control = (extra) => <Tag ref={ref} className={cx(base, className)} {...extra} {...rest} />;
   if (!label && !hint && !error) return control({ id });
-  return <Field label={label} hint={hint} error={error} id={id ?? auto} control={control} />;
+  return <Field label={label} hint={hint} error={error} id={id ?? auto} control={control} className={fieldClassName} />;
 });
 
 export const TextField = wrap("input", "ui-input");

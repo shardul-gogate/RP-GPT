@@ -4,7 +4,7 @@ import { TextArea } from "./ui/Fields";
 import ReplyLengthSelect from "./ReplyLengthSelect";
 import { InputIconEnum } from "../utils/enums";
 
-export default function UserInput({ value, onChange, placeholder, onSend, eraseLastMessage, retry, continueChat, replyLength, onReplyLength, numPredict }) {
+export default function UserInput({ value, onChange, onSend, eraseLastMessage, retry, continueChat, replyLength, onReplyLength, numPredict }) {
   const textareaRef = useRef(null);
 
   useEffect(() => {
@@ -21,8 +21,7 @@ export default function UserInput({ value, onChange, placeholder, onSend, eraseL
         ref={textareaRef}
         value={value}
         onChange={e => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label="Your action"
+        label="Describe your action"
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -33,10 +32,10 @@ export default function UserInput({ value, onChange, placeholder, onSend, eraseL
       <div className="game-state">
         {onReplyLength && <ReplyLengthSelect value={replyLength} onChange={onReplyLength} numPredict={numPredict} />}
         <div className="user-input-icons">
-          <InputIcon icon={InputIconEnum.SEND} onClick={onSend} />
-          <InputIcon icon={InputIconEnum.DELETE}  onClick={eraseLastMessage} />
-          <InputIcon icon={InputIconEnum.REGENERATE} onClick={retry} />
-          <InputIcon icon={InputIconEnum.CONTINUE} onClick={continueChat} />
+          <InputIcon labelled icon={InputIconEnum.SEND} onClick={onSend} />
+          <InputIcon labelled icon={InputIconEnum.REGENERATE} onClick={retry} />
+          <InputIcon labelled icon={InputIconEnum.CONTINUE} onClick={continueChat} />
+          <InputIcon labelled icon={InputIconEnum.DELETE}  onClick={eraseLastMessage} />
         </div>
       </div>
     </div>

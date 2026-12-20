@@ -1,5 +1,5 @@
 /* The shared component library (V2-S12, V2_UI §12). The look of every control lives here and only here; screens in App.css lay these out.
-   Every colour, size and duration is a token from :root in src/App.css, so one theme change is one change of the token block. */
+   Every colour, size and duration is a token from :root in src/App.css, so one change of a token is one change everywhere. The skin (Tavern Parchment, V2-S17) is the block near the end. */
 
 /* ---- button ---- */
 .ui-btn {
@@ -68,9 +68,9 @@
 }
 
 .ui-icon-btn {
-    min-width: var(--touch);
-    min-height: var(--touch);
-    padding: var(--space-2);
+    min-width: 36px;
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2);
 }
 
 .ui-spinner, .state-loading::before {
@@ -171,8 +171,6 @@
 
 .ui-chip--action {
     cursor: pointer;
-    color: var(--state-pending);
-    border-color: var(--state-pending);
 }
 
 .ui-chip--action:hover {
@@ -186,6 +184,7 @@
 }
 
 .ui-chip--pending { border-color: var(--state-pending); color: var(--state-pending); }
+.ui-chip__dot { width: 8px; height: 8px; border-radius: 50%; background-color: currentColor; flex: none; }
 .ui-chip--accepted { border-color: var(--state-accepted); color: var(--state-accepted); }
 .ui-chip--declined { border-style: dashed; color: var(--text-muted); }
 .ui-chip--stale { border-style: dashed; border-color: var(--state-stale); color: var(--state-stale); }
@@ -407,8 +406,9 @@
 /* ---- review row: a proposal or a change-log entry ---- */
 [data-review-row] {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
     padding: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-m);
@@ -417,7 +417,6 @@
 }
 
 [data-review-row="pending"] { border-left: 4px solid var(--state-pending); }
-[data-review-row="group"] { border: 2px solid var(--state-warning); } /* not the focus colour, so a group never looks focused */
 [data-review-row="stale"] { border-style: dashed; border-color: var(--state-stale); color: var(--text-muted); }
 [data-review-row="declined"] { padding: var(--space-1) var(--space-3); color: var(--text-muted); font-style: italic; }
 [data-review-row="applied"] { border-left: 4px solid var(--state-accepted); }
@@ -429,6 +428,13 @@
     align-items: center;
     gap: var(--space-2);
 }
+
+.ui-review-row__labels { flex: 1 0 100%; font-size: 12px; color: var(--text-muted); }
+.ui-review-row__body { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.ui-review-row__actions { flex: none; justify-content: flex-end; }
+.ui-review-row__state { font-weight: bold; }
+[data-review-row="pending"] .ui-review-row__state, [data-review-row="group"] .ui-review-row__state { color: var(--state-pending); }
+[data-review-row="stale"] .ui-review-row__state { color: var(--state-stale); }
 
 /* ---- scene header ---- */
 .ui-scene {
@@ -450,7 +456,6 @@
     font-size: var(--fs-title);
 }
 
-.ui-scene__time { color: var(--text-muted); font-size: var(--fs-large); }
 .ui-scene__quest { color: var(--accent); font-size: var(--fs-small); margin-left: auto; }
 .ui-scene--empty .ui-scene__title, .ui-scene--loading .ui-scene__title { color: var(--text-muted); }
 .ui-scene--error .ui-scene__title { color: var(--state-error); }
@@ -458,32 +463,27 @@
 /* ---- top bar ---- */
 .ui-topbar {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
     align-items: center;
     gap: var(--space-4);
     flex-shrink: 0;
 }
 
-.ui-topbar__title {
-    font-size: var(--fs-title);
-    font-weight: bold;
-    white-space: nowrap;
-}
-
 .ui-topbar__tools {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: var(--space-2) var(--space-5);
 }
 
 .ui-topbar__group {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
 }
 
 .ui-topbar__group-label {
+    padding-left: var(--space-2);
     color: var(--text-muted);
     font-size: var(--fs-small);
 }
@@ -506,49 +506,72 @@
     z-index: 1000;
 }
 
-.small-modal, .confirm-dialog {
+.modal-overlay--confirm {
+    background-color: var(--scrim); /* the second dimming, over a window that is already dimmed (mockup .dim--2) */
+}
+
+/* the window: centred, surface-3, a rule under the head and over the foot (docs/mockups, .ui-modal) */
+.small-modal, .confirm-dialog, .large-modal {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    width: min(520px, 90vw);
-    max-width: calc(100vw - 32px);
-    padding: var(--space-4);
     box-sizing: border-box;
-    border-radius: var(--radius-m);
+    overflow: hidden;
+    border: 1px solid var(--border);
     background-color: var(--surface-3);
     box-shadow: var(--elev-3);
 }
 
-.small-modal h2 {
+.small-modal {
+    width: min(680px, 90vw);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100% - 48px);
+    border-radius: var(--radius-l);
+}
+
+.small-modal h2, .large-modal h1 {
     margin: 0;
 }
 
 .confirm-dialog {
-    border: 1px solid var(--border);
+    gap: var(--space-2);
+    width: 420px;
+    max-width: calc(100vw - 32px);
+    padding: var(--space-4);
+    border-radius: var(--radius-m);
 }
 
 .confirm-dialog p {
     margin: 0;
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+}
+
+.confirm-dialog .ui-modal__title {
+    margin: 0;
 }
 
 .large-modal {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    width: 85%;
-    height: 85%;
-    padding: var(--space-4);
-    box-sizing: border-box;
-    overflow: hidden;
-    border: 1px solid var(--border);
+    width: calc(100% - 240px);
+    height: calc(100% - 48px);
     border-radius: var(--radius-l);
-    background-color: var(--surface-0);
-    box-shadow: var(--elev-3);
 }
 
 .modal-title {
     margin: 0;
-    font-size: var(--fs-title);
+    font-size: var(--fs-large);
+}
+
+.close-large-modal {
+    border-bottom: var(--border-w) solid var(--border);
+}
+
+.ui-modal__foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    flex-shrink: 0;
+    padding: var(--space-3) var(--space-4);
+    border-top: var(--border-w) solid var(--border);
 }
 
 /* ---- scrollbars ---- */
@@ -567,6 +590,12 @@
     .ui-btn, .ui-chip--action {
         min-height: var(--touch);
     }
+    .ui-icon-btn {
+        min-width: var(--touch);
+    }
+    .ui-topbar .ui-icon-btn__label {
+        display: none;
+    }
     .ui-chip__remove {
         min-height: var(--touch);
         min-width: var(--touch);
@@ -575,17 +604,19 @@
         padding: var(--space-3);
     }
     .ui-tab {
+        min-height: var(--touch);
         padding: var(--space-1) var(--space-3);
         white-space: nowrap;
     }
-    .ui-scene__time { font-size: var(--fs-body); }
+    /* a checkbox is 24px; its whole row is the 44px target (S9) */
+    label:has(> .ui-check) {
+        min-height: var(--touch);
+        align-items: center;
+    }
     .ui-scene__quest { margin-left: 0; }
     .ui-scene__title { font-size: var(--fs-large); }
     .ui-topbar {
         justify-content: center;
-    }
-    .ui-topbar__title {
-        display: none;
     }
     /* the popover is a bottom sheet on a phone: it covers nothing it needs, and its Close button is in reach */
     .ui-popover__panel {
@@ -656,36 +687,41 @@ legend {
     text-decoration-thickness: 2px;
 }
 
-.canvas-message[data-role="user"] {
-    color: var(--state-pending);
-}
-
 .turn-extras {
     font-family: var(--font-ui);
     font-size: var(--fs-body);
 }
 
-.canvas-message-edit-area, .user-input-area {
-    border: 2px solid var(--accent);
-    border-radius: var(--radius-m);
-    background-color: var(--surface-1);
+.canvas-message-edit-area, .user-input {
+    border: var(--border-w) solid var(--accent);
+    border-radius: var(--radius-s);
+    background-color: var(--surface-2);
 }
 
-.canvas-message-edit-area:focus-within, .user-input-area:focus-within {
-    border-color: var(--focus);
-    box-shadow: 0 0 0 2px var(--focus);
+.canvas-message-edit-area:focus-within, .user-input:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
 }
 
-.canvas-message-edit, .user-input {
+.canvas-message-edit {
     font-family: var(--font-story);
     font-size: var(--fs-story);
     background: transparent;
     border: none;
 }
 
-.canvas-message-edit:focus, .user-input:focus,
-.canvas-message-edit:focus-visible, .user-input:focus-visible {
+.user-input {
+    font-family: var(--font-story);
+    font-size: var(--fs-body);
+}
+
+.canvas-message-edit:focus, .canvas-message-edit:focus-visible {
     outline: none;
+}
+
+.user-input-area > .ui-field > .ui-field__label {
+    color: var(--text-muted);
+    font-size: var(--fs-small);
 }
 
 .game-state {
@@ -767,15 +803,10 @@ legend {
 }
 
 
-/* two equal columns, so every label and field line up; an error sits under its field */
-.settings-section [role="alert"] {
-    color: var(--state-error);
-}
-
-
-/* a field's own error lines up under its field */
-.settings-section > span[role="alert"] {
+.settings-grid legend {
+    color: var(--text-muted);
     font-size: var(--fs-small);
+    font-weight: normal;
 }
 
 .summary-label span {
@@ -783,7 +814,7 @@ legend {
 }
 
 .settings-system-instructions {
-    font-size: var(--fs-large);
+    font-size: var(--fs-body);
 }
 
 
@@ -900,9 +931,6 @@ legend {
         border-radius: 0;
         border: none;
     }
-    .modal-title {
-        font-size: var(--fs-large);
-    }
     /* the chips and the summary banner scroll sideways in their own box: its right edge fades, so a cut-off chip reads as "more" (V2-S12 review r2 N3) */
     .chip-strip::after {
         content: "";
@@ -924,88 +952,79 @@ legend {
 }
 
 
-/* ---- the four themes: skin rules (V2-S13) ----
-   The tokens are in :root of App.css (Storybook, the default) and in themes.css (the other three). Everything below uses tokens only,
-   so a rule that is the same in every theme is not scoped, and a rule that belongs to one theme sits under its [data-theme] selector.
-   Storybook is the default, so its few own rules are under :root:not([data-theme]) (the attribute is removed for the default theme). */
-body {
-    background-image: radial-gradient(1200px 500px at 20% -10%, var(--page-glow) 0, transparent 70%);
-    text-shadow: var(--glow-text);
+/* ---- Tavern Parchment: the skin (V2-S17) ----
+   The one look, built from docs/mockups/style-a-tavern.html. The tokens are in :root of App.css; everything below uses tokens only (no hex, no rgb),
+   so a colour is changed in one place. A control inside the story page (.canvas) takes the page values through the same token names. */
+.ui-btn {
+    border-width: var(--border-w);
+    font-variant: var(--label-variant);
+    font-size: calc(var(--fs-small) + 1px);
+    letter-spacing: 0.05em;
+    box-shadow: inset 0 0 0 1px var(--glint);
 }
-
-.ui-btn { border-width: var(--border-w); border-radius: var(--radius-btn); box-shadow: var(--elev-1); }
-.ui-btn--quiet { box-shadow: none; }
-.ui-btn--primary { box-shadow: var(--elev-1), var(--glow); }
+.ui-btn--primary { background-image: linear-gradient(var(--accent-hi), var(--accent-lo)); box-shadow: inset 0 1px 0 var(--sheen); }
+.ui-btn--primary:disabled { background-image: none; box-shadow: none; }
+.ui-btn:disabled { box-shadow: none; }
+.ui-topbar .ui-icon-btn { padding: var(--space-1) 6px; gap: 5px; font-size: 13px; letter-spacing: 0; }
+.ui-icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+.canvas .ui-btn { background-color: var(--paper-btn); color: var(--ink); border-color: var(--paper-btn-edge); }
+.canvas .ui-btn--quiet { background-color: transparent; }
+.canvas .ui-btn:disabled { background-color: transparent; color: var(--text-disabled); }
 .ui-input, .ui-popover__panel, .confirm-dialog { border-width: var(--border-w); }
-.ui-card { border-width: var(--border-w) var(--border-w) var(--border-w) 4px; }
-.ui-list-row, .ui-scene, .canvas { border-style: solid; border-color: var(--border); border-width: var(--border-w); }
-.ui-chip { border-width: var(--border-w); border-radius: var(--radius-chip); text-transform: var(--label-case); letter-spacing: var(--label-ls); }
-.ui-badge { border-radius: var(--radius-chip); text-transform: var(--label-case); letter-spacing: var(--label-ls); }
-.ui-topbar__group-label { text-transform: var(--label-case); letter-spacing: var(--label-ls); }
-.canvas { border-radius: var(--radius-m); background-color: var(--paper); color: var(--ink); background-image: linear-gradient(180deg, var(--sheen), transparent); box-shadow: var(--elev-2); }
-.ui-card, .ui-list-row { background-image: linear-gradient(180deg, var(--sheen), transparent); }
-.ui-scene { background-color: var(--scene-bg); box-shadow: var(--elev-2); border-radius: var(--radius-l); }
-.ui-scene__quest { color: var(--scene-quest); }
-.ui-scene__time { color: var(--text-muted); }
-.large-modal { border-width: var(--border-w); }
-.canvas-message[data-role="user"] { color: var(--you-ink); background-color: var(--you-bg); border-radius: var(--radius-s); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.ui-tab[aria-selected="true"] { border-bottom: var(--border-w) solid var(--accent); }
-.ui-textarea { box-shadow: var(--glow-field); }
+.ui-card, .ui-list-row, [data-review-row], .ui-scene { border-style: double; border-width: 3px; border-color: var(--border); box-shadow: none; }
+.ui-card { border-left-width: 4px; }
+[data-review-row="stale"] { border-style: dashed; }
+/* a linked group: a dashed frame in the info colour around plain rows, with Accept group and Decline group under them (mockup .group) */
+[data-review-row="group"] { border: 1px dashed var(--state-pending); flex-direction: column; align-items: stretch; background-color: transparent; }
+[data-review-row="group"] .ui-review-row__group-title { color: var(--state-pending); font-weight: bold; font-size: var(--fs-body); }
+[data-review-row="group"] .ui-review-row__actions { justify-content: flex-start; }
+.proposal-group-rows { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+[data-review-row="declined"] { border-style: dotted; }
+.ui-scene { background-image: linear-gradient(var(--surface-2), var(--surface-1)); background-color: var(--surface-1); border-radius: var(--radius-m); text-align: center; justify-content: center; align-items: center; }
+.ui-scene__quest { margin-left: 0; flex-basis: 100%; }
+.ui-scene__title { font-variant: var(--label-variant); font-weight: normal; letter-spacing: 0.03em; }
+.ui-scene__title::before, .ui-scene__title::after { content: "\2766"; color: var(--accent); font-size: 0.7em; margin: 0 0.6em; }
+.ui-scene__quest { color: var(--text-muted); }
+.ui-scene__sep { color: var(--accent); }
+.ui-chip { border-width: var(--border-w); border-radius: var(--radius-m); background-color: var(--surface-2); }
+.ui-badge { border-radius: var(--radius-s); font-size: 12px; line-height: 18px; color: var(--text-muted); text-transform: var(--label-case); letter-spacing: var(--label-ls); }
+.ui-topbar__group-label { font-variant: var(--label-variant); font-size: 13px; letter-spacing: 0.08em; text-transform: var(--label-case); }
+.ui-card__mark { color: var(--accent); border: 1px solid var(--border); border-radius: 50%; padding: 4px; display: inline-flex; }
+.ui-tab { border-bottom: 3px solid transparent; }
+.ui-tab[aria-selected="true"] { border-bottom: 3px solid var(--accent); }
+.large-modal, .small-modal, .confirm-dialog { border-style: double; border-width: 3px; border-color: var(--accent); }
+.modal-title, .small-modal h2, .ui-modal__title { font-variant: var(--label-variant); letter-spacing: 0.05em; font-family: var(--font-story); }
+.ui-textarea, .user-input { caret-color: var(--accent); }
+body { background-color: var(--surface-0); }
 
-:root:not([data-theme]) .ui-btn:hover:not(:disabled),
-:root[data-theme="storybook"] .ui-btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: var(--elev-2); }
-:root:not([data-theme]) .ui-btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
-:root:not([data-theme]) .ui-scene__quest::before { content: "\2605  "; }
-:root:not([data-theme]) .ui-scene__title { font-family: var(--font-ui); font-weight: 900; }
+/* the story page: parchment, ink, an inner shadow */
+.canvas {
+    border: 1px solid var(--paper-edge);
+    border-radius: var(--radius-m);
+    background-color: var(--paper);
+    color: var(--ink);
+    box-shadow: inset 0 0 40px var(--paper-shade), var(--elev-2);
+}
+.canvas .ui-chip--warning { background-color: var(--paper-warn-bg); color: var(--paper-warn-ink); border-color: var(--paper-warn-edge); }
 
-/* Tavern: double frames, small-caps buttons, ornament on the scene title. The story page is parchment (tokens in themes.css). */
-[data-theme="tavern"] .ui-btn { font-variant: small-caps; letter-spacing: 0.05em; }
-[data-theme="tavern"] .ui-card, [data-theme="tavern"] .ui-list-row, [data-theme="tavern"] .ui-scene { border-style: double; border-width: 3px; }
-[data-theme="tavern"] .ui-card { border-left-width: 4px; }
-[data-theme="tavern"] .large-modal { border-style: double; border-width: 3px; border-color: var(--accent); }
-[data-theme="tavern"] .ui-scene { text-align: center; justify-content: center; }
-[data-theme="tavern"] .ui-scene__title { font-variant: small-caps; font-weight: normal; letter-spacing: 0.03em; }
-[data-theme="tavern"] .ui-scene__title::before, [data-theme="tavern"] .ui-scene__title::after { content: "\2766"; color: var(--accent); font-size: 0.7em; margin: 0 0.6em; }
-[data-theme="tavern"] .canvas-message[data-role="user"] { font-style: italic; }
-[data-theme="tavern"] .ui-topbar__group-label, [data-theme="tavern"] .modal-title { font-variant: small-caps; letter-spacing: 0.05em; }
+/* the first reply opens with a drop cap (a block, so ::first-letter applies) */
+.canvas-message--first-reply { display: block; }
+.canvas-message--first-reply::first-letter { float: left; font-size: 2.6em; line-height: 0.85; padding: 2px 6px 0 0; color: var(--paper-accent); font-weight: bold; }
 
-/* HUD: glow, uppercase labels, a pulse on the pending chip */
-[data-theme="hud"] .ui-btn { font-weight: 600; }
-[data-theme="hud"] .ui-btn--primary { letter-spacing: 0.1em; }
-[data-theme="hud"] .ui-btn:hover:not(:disabled) { border-color: var(--accent); }
-[data-theme="hud"] .ui-scene { border-color: var(--accent); }
-[data-theme="hud"] .ui-scene__quest { text-transform: uppercase; letter-spacing: 0.1em; }
-[data-theme="hud"] .ui-scene__quest::before { content: "\25C6  "; }
-[data-theme="hud"] .ui-chip--pending { box-shadow: var(--glow-chip); animation: ui-pulse 2.4s ease-in-out infinite; }
-[data-theme="hud"] .ui-card__mark { color: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
-[data-theme="hud"] .large-modal { border-color: var(--accent); }
-[data-theme="hud"] .modal-title { text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800; }
-@keyframes ui-pulse { 50% { opacity: 0.78; } }
-
-/* Terminal: square, flat, brackets and prefixes as text, scan lines over the page */
-[data-theme="terminal"] body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 1000; background: repeating-linear-gradient(0deg, var(--scan) 0 1px, transparent 1px 3px); }
-[data-theme="terminal"] .ui-btn:not(.ui-icon-btn)::before { content: "["; }
-[data-theme="terminal"] .ui-btn:not(.ui-icon-btn)::after { content: "]"; }
-[data-theme="terminal"] .ui-btn--quiet:not(.ui-icon-btn)::before, [data-theme="terminal"] .ui-btn--quiet:not(.ui-icon-btn)::after { color: var(--border); }
-[data-theme="terminal"] .ui-btn:hover:not(:disabled) { background-color: var(--accent-quiet); color: var(--accent); border-color: var(--accent); }
-[data-theme="terminal"] .ui-btn--primary { font-weight: 700; }
-[data-theme="terminal"] .ui-scene { border-left: 3px solid var(--accent); }
-[data-theme="terminal"] .ui-scene__title { font-weight: 700; }
-[data-theme="terminal"] .ui-scene__title::before { content: "> "; color: var(--accent); }
-[data-theme="terminal"] .ui-scene__quest::before { content: "# "; }
-[data-theme="terminal"] .canvas-message[data-role="assistant"]::before { content: "gm> "; color: var(--accent); }
-[data-theme="terminal"] .canvas-message[data-role="user"]::before { content: "you> "; color: var(--state-pending); }
-[data-theme="terminal"] .ui-chip::before { content: "("; }
-[data-theme="terminal"] .ui-chip::after { content: ")"; }
-[data-theme="terminal"] .ui-badge::before { content: "<"; }
-[data-theme="terminal"] .ui-badge::after { content: ">"; }
-[data-theme="terminal"] .large-modal, [data-theme="terminal"] .confirm-dialog { border-color: var(--accent); }
-[data-theme="terminal"] .modal-title::before { content: "== "; color: var(--accent); }
-[data-theme="terminal"] .modal-title::after { content: " =="; color: var(--accent); }
-[data-theme="terminal"] .ui-tab[aria-selected="true"] { background-color: var(--accent-quiet); color: var(--accent); }
-[data-theme="terminal"] legend::before { content: "[ "; }
-[data-theme="terminal"] legend::after { content: " ]"; }
-[data-theme="terminal"] .ui-topbar__group-label::before { content: "/ "; }
+/* your own turn is a block under the label "You" (CSS content: the turn's text stays the only text of the turn) */
+.canvas-message[data-role="user"] {
+    display: block;
+    width: fit-content;
+    max-width: 80%;
+    margin: var(--space-3) 0 var(--space-3) auto;
+    padding: var(--space-2) var(--space-3);
+    color: var(--ink);
+    background-color: var(--paper-wash);
+    border-left: 3px solid var(--paper-accent);
+    border-radius: 0 var(--radius-m) var(--radius-m) 0;
+    font-style: italic;
+}
+.canvas-message[data-role="user"]::before { content: "You"; display: block; font-family: var(--font-ui); font-size: var(--fs-small); font-style: normal; font-variant: var(--label-variant); color: var(--paper-muted); }
 
 /* people who ask for less motion get none: no transition and no animation runs (V2-S12) */
 @media (prefers-reduced-motion: reduce) {
@@ -1019,3 +1038,13 @@ body {
         scroll-behavior: auto !important;
     }
 }
+
+/* ---- popover head (the quick review sheet, mockup .ui-modal head) and the saved games tabs ---- */
+.ui-popover__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ui-popover__title { margin: 0; font-size: var(--fs-large); font-family: var(--font-story); }
+.saved-games-tabs { padding: 0 var(--space-4); margin-top: var(--space-2); }
+/* a checkbox in the field look (dark box, accent edge), not the native white one; checked = accent fill inside a dark ring */
+.ui-check { appearance: none; -webkit-appearance: none; box-sizing: border-box; margin: 0; border: 1px solid var(--accent); border-radius: var(--radius-s); background-color: var(--surface-2); cursor: pointer; }
+.ui-check:checked { background-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface-2); }
+/* a rule between the quick review items (mockup) */
+.quick-review-row { border-top: 1px solid var(--border); }

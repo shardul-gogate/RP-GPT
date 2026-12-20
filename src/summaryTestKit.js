@@ -94,8 +94,8 @@ export const streamReply = (text = "Reply text.") => {
   });
 };
 export const send = async (text) => {
-  fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: text } });
-  await act(async () => { fireEvent.keyDown(screen.getByPlaceholderText(/Describe your action/), { key: "Enter" }); });
+  fireEvent.change(screen.getByLabelText("Describe your action"), { target: { value: text } });
+  await act(async () => { fireEvent.keyDown(screen.getByLabelText("Describe your action"), { key: "Enter" }); });
 };
 export const click = async (name) => { await act(async () => { fireEvent.click(typeof name === "string" ? screen.getByText(name) : name); }); };
 export const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });

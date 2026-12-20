@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import api from '../utils/api';
 import { ApiPaths } from '../utils/constants';
 
-// V2-S16: an old save may still hold these two fields. The server refuses them on a write, so they never reach state or a POST.
-const withoutRemoved = ({ systemInstructions, summaryInstructions, ...rest }) => rest;
+// V2-S16 and V2-S17: an old save may still hold these fields (the two instructions, theme). The server refuses them on a write, so they never reach state or a POST.
+const withoutRemoved = ({ systemInstructions, summaryInstructions, theme, ...rest }) => rest;
 
 export function useSettings(availableModels = []) {
   const [settings, setSettings] = useState(null);

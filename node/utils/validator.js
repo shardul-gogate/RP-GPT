@@ -1,6 +1,6 @@
 import { validatePlotPoints } from "./plotPointValidator.js";
 import { validateGameState, validateQuests } from "./worldValidator.js";
-import { ContextLimits, WorldLimits, SummaryLimits, PromptLimits, ThemeLimits } from "./constants.js";
+import { ContextLimits, WorldLimits, SummaryLimits, PromptLimits } from "./constants.js";
 import { validateChangeLog } from "./changeLogValidator.js";
 import { validateProgress, validateSummary } from "./turnValidator.js";
 import { validateProposals } from "./proposalValidator.js";
@@ -10,20 +10,18 @@ export const ReplyLengths = PromptLimits.replyLengths;
 // genre (V2-S15): one line of text, no control, format, lone surrogate or space-like characters other than a plain space (new line, tab, zero-width, direction marks, U+2028, U+2029, no-break space). Length is checked after trimming.
 const BadGenreChars = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u;
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
-// V2-S16: the two free-text instruction fields are gone. The settings POST refuses a body that still holds one (removedSettingsError);
-// Load Game still accepts an old save that holds them (validateSettings does not check for them), and the data script removes them from old files.
-const RemovedSettings = ["systemInstructions", "summaryInstructions"];
+// Removed settings fields: the two free-text instruction fields (V2-S16) and `theme` (V2-S17). The settings POST refuses a body that still holds one
+// (removedSettingsError); Load Game still accepts an old save that holds them (validateSettings does not check for them) and drops them from the live settings.
+const RemovedSettings = { systemInstructions: "V2-S16", summaryInstructions: "V2-S16", theme: "V2-S17" };
 export const removedSettingsError = (body) => {
-    const k = RemovedSettings.find((name) => body !== null && typeof body === "object" && Object.hasOwn(body, name));
-    return k ? `Invalid settings: '${k}' was removed in V2-S16 and must be deleted from the settings.` : null;
+    const k = Object.keys(RemovedSettings).find((name) => body !== null && typeof body === "object" && Object.hasOwn(body, name));
+    return k ? `Invalid settings: '${k}' was removed in ${RemovedSettings[k]} and must be deleted from the settings.` : null;
 };
 // houseRules (V2-S16): like genre, but line feeds (\n) are allowed. At most houseRulesMax characters after trimming.
 const validHouseRules = (v) => typeof v === "string" && !BadGenreChars.test(v.replaceAll("\n", "")) && [...v.trim()].length <= PromptLimits.houseRulesMax;
 const validateSettings = (body) => {
     if (body.persona !== undefined && !PromptLimits.personas.includes(body.persona)) return `Invalid settings: 'persona' must be one of ${PromptLimits.personas.join(", ")}.`;
     if (body.houseRules !== undefined && !validHouseRules(body.houseRules)) return `Invalid settings: 'houseRules' must be plain text of at most ${PromptLimits.houseRulesMax} characters, with no tabs, control or invisible characters (new lines are fine).`;
-    // theme (V2-S13) is optional: absent means the default theme, so an older file stays valid and is never rewritten.
-    if (body.theme !== undefined && !ThemeLimits.themes.includes(body.theme)) return `Invalid settings: 'theme' must be one of ${ThemeLimits.themes.join(", ")}.`;
     const L = ContextLimits;
     if (body.replyLength !== undefined && !ReplyLengths.includes(body.replyLength)) return `Invalid settings: 'replyLength' must be one of ${ReplyLengths.join(", ")}.`;
     if (body.genre !== undefined && !(typeof body.genre === "string" && !BadGenreChars.test(body.genre) && [...body.genre.trim()].length <= PromptLimits.genreMax)) return `Invalid settings: 'genre' must be one line of text of at most ${PromptLimits.genreMax} characters, with no control or invisible characters.`;
