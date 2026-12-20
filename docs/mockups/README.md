@@ -1,5 +1,7 @@
 # V2-S13 style mockups (stage 1)
 
+> **Chosen look (V2-S17, 2026-12-20): Tavern Parchment (style A) is the one UI.** The app has no theme switch. Styles B (HUD), C (Storybook) and D (Terminal) are **not built**; their files stay here as design reference only. The Tavern pictures are in [tavern/](tavern/) (`style-a-tavern-*.png`; `style-a-tavern-kit.png` is the components sheet). The text below is the stage 1 record.
+
 Four static looks for the V2-S12 screens. Stage 1 only: **nothing is applied to the app.** Stage 2 starts after the owner picks (see `docs/STORIES.md` V2-S13).
 
 ## How to open
