@@ -79,8 +79,8 @@ test("the top bar has no title and the page has no side padding cap", () => {
 test("the window is surface-3 with a rule under the head and over the foot; the confirm dims with --scrim", () => {
   const css = read("components", "ui", "ui.css");
   expect(rule(css, ".small-modal, .confirm-dialog, .large-modal")).toMatch(/background-color:\s*var\(--surface-3\)/);
-  expect(rule(css, ".close-large-modal")).toMatch(/border-bottom/);
-  expect(rule(css, ".ui-modal__foot")).toMatch(/border-top/);
+  expect(rule(css, ".close-large-modal")).toMatch(/border-bottom:\s*var\(--border-w\) solid var\(--border\)/);
+  expect(rule(css, ".ui-modal__foot")).toMatch(/border-top:\s*var\(--border-w\) solid var\(--border\)/);
   expect(rule(css, ".ui-modal__foot")).toMatch(/justify-content:\s*flex-end/);
   expect(rule(css, ".modal-overlay--confirm")).toMatch(/var\(--scrim\)/);
   expect(css).toMatch(/\.ui-review-row__actions \{ flex: none; justify-content: flex-end; \}/); // buttons on the right of the row
@@ -92,4 +92,11 @@ test("on a phone tabs are 44px and a checkbox row is 44px", () => {
   const phone = css.slice(css.indexOf("/* ---- phone: the touch targets"));
   expect(rule(phone, ".ui-tab")).toMatch(/min-height:\s*var\(--touch\)/);
   expect(rule(phone, "label:has(> .ui-check)")).toMatch(/min-height:\s*var\(--touch\)/);
+});
+
+// N2 and N5: the world card has its icon to the left of the line; the four buttons have a gap.
+test("a world card is a row (icon left of the line) and the input buttons have a gap", () => {
+  const css = read("App.css");
+  expect(rule(css, ".world-card:not(.ui-card--generic)")).toMatch(/flex-direction:\s*row/);
+  expect(rule(css, ".canvas-input-icons, .user-input-icons")).toMatch(/gap:\s*var\(--space-2\)/);
 });
