@@ -33,7 +33,7 @@ export default function StoryPage({
           <SummaryBanner pending={summaryPending} run={summaryRun} onOpen={noop} onRetry={noop} />
         </>
       }
-      input={generating ? <LoadingIndicator onStop={noop} /> : <UserInput value={input} onChange={noop} placeholder="Describe your action or dialogue" onSend={noop} eraseLastMessage={noop} retry={noop} continueChat={noop} {...(replyLength ? { replyLength, onReplyLength: noop, numPredict: 2000 } : {})} />}
+      input={generating ? <LoadingIndicator onStop={noop} /> : <UserInput value={input} onChange={noop} onSend={noop} eraseLastMessage={noop} retry={noop} continueChat={noop} {...(replyLength ? { replyLength, onReplyLength: noop, numPredict: 2000 } : {})} />}
     />
   );
 }

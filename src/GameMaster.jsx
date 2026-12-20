@@ -444,7 +444,7 @@ export default function GameMaster() {
           <UserInput
             value={prompt}
             onChange={setPrompt}
-            placeholder="Describe your action or dialogue"
+           
             onSend={handleSend}
             eraseLastMessage={eraseLastMessage}
             retry={handleRetry}

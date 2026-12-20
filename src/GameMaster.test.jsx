@@ -101,8 +101,8 @@ test("Load during a running generation stops it and ignores late chunks", async 
   await screen.findByText(/old story/);
   await screen.findByText("Day: Old day");
 
-  fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "go" } });
-  fireEvent.keyDown(screen.getByPlaceholderText(/Describe your action/), { key: "Enter" });
+  fireEvent.change(screen.getByLabelText("Describe your action"), { target: { value: "go" } });
+  fireEvent.keyDown(screen.getByLabelText("Describe your action"), { key: "Enter" });
   await waitFor(() => expect(api.postStream).toHaveBeenCalled());
   act(() => emit("partial"));
   await screen.findByText(/partial/);
@@ -122,8 +122,8 @@ test("the Stop button under a running reply stops the generation", async () => {
   api.postStream.mockImplementation(() => new Promise(() => {}));
   render(<GameMaster />);
   await screen.findByText(/old story/);
-  fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "go" } });
-  fireEvent.keyDown(screen.getByPlaceholderText(/Describe your action/), { key: "Enter" });
+  fireEvent.change(screen.getByLabelText("Describe your action"), { target: { value: "go" } });
+  fireEvent.keyDown(screen.getByLabelText("Describe your action"), { key: "Enter" });
   await waitFor(() => expect(api.postStream).toHaveBeenCalled());
   expect(api.post).not.toHaveBeenCalledWith(ApiPaths.Api_Ollama_Stop, expect.anything());
   fireEvent.click(await screen.findByRole("button", { name: "Stop Generating" }));
@@ -146,7 +146,7 @@ describe("Ollama banner", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     server[ApiPaths.Api_Ollama_Health] = { reachable: false, url: "http://localhost:11434" };
     api.postStream.mockRejectedValue(new Error("fetch failed"));
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "go" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     await screen.findByRole("alert");
@@ -156,7 +156,7 @@ describe("Ollama banner", () => {
 
 describe("transcript autosave", () => {
   const send = async (text = "go") => {
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: text } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
   };
@@ -355,11 +355,11 @@ describe("turns (V2-S2a)", () => {
     finishReply("fresh");
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    click("Delete Last Message"); // a2
-    click("Delete Last Message"); // u2
+    click("Erase: delete last message"); // a2
+    click("Erase: delete last message"); // u2
     expect(screen.queryByText(/u2/)).toBeNull();
     expect(screen.getByText(/a1/)).toBeTruthy();
-    await act(async () => { click("Regenerate Last Message"); }); // replaces a1, answers u1
+    await act(async () => { click("Retry: regenerate last message"); }); // replaces a1, answers u1
     await screen.findByText(/fresh/);
     expect(screen.queryByText(/a1/)).toBeNull();
     expect(sent()).toEqual([sys, { role: "user", content: "u1" }]);
@@ -374,7 +374,7 @@ describe("turns (V2-S2a)", () => {
     finishReply("answer");
     render(<GameMaster />);
     await screen.findByText(/u2/);
-    await act(async () => { click("Regenerate Last Message"); });
+    await act(async () => { click("Retry: regenerate last message"); });
     await screen.findByText(/answer/);
     expect(screen.getByText(/u2/)).toBeTruthy();
     expect(sent()).toEqual([sys, { role: "user", content: "u1" }, { role: "assistant", content: "a1" }, { role: "user", content: "u2" }]);
@@ -387,7 +387,7 @@ describe("turns (V2-S2a)", () => {
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "go" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     expect(api.postStream.mock.calls[0][0]).toBe(ApiPaths.Api_Ollama_Chat_Stream);
@@ -400,7 +400,7 @@ describe("turns (V2-S2a)", () => {
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "go" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     const payload = api.postStream.mock.calls[0][1];
@@ -422,7 +422,7 @@ describe("turns (V2-S2a)", () => {
     fireEvent.change(select, { target: { value: "very_short" } });
     expect(api.post).toHaveBeenCalledWith(ApiPaths.Api_Settings, expect.objectContaining({ replyLength: "very_short" }));
     expect(screen.getByLabelText("Reply length").value).toBe("very_short");
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "go" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     expect(api.postStream.mock.calls[0][1].messages.at(-1).content).toBe(`${ReplyLengthRules.very_short}\n\ngo`);
@@ -432,7 +432,7 @@ describe("turns (V2-S2a)", () => {
     server[ApiPaths.Api_Settings] = { ...settings, replyLength: "very_long" };
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "go" } });
+    fireEvent.change(screen.getByLabelText("Describe your action"), { target: { value: "go" } });
     fireEvent.click(screen.getByTitle("Prompt preview"));
     const dialog = await screen.findByRole("dialog", { name: "Prompt preview" });
     const sections = [...dialog.querySelectorAll("section")].map((x) => x.getAttribute("aria-label"));
@@ -444,7 +444,7 @@ describe("turns (V2-S2a)", () => {
     finishReply("more");
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Continue Generation"); });
+    await act(async () => { click("Continue: continue generation"); });
     await screen.findByText(/more/);
     expect(sent().slice(-2)).toEqual([{ role: "assistant", content: "a2" }, { role: "user", content: CONTINUE_LINE }]);
     await waitFor(() => expect(progressPosts()).toHaveLength(1));
@@ -458,7 +458,7 @@ describe("turns (V2-S2a)", () => {
     finishReply("more");
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Continue Generation"); });
+    await act(async () => { click("Continue: continue generation"); });
     await screen.findByText(/more/);
     expect(sent().at(-1)).toEqual({ role: "user", content: `${SHORT_REPLY_RULE}\n\n${CONTINUE_LINE}` });
     expect(sent().slice(0, -1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
@@ -471,7 +471,7 @@ describe("turns (V2-S2a)", () => {
     finishReply("fresh");
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Regenerate Last Message"); });
+    await act(async () => { click("Retry: regenerate last message"); });
     await screen.findByText(/fresh/);
     expect(sent().at(-1)).toEqual({ role: "user", content: `${SHORT_REPLY_RULE}\n\nu2` });
     expect(sent().slice(0, -1).some((m) => m.content.includes(SHORT_REPLY_RULE))).toBe(false);
@@ -495,7 +495,7 @@ describe("turns (V2-S2a)", () => {
     await screen.findByText(/a1/);
     await edit("a1", "a1 edited");
     await screen.findByText(/a1 edited/);
-    click("Continue Generation");
+    click("Continue: continue generation");
     await waitFor(() => expect(progressPosts()).toHaveLength(1));
     const turns = progressPosts()[0][1].turns;
     expect(turns[1]).toMatchObject({ id: "t_old00002", role: "assistant", text: "a1 edited", createdAt: T0 });
@@ -509,7 +509,7 @@ describe("turns (V2-S2a)", () => {
     const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Delete Last Message"); });
+    await act(async () => { click("Erase: delete last message"); });
     expect(confirm.mock.calls[0][0]).toMatch(/chapter 1/);
     expect(changePosts()).toHaveLength(1);
     expect(changePosts()[0][1]).toEqual({ source: "user", changes: [{ file: "summary", op: "update", target: "c_aaaaaaa1", baseRev: 1, value: { ...original, toTurnId: "t_old00003" } }] });
@@ -525,7 +525,7 @@ describe("turns (V2-S2a)", () => {
     api.post.mockImplementation((url) => (url === ApiPaths.Api_Changes ? Promise.reject(new Error("stale")) : Promise.resolve(undefined)));
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Delete Last Message"); });
+    await act(async () => { click("Erase: delete last message"); });
     expect(changePosts()).toHaveLength(1);
     expect(screen.getByText(/a2/)).toBeTruthy();
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/turn was not erased/));
@@ -547,7 +547,7 @@ describe("turns (V2-S2a)", () => {
     render(<GameMaster />);
     await screen.findByText(/a2/);
     // Both clicks in one tick: no render between them, so the second still sees the chapter that ends on the turn.
-    await act(async () => { click("Delete Last Message"); click("Delete Last Message"); });
+    await act(async () => { click("Erase: delete last message"); click("Erase: delete last message"); });
     expect(changePosts()).toHaveLength(1);
     expect(confirm).toHaveBeenCalledTimes(1);
     await done();
@@ -563,8 +563,8 @@ describe("turns (V2-S2a)", () => {
     const done = holdChangesWrite();
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Delete Last Message"); });
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    await act(async () => { click("Erase: delete last message"); });
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "meanwhile" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     await screen.findByText(/fresh reply/);
@@ -582,7 +582,7 @@ describe("turns (V2-S2a)", () => {
     api.post.mockImplementation((url) => (url === ApiPaths.Api_Changes ? Promise.reject(new Error("stale")) : Promise.resolve(undefined)));
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Regenerate Last Message"); });
+    await act(async () => { click("Retry: regenerate last message"); });
     expect(api.postStream).not.toHaveBeenCalled();
     expect(screen.getByText(/a2/)).toBeTruthy();
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/turn was not erased/));
@@ -595,7 +595,7 @@ describe("turns (V2-S2a)", () => {
     const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    click("Delete Last Message");
+    click("Erase: delete last message");
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/a2/)).toBeTruthy();
     expect(changePosts()).toHaveLength(0);
@@ -608,7 +608,7 @@ describe("turns (V2-S2a)", () => {
     const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Regenerate Last Message"); });
+    await act(async () => { click("Retry: regenerate last message"); });
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(api.postStream).not.toHaveBeenCalled();
     expect(screen.getByText(/a2/)).toBeTruthy();
@@ -620,7 +620,7 @@ describe("turns (V2-S2a)", () => {
     server[ApiPaths.Api_Summary] = [chap("c_aaaaaaa1", 1, 3), chap("c_aaaaaaa2", 4, 4)];
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    click("Delete Last Message");
+    click("Erase: delete last message");
     expect(screen.getByText(/a2/)).toBeTruthy();
     expect(summaryPosts()).toHaveLength(0);
   });
@@ -630,7 +630,7 @@ describe("turns (V2-S2a)", () => {
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Regenerate Last Message"); });
+    await act(async () => { click("Retry: regenerate last message"); });
     const m = sent();
     expect(m[0].content).toContain("Previous story summary:\nChapter 1 - chapter c_aaaaaaa1");
     expect(m.at(-1)).toEqual({ role: "user", content: "u2" });
@@ -664,7 +664,7 @@ describe("context builder (V2-S5)", () => {
     finishReply();
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "I greet the Ranger and Mira" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     expect(api.postStream.mock.calls[0][1].messages[0].content).toContain("Mira (background, not in the scene)");
@@ -674,7 +674,7 @@ describe("context builder (V2-S5)", () => {
     server[ApiPaths.Api_Settings] = tooBig;
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "go" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     expect(api.postStream).not.toHaveBeenCalled();
@@ -687,8 +687,8 @@ describe("context builder (V2-S5)", () => {
     server[ApiPaths.Api_Settings] = tooBig;
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    await act(async () => { click("Regenerate Last Message"); });
-    await act(async () => { click("Continue Generation"); });
+    await act(async () => { click("Retry: regenerate last message"); });
+    await act(async () => { click("Continue: continue generation"); });
     expect(api.postStream).not.toHaveBeenCalled();
     expect(screen.getByText(/a2/)).toBeTruthy();
   });
@@ -697,7 +697,7 @@ describe("context builder (V2-S5)", () => {
     server[ApiPaths.Api_Settings] = tooBig;
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    fireEvent.change(screen.getByPlaceholderText(/Describe your action/), { target: { value: "my draft" } });
+    fireEvent.change(screen.getByLabelText("Describe your action"), { target: { value: "my draft" } });
     const calls = api.get.mock.calls.length + api.post.mock.calls.length;
     fireEvent.click(screen.getByTitle("Prompt preview"));
     const dialog = await screen.findByRole("dialog", { name: "Prompt preview" });
@@ -747,7 +747,7 @@ describe("context builder (V2-S5)", () => {
     });
     render(<GameMaster />);
     await screen.findByText(/a2/);
-    const input = screen.getByPlaceholderText(/Describe your action/);
+    const input = screen.getByLabelText("Describe your action");
     fireEvent.change(input, { target: { value: "go" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     await screen.findByText(/partial/);
@@ -783,7 +783,7 @@ describe("change log (V2-S6)", () => {
     expect(await screen.findByText("set Game state: day")).toBeTruthy();
     expect(screen.queryByText("turn removed")).toBeNull();
     fireEvent.click(screen.getAllByTitle("Close")[0]);
-    fireEvent.click(screen.getByTitle("Delete Last Message"));
+    fireEvent.click(screen.getByTitle("Erase: delete last message"));
     fireEvent.click(screen.getByTitle("Changes"));
     expect(await screen.findByText("turn removed")).toBeTruthy();
   });

@@ -5,14 +5,14 @@ import { InputIconEnum } from "../utils/enums";
 const Kinds = {
   [InputIconEnum.DONE]: ["check", "Confirm Edit"],
   [InputIconEnum.CANCEL]: ["close", "Cancel Edit"],
-  [InputIconEnum.SEND]: ["send", "Send Prompt"],
-  [InputIconEnum.REGENERATE]: ["again", "Regenerate Last Message"],
-  [InputIconEnum.DELETE]: ["erase", "Delete Last Message"],
-  [InputIconEnum.CONTINUE]: ["next", "Continue Generation"],
+  [InputIconEnum.SEND]: ["send", "Send: send prompt"],
+  [InputIconEnum.REGENERATE]: ["again", "Retry: regenerate last message"],
+  [InputIconEnum.DELETE]: ["erase", "Erase: delete last message"],
+  [InputIconEnum.CONTINUE]: ["next", "Continue: continue generation"],
 };
 
 // In the input area the four actions are labelled buttons, as in the Tavern mockup (Send primary, Retry and Continue secondary, Erase danger).
-// The accessible name stays the long one ("Send Prompt"); the short word is what you see. In the turn editor they are plain icon buttons.
+// The accessible name starts with the visible word ("Retry: regenerate last message"), so a voice user saying "click Retry" hits it (WCAG 2.5.3). In the turn editor they are plain icon buttons.
 const Labelled = {
   [InputIconEnum.SEND]: ["Send", "primary"],
   [InputIconEnum.REGENERATE]: ["Retry", "secondary"],

@@ -4,7 +4,7 @@ import { TextArea } from "./ui/Fields";
 import ReplyLengthSelect from "./ReplyLengthSelect";
 import { InputIconEnum } from "../utils/enums";
 
-export default function UserInput({ value, onChange, placeholder, onSend, eraseLastMessage, retry, continueChat, replyLength, onReplyLength, numPredict }) {
+export default function UserInput({ value, onChange, onSend, eraseLastMessage, retry, continueChat, replyLength, onReplyLength, numPredict }) {
   const textareaRef = useRef(null);
 
   useEffect(() => {
@@ -21,8 +21,7 @@ export default function UserInput({ value, onChange, placeholder, onSend, eraseL
         ref={textareaRef}
         value={value}
         onChange={e => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label="Your action"
+        label="Describe your action"
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();

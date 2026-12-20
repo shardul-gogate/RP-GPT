@@ -64,8 +64,8 @@ test("the Close of a window, the remove of a chip and the Quick review chevron u
 });
 
 test("an icon button with a short word shows it by CSS (data-text) and keeps the long accessible name", () => {
-  render(<IconButton icon="again" label="Regenerate Last Message" text="Retry" variant="secondary" />);
-  const b = screen.getByRole("button", { name: "Regenerate Last Message" });
+  render(<IconButton icon="again" label="Retry: regenerate last message" text="Retry" variant="secondary" />);
+  const b = screen.getByRole("button", { name: "Retry: regenerate last message" });
   expect(b.dataset.text).toBe("Retry");
   expect(b.textContent).toBe("");
 });

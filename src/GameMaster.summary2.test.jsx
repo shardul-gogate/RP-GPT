@@ -162,7 +162,7 @@ describe("races", () => {
     kit.handlers[ApiPaths.Api_Summary_Draft] = (body) => new Promise((resolve) => { drafts().push(body); finish = () => resolve(refuse(409, "stale", "The story changed.")); });
     await renderGame();
     await waitFor(() => expect(drafts()).toHaveLength(1));
-    await click(screen.getByTitle("Delete Last Message"));
+    await click(screen.getByTitle("Erase: delete last message"));
     expect(screen.queryByText(/turn12 /)).toBeNull();
     expect(raw(ApiPaths.Api_Summary_Cancel)).toHaveLength(0);
     await act(async () => { finish(); });
