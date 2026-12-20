@@ -25,11 +25,16 @@ export function Modal({ label, title = label, onClose, onEscape, footer, childre
   );
 }
 
-export function Dialog({ title, onEscape, footer, children }) {
+// Dialog head as in the mockup: the title and a boxed Close at the right (when onClose is given). `label` is the accessible name when it differs from the visible title. `tabs` (a node) sits under the head.
+export function Dialog({ title, label = title, onClose, onEscape, tabs, footer, children }) {
   return (
     <div className="modal-overlay" onKeyDown={(e) => { if (e.key === "Escape") onEscape?.(); }}>
-      <div className="small-modal" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="close-large-modal"><h2>{title}</h2></div>
+      <div className="small-modal" role="dialog" aria-modal="true" aria-label={label}>
+        <div className="close-large-modal">
+          <h2>{title}</h2>
+          {onClose && <IconButton icon="close" label="Close" variant="secondary" onClick={onClose} />}
+        </div>
+        {tabs}
         <div className="modal-body">{children}</div>
         {footer && <div className="ui-modal__foot">{footer}</div>}
       </div>

@@ -4,7 +4,7 @@ import { SmallModalTypEnum } from "../utils/enums";
 import { savedGames, noop } from "../stories/fixtures";
 
 export default { title: "Screens/Saved games" };
-const modal = (type, listGames) => ({ render: () => <SavedGamesModal smallModalTypeEnum={type} listGames={listGames} renameGame={noop} deleteGame={noop} onConfirm={noop} onCancel={noop} /> });
+const modal = (type, listGames) => ({ render: () => <SavedGamesModal smallModalTypeEnum={type} listGames={listGames} renameGame={noop} deleteGame={noop} onConfirm={noop} onCancel={noop} onSwitch={noop} /> });
 const list = () => Promise.resolve(savedGames);
 export const Load = modal(SmallModalTypEnum.LOAD, list);
 export const Save = modal(SmallModalTypEnum.SAVE, list);
@@ -22,6 +22,6 @@ function DeleteClicked() {
     }, 20);
     return () => clearInterval(id);
   }, []);
-  return <div ref={ref}><SavedGamesModal smallModalTypeEnum={SmallModalTypEnum.LOAD} listGames={list} renameGame={noop} deleteGame={noop} onConfirm={noop} onCancel={noop} /></div>;
+  return <div ref={ref}><SavedGamesModal smallModalTypeEnum={SmallModalTypEnum.LOAD} listGames={list} renameGame={noop} deleteGame={noop} onConfirm={noop} onCancel={noop} onSwitch={noop} /></div>;
 }
 export const DeleteConfirm = { render: () => <DeleteClicked /> };

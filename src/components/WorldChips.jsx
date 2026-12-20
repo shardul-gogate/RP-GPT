@@ -41,9 +41,8 @@ function QuickReview({ proposals, ctx, busy, onAccept, onDecline, onOpenInbox, d
               );
             })}
           </ul>
-          <span className="quick-review-actions">
+          <span className="quick-review-foot">
             <Button variant="secondary" onClick={() => { close(false); onOpenInbox(); }}>Open the inbox</Button>
-            <Button variant="quiet" onClick={() => close()}>Close</Button>
           </span>
         </>
       )}

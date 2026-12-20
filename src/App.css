@@ -296,10 +296,27 @@ legend {
     list-style: none;
 }
 
+.quick-review-list {
+    gap: 0;
+}
+
+/* the text left, Accept and Decline right on a wide screen, under the text on a phone (mockup) */
 .quick-review-row {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+}
+
+.quick-review-row > span:first-child {
+    flex: 1 1 100px;
+}
+
+.quick-review-foot {
+    display: flex;
+    justify-content: flex-end;
 }
 
 .quick-review-actions {
@@ -791,6 +808,8 @@ legend {
     }
     .user-input-icons > .ui-btn {
         flex: 1;
+        min-width: 0;
+        padding-inline: var(--space-1);
     }
     /* the Reply length field takes its own full row above the four icons (a row beside them pushed Continue off a 360px screen) */
     .game-state > .ui-field {

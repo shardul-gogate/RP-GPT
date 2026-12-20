@@ -1,4 +1,4 @@
-import { IconButton } from "./ui/Button";
+import { Button, IconButton } from "./ui/Button";
 import { InputIconEnum } from "../utils/enums";
 
 // The icon buttons of the input area and of the turn editor: icon and tooltip by kind.
@@ -11,7 +11,7 @@ const Kinds = {
   [InputIconEnum.CONTINUE]: ["next", "Continue: continue generation"],
 };
 
-// In the input area the four actions are labelled buttons, as in the Tavern mockup (Send primary, Retry and Continue secondary, Erase danger).
+// In the input area the four actions are buttons with the word only (no icon), as in the Tavern mockup (Send primary, Retry and Continue secondary, Erase danger).
 // The accessible name starts with the visible word ("Retry: regenerate last message"), so a voice user saying "click Retry" hits it (WCAG 2.5.3). In the turn editor they are plain icon buttons.
 const Labelled = {
   [InputIconEnum.SEND]: ["Send", "primary"],
@@ -22,6 +22,7 @@ const Labelled = {
 
 export function InputIcon({ icon, onClick, disabled, labelled = false }) {
   const [glyph, label] = Kinds[icon];
-  const [word, variant] = labelled ? Labelled[icon] : [undefined, undefined];
-  return <IconButton icon={glyph} label={label} text={word} variant={variant} onClick={onClick} disabled={disabled} />;
+  if (!labelled) return <IconButton icon={glyph} label={label} onClick={onClick} disabled={disabled} />;
+  const [word, variant] = Labelled[icon];
+  return <Button variant={variant} title={label} aria-label={label} onClick={onClick} disabled={disabled}>{word}</Button>;
 }

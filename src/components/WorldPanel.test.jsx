@@ -51,7 +51,7 @@ test("while loading the panel says so, and when the load failed it says so and R
   expect(screen.queryByText(/^Location:/)).toBeNull();
   rerender(<WorldPanel gameState={state} status="error" onRetry={onRetry} plotPoints={[]} quests={[]} onEdit={() => {}} />);
   expect(screen.getByText("Could not load the world")).toBeTruthy();
-  fireEvent.click(screen.getByText("Retry"));
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(onRetry).toHaveBeenCalled();
 });
 

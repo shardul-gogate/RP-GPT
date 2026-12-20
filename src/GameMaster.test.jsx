@@ -258,7 +258,7 @@ describe("world (V2-S4)", () => {
     await screen.findByText("Could not load the world");
     const before = getCalls(ApiPaths.Api_GameState);
     api.get.mockImplementation((url) => Promise.resolve(server[url]));
-    await act(async () => { fireEvent.click(screen.getByText("Retry")); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry" })); });
     expect(getCalls(ApiPaths.Api_GameState)).toBe(before + 1);
     await screen.findByText("Location: Old Mill");
     api.get.mockImplementation((url) => (url === ApiPaths.Api_GameState ? Promise.reject("down") : Promise.resolve(server[url])));

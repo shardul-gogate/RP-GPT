@@ -207,9 +207,13 @@ describe("review flow", () => {
     expect(screen.getByText("New location: Cellar")).toBeTruthy();
     // The move names the location the group creates.
     expect(screen.getByText(/Location: Tavern → Cellar/)).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /^Accept change/ })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /^Decline change/ })).toHaveLength(1);
-    await clickButton(/^Decline change/);
+    // S-B: the mockup's frame; the two changes are separate rows, the one Accept and Decline say "group"
+    expect(screen.getAllByRole("button", { name: /^Accept group/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Decline group/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Accept group/ }).textContent).toBe("Accept group");
+    expect(screen.queryByRole("button", { name: /^Accept change/ })).toBeNull();
+    expect(screen.getAllByText("pending")).toHaveLength(2);
+    await clickButton(/^Decline group/);
     // One call for the group: the first member's id (the server declines the whole group).
     expect(raw(ApiPaths.Api_Proposals_Status)).toEqual([{ ids: ["pr_new00001"], status: "declined" }]);
   });
@@ -360,7 +364,7 @@ describe("running, skipping and failing", () => {
     await renderGame();
     await click("Update world");
     await screen.findByText(/world update failed/);
-    await click("Retry");
+    await click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(raw(ApiPaths.Api_World_Extract)).toHaveLength(2));
     const [a, b] = raw(ApiPaths.Api_World_Extract);
     expect(a.runId).not.toBe(b.runId);
@@ -570,7 +574,7 @@ describe("review inbox", () => {
     fireEvent.click(screen.getByTitle("Review"));
     expect(await screen.findByText("Could not load the proposals")).toBeTruthy();
     api.get.mockImplementation((url) => Promise.resolve(server[url]));
-    await click("Retry");
+    await click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Nothing to review.")).toBeTruthy();
   });
 

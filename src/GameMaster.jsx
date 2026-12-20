@@ -444,7 +444,6 @@ export default function GameMaster() {
           <UserInput
             value={prompt}
             onChange={setPrompt}
-           
             onSend={handleSend}
             eraseLastMessage={eraseLastMessage}
             retry={handleRetry}
@@ -455,7 +454,7 @@ export default function GameMaster() {
           />
         }
       />
-      {isSmallModalOpen && <SavedGamesModal smallModalTypeEnum={smallModalTypeEnum} listGames={listGames} renameGame={renameGame} deleteGame={deleteGame} onConfirm={handleSaveSmallModal} onCancel={handleCancelSmallModal} />}
+      {isSmallModalOpen && <SavedGamesModal smallModalTypeEnum={smallModalTypeEnum} listGames={listGames} renameGame={renameGame} deleteGame={deleteGame} onConfirm={handleSaveSmallModal} onCancel={handleCancelSmallModal} onSwitch={openSmallModal} />}
       {
         isLargeModalOpen && largeModalTypeEnum === LargeModalTypeEnum.PLOT_POINTS &&
         <PlotPointsModal

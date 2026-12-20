@@ -62,10 +62,3 @@ test("the Close of a window, the remove of a chip and the Quick review chevron u
   expect([...container.querySelectorAll("svg")].map((s) => s.dataset.icon)).toEqual(["close", "close"]);
   expect(MockupIcons.up).toBeDefined();
 });
-
-test("an icon button with a short word shows it by CSS (data-text) and keeps the long accessible name", () => {
-  render(<IconButton icon="again" label="Retry: regenerate last message" text="Retry" variant="secondary" />);
-  const b = screen.getByRole("button", { name: "Retry: regenerate last message" });
-  expect(b.dataset.text).toBe("Retry");
-  expect(b.textContent).toBe("");
-});

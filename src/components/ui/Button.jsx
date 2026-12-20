@@ -13,10 +13,10 @@ export const Button = forwardRef(function Button({ variant = "secondary", busy =
   );
 });
 
-// An icon-only button. `label` is required: it is the accessible name and the tooltip. `icon` is the name of an Icon. `text` shows a short word beside the icon with CSS (data-text), so the accessible name stays `label` and the DOM text is unchanged. `showLabel` writes the label itself the label beside the icon (the top bar on a wide screen; CSS hides it on the phone).
-export const IconButton = forwardRef(function IconButton({ icon, label, text, variant = "quiet", showLabel = false, className, ...rest }, ref) {
+// An icon-only button. `label` is required: it is the accessible name and the tooltip. `icon` is the name of an Icon. `showLabel` writes the label itself the label beside the icon (the top bar on a wide screen; CSS hides it on the phone).
+export const IconButton = forwardRef(function IconButton({ icon, label, variant = "quiet", showLabel = false, className, ...rest }, ref) {
   return (
-    <Button ref={ref} variant={variant} className={cx("ui-icon-btn", showLabel && "ui-icon-btn--labelled", className)} title={label} aria-label={label} data-text={text} {...rest}>
+    <Button ref={ref} variant={variant} className={cx("ui-icon-btn", showLabel && "ui-icon-btn--labelled", className)} title={label} aria-label={label} {...rest}>
       <Icon name={icon} />
       {showLabel && <span className="ui-icon-btn__label">{label}</span>}
     </Button>

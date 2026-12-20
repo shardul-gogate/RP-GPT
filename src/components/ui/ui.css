@@ -417,7 +417,6 @@
 }
 
 [data-review-row="pending"] { border-left: 4px solid var(--state-pending); }
-[data-review-row="group"] { border: 2px solid var(--state-warning); } /* not the focus colour, so a group never looks focused */
 [data-review-row="stale"] { border-style: dashed; border-color: var(--state-stale); color: var(--text-muted); }
 [data-review-row="declined"] { padding: var(--space-1) var(--space-3); color: var(--text-muted); font-style: italic; }
 [data-review-row="applied"] { border-left: 4px solid var(--state-accepted); }
@@ -966,8 +965,6 @@ legend {
 .ui-btn--primary { background-image: linear-gradient(var(--accent-hi), var(--accent-lo)); box-shadow: inset 0 1px 0 var(--sheen); }
 .ui-btn--primary:disabled { background-image: none; box-shadow: none; }
 .ui-btn:disabled { box-shadow: none; }
-/* a short visible word beside the icon (the input actions); the accessible name stays the aria-label, and the word is not in the DOM text */
-.ui-icon-btn[data-text]::after { content: attr(data-text); }
 .ui-topbar .ui-icon-btn { padding: var(--space-1) 6px; gap: 5px; font-size: 13px; letter-spacing: 0; }
 .ui-icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
 .canvas .ui-btn { background-color: var(--paper-btn); color: var(--ink); border-color: var(--paper-btn-edge); }
@@ -977,6 +974,11 @@ legend {
 .ui-card, .ui-list-row, [data-review-row], .ui-scene { border-style: double; border-width: 3px; border-color: var(--border); box-shadow: none; }
 .ui-card { border-left-width: 4px; }
 [data-review-row="stale"] { border-style: dashed; }
+/* a linked group: a dashed frame in the info colour around plain rows, with Accept group and Decline group under them (mockup .group) */
+[data-review-row="group"] { border: 1px dashed var(--state-pending); flex-direction: column; align-items: stretch; background-color: transparent; }
+[data-review-row="group"] .ui-review-row__group-title { color: var(--state-pending); font-weight: bold; font-size: var(--fs-body); }
+[data-review-row="group"] .ui-review-row__actions { justify-content: flex-start; }
+.proposal-group-rows { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 [data-review-row="declined"] { border-style: dotted; }
 .ui-scene { background-image: linear-gradient(var(--surface-2), var(--surface-1)); background-color: var(--surface-1); border-radius: var(--radius-m); text-align: center; justify-content: center; align-items: center; }
 .ui-scene__quest { margin-left: 0; flex-basis: 100%; }
@@ -988,6 +990,7 @@ legend {
 .ui-badge { border-radius: var(--radius-s); font-size: 12px; line-height: 18px; color: var(--text-muted); text-transform: var(--label-case); letter-spacing: var(--label-ls); }
 .ui-topbar__group-label { font-variant: var(--label-variant); font-size: 13px; letter-spacing: 0.08em; text-transform: var(--label-case); }
 .ui-card__mark { color: var(--accent); border: 1px solid var(--border); border-radius: 50%; padding: 4px; display: inline-flex; }
+.ui-tab { border-bottom: 3px solid transparent; }
 .ui-tab[aria-selected="true"] { border-bottom: 3px solid var(--accent); }
 .large-modal, .small-modal, .confirm-dialog { border-style: double; border-width: 3px; border-color: var(--accent); }
 .modal-title, .small-modal h2, .ui-modal__title { font-variant: var(--label-variant); letter-spacing: 0.05em; font-family: var(--font-story); }
@@ -1035,3 +1038,13 @@ body { background-color: var(--surface-0); }
         scroll-behavior: auto !important;
     }
 }
+
+/* ---- popover head (the quick review sheet, mockup .ui-modal head) and the saved games tabs ---- */
+.ui-popover__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ui-popover__title { margin: 0; font-size: var(--fs-large); font-family: var(--font-story); }
+.saved-games-tabs { padding: 0 var(--space-4); margin-top: var(--space-2); }
+/* a checkbox in the field look (dark box, accent edge), not the native white one; checked = accent fill inside a dark ring */
+.ui-check { appearance: none; -webkit-appearance: none; box-sizing: border-box; margin: 0; border: 1px solid var(--accent); border-radius: var(--radius-s); background-color: var(--surface-2); cursor: pointer; }
+.ui-check:checked { background-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface-2); }
+/* a rule between the quick review items (mockup) */
+.quick-review-row { border-top: 1px solid var(--border); }

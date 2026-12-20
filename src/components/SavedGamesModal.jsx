@@ -1,4 +1,5 @@
 import { Button } from "./ui/Button"
+import { Tabs } from "./ui/Tabs"
 import { List, ListRow } from "./ui/List"
 import { Dialog, ConfirmDialog } from "./ui/Modal"
 import { EmptyState, ErrorState, LoadingState } from "./ui/States"
@@ -7,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { SmallModalTypEnum } from '../utils/enums';
 
 // Lists saved games with Load, Rename and Delete. In Save mode it also has a name field and Save.
-export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameGame, deleteGame, onConfirm, onCancel }) {
+export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameGame, deleteGame, onConfirm, onCancel, onSwitch }) {
   const isSave = smallModalTypeEnum === SmallModalTypEnum.SAVE;
   const [saves, setSaves] = useState(null); // null while loading
   const [newName, setNewName] = useState('');
@@ -57,7 +58,20 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
 
   return (
     <div onKeyDown={handleKeyDown}>
-      <Dialog title={isSave ? 'Save Game' : 'Load Game'} footer={<Button onClick={onCancel}>Close</Button>}>
+      <Dialog
+        title="Saved games"
+        label={isSave ? 'Save Game' : 'Load Game'}
+        onClose={onCancel}
+        tabs={onSwitch && (
+          <Tabs
+            label="Saved games mode"
+            className="saved-games-tabs"
+            tabs={[{ id: SmallModalTypEnum.LOAD, label: 'Load' }, { id: SmallModalTypEnum.SAVE, label: 'Save' }]}
+            value={smallModalTypeEnum}
+            onChange={onSwitch}
+          />
+        )}
+      >
 
         {isSave && (
           <div className="saved-games-new">
