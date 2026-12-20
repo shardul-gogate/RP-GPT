@@ -1,9 +1,9 @@
 import { Button } from "./ui/Button"
 import { List, ListRow } from "./ui/List"
-import { Dialog } from "./ui/Modal"
+import { Dialog, ConfirmDialog } from "./ui/Modal"
 import { EmptyState, ErrorState, LoadingState } from "./ui/States"
 import { TextField } from "./ui/Fields"
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SmallModalTypEnum } from '../utils/enums';
 
 // Lists saved games with Load, Rename and Delete. In Save mode it also has a name field and Save.
@@ -15,15 +15,11 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
   const [confirming, setConfirming] = useState(null); // { kind: 'delete' | 'overwrite', name }
 
   const [listFailed, setListFailed] = useState(false);
-  const confirmRef = useRef(null);
 
   const refresh = () => listGames().then(
     (list) => { setListFailed(false); setSaves(list); },
     () => { setListFailed(true); setSaves([]); },
   );
-
-  // Move focus into the confirm dialog when it opens.
-  useEffect(() => { if (confirming) confirmRef.current?.focus(); }, [confirming]);
 
   // Escape closes the confirm first, then the modal.
   const handleKeyDown = (e) => {
@@ -61,7 +57,7 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
 
   return (
     <div onKeyDown={handleKeyDown}>
-      <Dialog title={isSave ? 'Save Game' : 'Load Game'}>
+      <Dialog title={isSave ? 'Save Game' : 'Load Game'} footer={<Button onClick={onCancel}>Close</Button>}>
 
         {isSave && (
           <div className="saved-games-new">
@@ -123,25 +119,16 @@ export default function SavedGamesModal({ smallModalTypeEnum, listGames, renameG
             ))}
           </List>
         )}
-
-        {confirming && (
-          <div className="saved-games-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm" tabIndex={-1} ref={confirmRef}>
-            <p>
-              {confirming.kind === 'delete'
-                ? `Delete '${confirming.name}'? This cannot be undone.`
-                : `A save named '${confirming.name}' exists. Overwrite it?`}
-            </p>
-            <Button onClick={() => setConfirming(null)}>Cancel</Button>
-            <Button variant={confirming.kind === 'delete' ? 'danger' : 'primary'} onClick={confirming.kind === 'delete' ? handleDelete : () => onConfirm(confirming.name)}>
-              {confirming.kind === 'delete' ? 'Confirm delete' : 'Overwrite'}
-            </Button>
-          </div>
-        )}
-
-        <div className="small-modal-buttons">
-          <Button onClick={onCancel}>Close</Button>
-        </div>
       </Dialog>
+      {confirming && (
+        <ConfirmDialog
+          title={confirming.kind === 'delete' ? `Delete '${confirming.name}'?` : `Overwrite '${confirming.name}'?`}
+          message={confirming.kind === 'delete' ? 'This cannot be undone.' : 'A save with this name exists.'}
+          confirmLabel={confirming.kind === 'delete' ? 'Delete' : 'Overwrite'}
+          onCancel={() => setConfirming(null)}
+          onConfirm={confirming.kind === 'delete' ? handleDelete : () => onConfirm(confirming.name)}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import SavedGamesModal from "./SavedGamesModal";
 import { SmallModalTypEnum } from "../utils/enums";
 
@@ -75,9 +75,14 @@ test("Delete needs a confirm step, then deletes and re-lists", async () => {
   open();
   fireEvent.click(await screen.findByLabelText("Delete alpha"));
   expect(deleteGame).not.toHaveBeenCalled();
-  expect(screen.getByText(/Delete 'alpha'\?/)).toBeTruthy();
+  // S5: the confirm is its own small window (alertdialog) over the dialog, with the question as its title and Cancel and Delete
+  const confirm = screen.getByRole("alertdialog");
+  expect(within(confirm).getByRole("heading", { name: "Delete 'alpha'?" })).toBeTruthy();
+  expect(within(confirm).getByText("This cannot be undone.")).toBeTruthy();
+  expect(confirm.closest(".modal-overlay--confirm")).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Load Game" }).contains(confirm)).toBe(false);
   listGames.mockResolvedValue([saves[1]]);
-  fireEvent.click(screen.getByText("Confirm delete"));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(deleteGame).toHaveBeenCalledWith("alpha"));
   await waitFor(() => expect(screen.queryByText("alpha")).toBeNull());
   expect(screen.getByText("beta")).toBeTruthy();
@@ -88,7 +93,7 @@ test("cancelling the delete confirm deletes nothing", async () => {
   fireEvent.click(await screen.findByLabelText("Delete alpha"));
   fireEvent.click(screen.getByText("Cancel"));
   expect(deleteGame).not.toHaveBeenCalled();
-  expect(screen.queryByText("Confirm delete")).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
 test("Rename sends the new name and re-lists", async () => {

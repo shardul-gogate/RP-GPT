@@ -7,7 +7,8 @@ import { useModalFocus } from "../../hooks/useModalFocus";
 //          Escape calls onEscape (default onClose), so a window with an open form can close the form first. Full screen on the phone.
 //   Dialog: a small window with a title (the saved games dialog). Escape calls onEscape.
 //   ConfirmDialog: role="alertdialog", takes focus, Escape cancels. It asks; the caller acts. busy turns both buttons off.
-export function Modal({ label, title = label, onClose, onEscape, children }) {
+//   Modal takes an optional `footer` (buttons, right-aligned under a rule). Dialog takes the same.
+export function Modal({ label, title = label, onClose, onEscape, footer, children }) {
   const dialogRef = useRef(null);
   useModalFocus(dialogRef);
   return (
@@ -15,30 +16,33 @@ export function Modal({ label, title = label, onClose, onEscape, children }) {
       <div className="large-modal" role="dialog" aria-modal="true" aria-label={label} ref={dialogRef} tabIndex={-1}>
         <div className="close-large-modal">
           <h1 className="modal-title">{title}</h1>
-          <IconButton icon="close" label="Close" onClick={onClose} />
+          <IconButton icon="close" label="Close" variant="secondary" onClick={onClose} />
         </div>
         <div className="modal-body">{children}</div>
+        {footer && <div className="ui-modal__foot">{footer}</div>}
       </div>
     </div>
   );
 }
 
-export function Dialog({ title, onEscape, children }) {
+export function Dialog({ title, onEscape, footer, children }) {
   return (
     <div className="modal-overlay" onKeyDown={(e) => { if (e.key === "Escape") onEscape?.(); }}>
       <div className="small-modal" role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
-        {children}
+        <div className="close-large-modal"><h2>{title}</h2></div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="ui-modal__foot">{footer}</div>}
       </div>
     </div>
   );
 }
 
-export function ConfirmDialog({ message, confirmLabel = "Confirm", cancelLabel = "Cancel", busy = false, onConfirm, onCancel }) {
+// title (optional) is the bold question above the message, as in the mockup ("Delete 'Before the heist'?"). It is a small window over a dimmed window: the second dimming is --scrim.
+export function ConfirmDialog({ title, message, confirmLabel = "Confirm", cancelLabel = "Cancel", busy = false, onConfirm, onCancel }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.focus(); }, []);
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay modal-overlay--confirm">
       <div
         className="confirm-dialog"
         role="alertdialog"
@@ -50,6 +54,7 @@ export function ConfirmDialog({ message, confirmLabel = "Confirm", cancelLabel =
         ref={ref}
         onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}
       >
+        {title && <h2 className="ui-modal__title">{title}</h2>}
         <p id="confirm-dialog-message">{message}</p>
         <div className="confirm-dialog-buttons">
           <Button disabled={busy} onClick={onCancel}>{cancelLabel}</Button>

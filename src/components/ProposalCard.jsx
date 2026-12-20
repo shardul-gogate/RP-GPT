@@ -19,12 +19,12 @@ export default function ProposalCard({ group, ctx, busy, onAccept, onDecline }) 
       state={stale ? "stale" : group.members.length > 1 ? "group" : "pending"}
       className={`proposal${stale ? " proposal-stale" : ""}${group.members.length > 1 ? " proposal-group" : ""}`}
       aria-busy={busy || undefined}
-      labels={(group.members.length > 1 || stale) ? (
+      labels={(
         <>
+          <span className="ui-review-row__state">{stale ? "out of date" : "pending"}</span>
           {group.members.length > 1 && <Badge tone="warning">These go together</Badge>}
-          {stale && <Badge tone="stale">out of date</Badge>}
         </>
-      ) : undefined}
+      )}
       actions={
         <>
           {!stale && (
