@@ -213,10 +213,11 @@ test("ReviewRow: a list item with its state in a data attribute, its own class k
   expect(li.textContent).toBe("out of dateBodyDecline");
 });
 
-test("SceneHeader: a level 2 heading with the place; empty and loading say so", () => {
-  const { rerender } = render(<SceneHeader location="Harbor Inn" time="Evening" quest="Find the ledger" />);
-  expect(screen.getByRole("heading", { level: 2, name: "Harbor Inn" })).toBeTruthy();
-  expect(screen.getByText("Evening")).toBeTruthy();
+test("SceneHeader: one level 2 title line 'place · time · day' (S2); empty and loading say so", () => {
+  const { rerender } = render(<SceneHeader location="Harbor Inn" time="Evening · Day 3" quest="Find the ledger" />);
+  const h = screen.getByRole("heading", { level: 2, name: "Harbor Inn · Evening · Day 3" });
+  expect(h.textContent).toBe("Harbor Inn · Evening · Day 3");
+  expect(document.querySelector(".ui-scene__time")).toBeNull();
   expect(screen.getByText("Quest: Find the ledger")).toBeTruthy();
   rerender(<SceneHeader state="empty" />);
   expect(screen.getByRole("heading", { level: 2, name: "No location yet" })).toBeTruthy();
@@ -229,7 +230,7 @@ test("TopBar: one toolbar with labelled groups; the arrow keys move between butt
     { label: "Story", items: [{ id: "a", icon: "set", label: "One", onClick: () => {} }, { id: "b", icon: "set", label: "Two", onClick: () => {} }] },
     { label: "World", items: [{ id: "c", icon: "set", label: "Three", onClick: () => {} }] },
   ];
-  render(<TopBar title="RP-GPT" groups={groups} />);
+  render(<TopBar groups={groups} />);
   expect(screen.getByRole("toolbar", { name: "Tools" })).toBeTruthy();
   expect(screen.getByRole("group", { name: "Story" })).toBeTruthy();
   expect(screen.getByRole("group", { name: "World" })).toBeTruthy();

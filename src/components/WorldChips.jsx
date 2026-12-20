@@ -10,7 +10,7 @@ export function PendingChip({ count, onClick, quick }) {
   if (count === 0) return null;
   return (
     <span className="pending-chip">
-      <span role="status"><Chip tone="pending" onClick={onClick}>{count === 1 ? "1 pending change" : `${count} pending changes`}</Chip></span>
+      <span role="status"><Chip tone="pending" onClick={onClick}><span className="ui-chip__dot" aria-hidden="true" />{count === 1 ? "1 pending change" : `${count} pending changes`}</Chip></span>
       {quick && <QuickReview onOpenInbox={onClick} {...quick} />}
     </span>
   );
@@ -23,7 +23,7 @@ function QuickReview({ proposals, ctx, busy, onAccept, onDecline, onOpenInbox, d
       label="Quick review"
       defaultOpen={defaultOpen}
       empty={groups.length === 0 ? "Nothing to review." : undefined}
-      trigger={(props) => <IconButton icon="up" label="Quick review" {...props} />}
+      trigger={(props) => <IconButton icon="up" label="Quick review" variant="secondary" showLabel {...props} />}
     >
       {(close) => (
         <>

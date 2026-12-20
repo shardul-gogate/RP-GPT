@@ -41,8 +41,8 @@ beforeEach(() => {
 test("the scene header shows the place, the time and day, and the active quest (not a completed or sample one)", async () => {
   render(<GameMaster />);
   const scene = await screen.findByRole("banner", { name: "Scene" });
-  expect(await within(scene).findByRole("heading", { level: 2, name: "Old Mill" })).toBeTruthy();
-  expect(within(scene).getByText("Dusk · Monday")).toBeTruthy();
+  expect(await within(scene).findByRole("heading", { level: 2, name: "Old Mill · Dusk · Monday" })).toBeTruthy();
+  expect(scene.querySelector(".ui-scene__time")).toBeNull(); // S2: one title line, one font
   expect(within(scene).getByText("Quest: Find the brother")).toBeTruthy();
 });
 
@@ -69,14 +69,17 @@ describe("the location and time chip above the input", () => {
     media(true);
     render(<GameMaster />);
     const scene = await screen.findByRole("banner", { name: "Scene" });
-    expect(await within(scene).findByRole("heading", { level: 2, name: "Old Mill" })).toBeTruthy();
+    expect(await within(scene).findByRole("heading", { level: 2, name: "Old Mill · Dusk · Monday" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Old Mill · Dusk" })).toBeNull();
     expect(screen.getByRole("button", { name: "Game state" })).toBeTruthy();
   });
 });
 
-// V2-S12 review r1 N1 and r2 N1: the placeholder is short, with no trailing dots (a lone ". . ." wrapped onto a second line at 375px).
-test("the input placeholder is exactly 'Describe your action or dialogue'", async () => {
+// V2-S17 review r1 S3: the box has a visible label above it (as in the Tavern mockup) and no placeholder.
+test("the input has the visible label 'Describe your action' and no placeholder", async () => {
   render(<GameMaster />);
-  expect((await screen.findByPlaceholderText("Describe your action or dialogue")).getAttribute("placeholder")).toBe("Describe your action or dialogue");
+  const box = await screen.findByLabelText("Describe your action");
+  expect(box.tagName).toBe("TEXTAREA");
+  expect(box.hasAttribute("placeholder")).toBe(false);
+  expect(screen.getByText("Describe your action").tagName).toBe("LABEL");
 });

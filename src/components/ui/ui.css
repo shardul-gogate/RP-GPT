@@ -171,8 +171,6 @@
 
 .ui-chip--action {
     cursor: pointer;
-    color: var(--state-pending);
-    border-color: var(--state-pending);
 }
 
 .ui-chip--action:hover {
@@ -186,6 +184,7 @@
 }
 
 .ui-chip--pending { border-color: var(--state-pending); color: var(--state-pending); }
+.ui-chip__dot { width: 8px; height: 8px; border-radius: 50%; background-color: currentColor; flex: none; }
 .ui-chip--accepted { border-color: var(--state-accepted); color: var(--state-accepted); }
 .ui-chip--declined { border-style: dashed; color: var(--text-muted); }
 .ui-chip--stale { border-style: dashed; border-color: var(--state-stale); color: var(--state-stale); }
@@ -407,8 +406,9 @@
 /* ---- review row: a proposal or a change-log entry ---- */
 [data-review-row] {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
     padding: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-m);
@@ -430,6 +430,13 @@
     gap: var(--space-2);
 }
 
+.ui-review-row__labels { flex: 1 0 100%; font-size: 12px; color: var(--text-muted); }
+.ui-review-row__body { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.ui-review-row__actions { flex: none; justify-content: flex-end; }
+.ui-review-row__state { font-weight: bold; }
+[data-review-row="pending"] .ui-review-row__state, [data-review-row="group"] .ui-review-row__state { color: var(--state-pending); }
+[data-review-row="stale"] .ui-review-row__state { color: var(--state-stale); }
+
 /* ---- scene header ---- */
 .ui-scene {
     display: flex;
@@ -450,7 +457,6 @@
     font-size: var(--fs-title);
 }
 
-.ui-scene__time { color: var(--text-muted); font-size: var(--fs-large); }
 .ui-scene__quest { color: var(--accent); font-size: var(--fs-small); margin-left: auto; }
 .ui-scene--empty .ui-scene__title, .ui-scene--loading .ui-scene__title { color: var(--text-muted); }
 .ui-scene--error .ui-scene__title { color: var(--state-error); }
@@ -458,32 +464,27 @@
 /* ---- top bar ---- */
 .ui-topbar {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
     align-items: center;
     gap: var(--space-4);
     flex-shrink: 0;
 }
 
-.ui-topbar__title {
-    font-size: var(--fs-title);
-    font-weight: bold;
-    white-space: nowrap;
-}
-
 .ui-topbar__tools {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: var(--space-2) var(--space-5);
 }
 
 .ui-topbar__group {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
 }
 
 .ui-topbar__group-label {
+    padding-left: var(--space-2);
     color: var(--text-muted);
     font-size: var(--fs-small);
 }
@@ -506,49 +507,72 @@
     z-index: 1000;
 }
 
-.small-modal, .confirm-dialog {
+.modal-overlay--confirm {
+    background-color: var(--scrim); /* the second dimming, over a window that is already dimmed (mockup .dim--2) */
+}
+
+/* the window: centred, surface-3, a rule under the head and over the foot (docs/mockups, .ui-modal) */
+.small-modal, .confirm-dialog, .large-modal {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    width: min(520px, 90vw);
-    max-width: calc(100vw - 32px);
-    padding: var(--space-4);
     box-sizing: border-box;
-    border-radius: var(--radius-m);
+    overflow: hidden;
+    border: 1px solid var(--border);
     background-color: var(--surface-3);
     box-shadow: var(--elev-3);
 }
 
-.small-modal h2 {
+.small-modal {
+    width: min(680px, 90vw);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100% - 48px);
+    border-radius: var(--radius-l);
+}
+
+.small-modal h2, .large-modal h1 {
     margin: 0;
 }
 
 .confirm-dialog {
-    border: 1px solid var(--border);
+    gap: var(--space-2);
+    width: 420px;
+    max-width: calc(100vw - 32px);
+    padding: var(--space-4);
+    border-radius: var(--radius-m);
 }
 
 .confirm-dialog p {
     margin: 0;
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+}
+
+.confirm-dialog .ui-modal__title {
+    margin: 0;
 }
 
 .large-modal {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    width: 85%;
-    height: 85%;
-    padding: var(--space-4);
-    box-sizing: border-box;
-    overflow: hidden;
-    border: 1px solid var(--border);
+    width: calc(100% - 240px);
+    height: calc(100% - 48px);
     border-radius: var(--radius-l);
-    background-color: var(--surface-0);
-    box-shadow: var(--elev-3);
 }
 
 .modal-title {
     margin: 0;
-    font-size: var(--fs-title);
+    font-size: var(--fs-large);
+}
+
+.close-large-modal {
+    border-bottom: var(--border-w) solid var(--border);
+}
+
+.ui-modal__foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    flex-shrink: 0;
+    padding: var(--space-3) var(--space-4);
+    border-top: var(--border-w) solid var(--border);
 }
 
 /* ---- scrollbars ---- */
@@ -581,17 +605,19 @@
         padding: var(--space-3);
     }
     .ui-tab {
+        min-height: var(--touch);
         padding: var(--space-1) var(--space-3);
         white-space: nowrap;
     }
-    .ui-scene__time { font-size: var(--fs-body); }
+    /* a checkbox is 24px; its whole row is the 44px target (S9) */
+    label:has(> .ui-check) {
+        min-height: var(--touch);
+        align-items: center;
+    }
     .ui-scene__quest { margin-left: 0; }
     .ui-scene__title { font-size: var(--fs-large); }
     .ui-topbar {
         justify-content: center;
-    }
-    .ui-topbar__title {
-        display: none;
     }
     /* the popover is a bottom sheet on a phone: it covers nothing it needs, and its Close button is in reach */
     .ui-popover__panel {
@@ -667,27 +693,36 @@ legend {
     font-size: var(--fs-body);
 }
 
-.canvas-message-edit-area, .user-input-area {
+.canvas-message-edit-area, .user-input {
     border: var(--border-w) solid var(--accent);
     border-radius: var(--radius-s);
     background-color: var(--surface-2);
 }
 
-.canvas-message-edit-area:focus-within, .user-input-area:focus-within {
+.canvas-message-edit-area:focus-within, .user-input:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
 }
 
-.canvas-message-edit, .user-input {
+.canvas-message-edit {
     font-family: var(--font-story);
     font-size: var(--fs-story);
     background: transparent;
     border: none;
 }
 
-.canvas-message-edit:focus, .user-input:focus,
-.canvas-message-edit:focus-visible, .user-input:focus-visible {
+.user-input {
+    font-family: var(--font-story);
+    font-size: var(--fs-body);
+}
+
+.canvas-message-edit:focus, .canvas-message-edit:focus-visible {
     outline: none;
+}
+
+.user-input-area > .ui-field > .ui-field__label {
+    color: var(--text-muted);
+    font-size: var(--fs-small);
 }
 
 .game-state {
@@ -769,15 +804,10 @@ legend {
 }
 
 
-/* two equal columns, so every label and field line up; an error sits under its field */
-.settings-section [role="alert"] {
-    color: var(--state-error);
-}
-
-
-/* a field's own error lines up under its field */
-.settings-section > span[role="alert"] {
+.settings-grid legend {
+    color: var(--text-muted);
     font-size: var(--fs-small);
+    font-weight: normal;
 }
 
 .summary-label span {
@@ -785,7 +815,7 @@ legend {
 }
 
 .settings-system-instructions {
-    font-size: var(--fs-large);
+    font-size: var(--fs-body);
 }
 
 
@@ -902,9 +932,6 @@ legend {
         border-radius: 0;
         border: none;
     }
-    .modal-title {
-        font-size: var(--fs-large);
-    }
     /* the chips and the summary banner scroll sideways in their own box: its right edge fades, so a cut-off chip reads as "more" (V2-S12 review r2 N3) */
     .chip-strip::after {
         content: "";
@@ -956,14 +983,14 @@ legend {
 .ui-scene__title { font-variant: var(--label-variant); font-weight: normal; letter-spacing: 0.03em; }
 .ui-scene__title::before, .ui-scene__title::after { content: "\2766"; color: var(--accent); font-size: 0.7em; margin: 0 0.6em; }
 .ui-scene__quest { color: var(--text-muted); }
-.ui-scene__time { color: var(--text-muted); }
+.ui-scene__sep { color: var(--accent); }
 .ui-chip { border-width: var(--border-w); border-radius: var(--radius-m); background-color: var(--surface-2); }
 .ui-badge { border-radius: var(--radius-s); font-size: 12px; line-height: 18px; color: var(--text-muted); text-transform: var(--label-case); letter-spacing: var(--label-ls); }
 .ui-topbar__group-label { font-variant: var(--label-variant); font-size: 13px; letter-spacing: 0.08em; text-transform: var(--label-case); }
 .ui-card__mark { color: var(--accent); border: 1px solid var(--border); border-radius: 50%; padding: 4px; display: inline-flex; }
 .ui-tab[aria-selected="true"] { border-bottom: 3px solid var(--accent); }
 .large-modal, .small-modal, .confirm-dialog { border-style: double; border-width: 3px; border-color: var(--accent); }
-.modal-title, .small-modal h2 { font-variant: var(--label-variant); letter-spacing: 0.05em; font-family: var(--font-story); }
+.modal-title, .small-modal h2, .ui-modal__title { font-variant: var(--label-variant); letter-spacing: 0.05em; font-family: var(--font-story); }
 .ui-textarea, .user-input { caret-color: var(--accent); }
 body { background-color: var(--surface-0); }
 

@@ -1,7 +1,7 @@
 import { TopBar } from "./ui/TopBar";
 import { LargeModalTypeEnum, SmallModalTypEnum } from "../utils/enums";
 
-// The top bar of the page (V2_UI §2, §12.3): the title and the tools in three groups. Opens the windows; owns no state.
+// The top bar of the page (V2_UI §2, §12.3): the tools in three groups, one row. Opens the windows; owns no state.
 export default function TopAppBar({ saveHistory, openSmallModal, openLargeModal }) {
   const large = (type) => () => openLargeModal(type);
   const groups = [
@@ -23,5 +23,5 @@ export default function TopAppBar({ saveHistory, openSmallModal, openLargeModal 
       { id: "settings", icon: "set", label: "Settings", onClick: large(LargeModalTypeEnum.SETTINGS) },
     ] },
   ];
-  return <TopBar title="RP-GPT" groups={groups} />;
+  return <TopBar groups={groups} />;
 }
