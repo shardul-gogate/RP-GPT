@@ -8,7 +8,7 @@ export default { title: "Screens/Settings" };
 function WithTyped({ label, value, children }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
-    const input = [...ref.current.querySelectorAll("label")].find((l) => l.textContent.startsWith(label))?.querySelector("input");
+    const input = [...ref.current.querySelectorAll("label")].find((l) => l.textContent.startsWith(label))?.control; // a field label points at its input with htmlFor (V2-S17: the input is no longer inside the label)
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }, [label, value]);
