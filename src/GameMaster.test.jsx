@@ -57,6 +57,15 @@ beforeEach(() => {
   api.postStream.mockReset();
 });
 
+// N-A: the Load and Save tabs switch the window in the real app (onSwitch is wired in GameMaster).
+test("the Save tab in the Load window opens the Save window", async () => {
+  render(<GameMaster />);
+  fireEvent.click(await screen.findByTitle("Load"));
+  await screen.findByLabelText("Load save1");
+  fireEvent.click(screen.getByRole("tab", { name: "Save" }));
+  expect(await screen.findByLabelText("Game name")).toBeTruthy();
+});
+
 test("Load refetches every resource and replaces the transcript", async () => {
   render(<GameMaster />);
   await screen.findByText(/old story/);

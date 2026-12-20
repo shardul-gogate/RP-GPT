@@ -162,3 +162,14 @@ test("the popover panel has a head with the label as title and a boxed Close", (
 test("a checkbox takes the field look", () => {
   expect(read("components", "ui", "ui.css")).toMatch(/\.ui-check \{ appearance: none;[^}]*background-color: var\(--surface-2\)/);
 });
+
+// N-B and N-C: the rules that keep Erase on a 320px screen and the alias editor from scrolling sideways.
+test("phone: input buttons shrink (min-width 0, padding-inline); the list-field fieldset has min-width 0", () => {
+  const css = read("App.css");
+  const at = css.indexOf(".user-input-icons > .ui-btn {");
+  expect(at).toBeGreaterThanOrEqual(0);
+  const btn = css.slice(at, css.indexOf("}", at));
+  expect(btn).toMatch(/min-width:\s*0/);
+  expect(btn).toMatch(/padding-inline:\s*var\(--space-1\)/);
+  expect(rule(css, "fieldset.plot-point-list-field")).toMatch(/min-width:\s*0/);
+});
