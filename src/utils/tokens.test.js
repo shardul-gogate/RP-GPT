@@ -28,6 +28,13 @@ test("no other stylesheet defines a colour token (App.css :root is the only toke
   expect(rest).not.toMatch(/--[a-z0-9-]+\s*:\s*(#|rgb)/);
 });
 
+test("FontAwesome is gone: no @fortawesome package in package.json and no import in src", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((n) => n.startsWith("@fortawesome"))).toEqual([]);
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const f of walk(path.join(root, "src")).filter((p) => /\.jsx?$/.test(p) && !p.endsWith("tokens.test.js"))) expect(fs.readFileSync(f, "utf8")).not.toMatch(/fortawesome/);
+});
+
 test("no web font and no network in the stylesheets: system font stacks only", () => {
   for (const file of [css, fs.readFileSync(path.join(__dirname, "..", "components", "ui", "ui.css"), "utf8")]) {
     expect(file).not.toMatch(/@font-face|@import|url\(\s*["']?https?:/);
