@@ -22,7 +22,7 @@ export function TopBar({ title, groups, className }) {
           <div key={g.label} className="ui-topbar__group" role="group" aria-label={g.label}>
             <span className="ui-topbar__group-label" aria-hidden="true">{g.label}</span>
             <div className="ui-topbar__items">
-              {g.items.map((item) => <IconButton key={item.id} icon={item.icon} label={item.label} onClick={item.onClick} />)}
+              {g.items.map((item) => <IconButton key={item.id} icon={item.icon} label={item.label} onClick={item.onClick} showLabel />)}
             </div>
           </div>
         ))}

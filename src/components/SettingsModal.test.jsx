@@ -139,3 +139,14 @@ describe("closing", () => {
     expect(closeModal).toHaveBeenCalledTimes(1);
   });
 });
+
+// V2-S17: one look. There is no Appearance section and no Theme select, and an old settings object that holds theme saves without it.
+test("Settings has no Appearance section and no Theme select, and Save drops an old theme", () => {
+  const saveSettings = jest.fn();
+  render(<SettingsModal settings={{ ollamaModel: "m", summaryModel: "m", options: {}, theme: "hud" }} saveSettings={saveSettings} ollamaModels={[{ model: "m" }]} closeModal={() => {}} />);
+  expect(screen.queryByText("Appearance")).toBeNull();
+  expect(screen.queryByText(/Theme/)).toBeNull();
+  expect(screen.queryByRole("option", { name: /Tavern|HUD|Storybook|Terminal/ })).toBeNull();
+  fireEvent.click(screen.getByText("Save"));
+  expect(saveSettings.mock.calls[0][0]).not.toHaveProperty("theme");
+});

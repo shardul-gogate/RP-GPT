@@ -31,6 +31,8 @@ export default function Canvas({ turns, onEditTurn, renderAfter }) {
   const refCanvas = useRef(null)
   // The turn that holds the tab stop; the last turn until the user moves.
   const [activeId, setActiveId] = useState(null)
+  // The first reply of the story opens with a drop cap (CSS on this class).
+  const firstReplyId = turns.find((t) => t.role === "assistant")?.id
   const tabStopId = turns.some((t) => t.id === activeId) ? activeId : turns[turns.length - 1]?.id
 
   const handleKeyDown = (e, turn) => {
@@ -64,7 +66,7 @@ export default function Canvas({ turns, onEditTurn, renderAfter }) {
           ) : (
             <Fragment key={turn.id}>
               <span
-                className="canvas-message"
+                className={turn.id === firstReplyId ? "canvas-message canvas-message--first-reply" : "canvas-message"}
                 data-turn-id={turn.id}
                 data-role={turn.role}
                 role="button"

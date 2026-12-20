@@ -33,10 +33,10 @@ export default function UserInput({ value, onChange, placeholder, onSend, eraseL
       <div className="game-state">
         {onReplyLength && <ReplyLengthSelect value={replyLength} onChange={onReplyLength} numPredict={numPredict} />}
         <div className="user-input-icons">
-          <InputIcon icon={InputIconEnum.SEND} onClick={onSend} />
-          <InputIcon icon={InputIconEnum.DELETE}  onClick={eraseLastMessage} />
-          <InputIcon icon={InputIconEnum.REGENERATE} onClick={retry} />
-          <InputIcon icon={InputIconEnum.CONTINUE} onClick={continueChat} />
+          <InputIcon labelled icon={InputIconEnum.SEND} onClick={onSend} />
+          <InputIcon labelled icon={InputIconEnum.REGENERATE} onClick={retry} />
+          <InputIcon labelled icon={InputIconEnum.CONTINUE} onClick={continueChat} />
+          <InputIcon labelled icon={InputIconEnum.DELETE}  onClick={eraseLastMessage} />
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Icon } from "./Icon";
 import { cx } from "./cx";
 
 // The one button (V2_UI §12.3). variant: primary | secondary | quiet | danger. busy: shows a spinner and sets aria-busy (it does not disable;
@@ -13,11 +13,12 @@ export const Button = forwardRef(function Button({ variant = "secondary", busy =
   );
 });
 
-// An icon-only button. `label` is required: it is the accessible name and the tooltip. `icon` is a FontAwesome icon definition.
-export const IconButton = forwardRef(function IconButton({ icon, label, variant = "quiet", iconSize = "lg", className, ...rest }, ref) {
+// An icon-only button. `label` is required: it is the accessible name and the tooltip. `icon` is the name of an Icon. `text` shows a short word beside the icon with CSS (data-text), so the accessible name stays `label` and the DOM text is unchanged. `showLabel` writes the label itself the label beside the icon (the top bar on a wide screen; CSS hides it on the phone).
+export const IconButton = forwardRef(function IconButton({ icon, label, text, variant = "quiet", showLabel = false, className, ...rest }, ref) {
   return (
-    <Button ref={ref} variant={variant} className={cx("ui-icon-btn", className)} title={label} aria-label={label} {...rest}>
-      <FontAwesomeIcon icon={icon} size={iconSize} />
+    <Button ref={ref} variant={variant} className={cx("ui-icon-btn", showLabel && "ui-icon-btn--labelled", className)} title={label} aria-label={label} data-text={text} {...rest}>
+      <Icon name={icon} />
+      {showLabel && <span className="ui-icon-btn__label">{label}</span>}
     </Button>
   );
 });

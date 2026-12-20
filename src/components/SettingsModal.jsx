@@ -1,7 +1,6 @@
 import { Button } from "./ui/Button"
 import { TextField, Select } from "./ui/Fields"
 import ModalShell from './ModalShell';
-import ThemePicker from './ThemePicker';
 import { useState } from 'react';
 import { ContextLimits } from '../utils/constants';
 import PromptOptionsSection from './PromptOptionsSection';
@@ -11,7 +10,6 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
   const [summaryModel, setSummaryModel] = useState(settings.summaryModel ?? '');
   const [options, setOptions] = useState(settings.options);
-  const [theme, setTheme] = useState(settings.theme); // undefined until the user picks one: an untouched Save adds no theme
   const [fields, setFields] = useState(() => initialFields(settings));
   const setField = (name, value) => setFields((f) => ({ ...f, [name]: value }));
   const errors = validateFields(fields);
@@ -20,10 +18,10 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
   const handleSave = () => {
     if (invalid) return;
     const next = { ...settings, ollamaModel, summaryModel, options, ...toSettingsFields(fields) };
-    // V2-S16: an old file may still hold the two removed fields; the server refuses a POST that has them, so they are dropped here.
+    // An old file may still hold a removed field (V2-S16: the two instructions, V2-S17: theme); the server refuses a POST that has one, so they are dropped here.
     delete next.systemInstructions;
     delete next.summaryInstructions;
-    if (theme !== undefined) next.theme = theme;
+    delete next.theme;
     // A blank budget means the default, so a stored value must go.
     if (fields.contextBudgetWords.trim() === "") delete next.contextBudgetWords;
     if (fields.genre.trim() === "") delete next.genre;
@@ -54,7 +52,6 @@ export default function SettingsModal({ settings, saveSettings, ollamaModels, cl
           }
         </Select>
       </label>
-      <ThemePicker value={theme} onChange={setTheme} />
       <PromptOptionsSection fields={fields} setField={setField} errors={errors} />
       <fieldset className="settings-section">
         <legend>Context</legend>

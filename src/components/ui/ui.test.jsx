@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { faGear } from "@fortawesome/free-solid-svg-icons";
+
 import { Button, IconButton } from "./Button";
 import { TextField, TextArea, Select, Checkbox } from "./Fields";
 import { Chip, Badge } from "./Chip";
@@ -30,7 +30,7 @@ test("Button: a real button with a variant class; busy sets aria-busy and shows 
 });
 
 test("IconButton: the label is the accessible name and the tooltip", () => {
-  render(<IconButton icon={faGear} label="Settings" onClick={() => {}} />);
+  render(<IconButton icon="set" label="Settings" onClick={() => {}} />);
   const b = screen.getByRole("button", { name: "Settings" });
   expect(b.getAttribute("title")).toBe("Settings");
 });
@@ -226,8 +226,8 @@ test("SceneHeader: a level 2 heading with the place; empty and loading say so", 
 
 test("TopBar: one toolbar with labelled groups; the arrow keys move between buttons across groups", () => {
   const groups = [
-    { label: "Story", items: [{ id: "a", icon: faGear, label: "One", onClick: () => {} }, { id: "b", icon: faGear, label: "Two", onClick: () => {} }] },
-    { label: "World", items: [{ id: "c", icon: faGear, label: "Three", onClick: () => {} }] },
+    { label: "Story", items: [{ id: "a", icon: "set", label: "One", onClick: () => {} }, { id: "b", icon: "set", label: "Two", onClick: () => {} }] },
+    { label: "World", items: [{ id: "c", icon: "set", label: "Three", onClick: () => {} }] },
   ];
   render(<TopBar title="RP-GPT" groups={groups} />);
   expect(screen.getByRole("toolbar", { name: "Tools" })).toBeTruthy();

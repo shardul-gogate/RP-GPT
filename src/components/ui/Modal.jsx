@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { IconButton, Button } from "./Button";
 import { useModalFocus } from "../../hooks/useModalFocus";
 
@@ -16,7 +15,7 @@ export function Modal({ label, title = label, onClose, onEscape, children }) {
       <div className="large-modal" role="dialog" aria-modal="true" aria-label={label} ref={dialogRef} tabIndex={-1}>
         <div className="close-large-modal">
           <h1 className="modal-title">{title}</h1>
-          <IconButton icon={faXmark} label="Close" onClick={onClose} />
+          <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
         <div className="modal-body">{children}</div>
       </div>

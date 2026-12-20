@@ -1,14 +1,13 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faUser, faLocationDot, faScroll, faBookOpen } from "@fortawesome/free-solid-svg-icons";
+import { Icon } from "./Icon";
 import { cx } from "./cx";
 
 // One world item or quest (V2_UI §12.3). kind: character | location | quest | byte | generic. The type mark is an icon (decoration, aria-hidden): the card text or a Badge always says the kind in words, so the icon is never the only signal.
 // state: normal | selected | archived | pending | stale. `label` is the accessible name. When onOpen is given the whole card is one tab stop.
 const Marks = {
-  character: faUser,
-  location: faLocationDot,
-  quest: faScroll,
-  byte: faBookOpen,
+  character: "char",
+  location: "loc",
+  quest: "quests",
+  byte: "plots",
 };
 
 export function Card({ kind = "generic", state = "normal", label, title, badges, onOpen, className, children, ...rest }) {
@@ -19,7 +18,7 @@ export function Card({ kind = "generic", state = "normal", label, title, badges,
     <div className={cx("ui-card", `ui-card--${kind}`, state !== "normal" && `ui-card--${state}`, className)} aria-label={label} {...group} {...open} {...rest}>
       {(mark || title || badges) && (
         <div className="ui-card__head">
-          {mark && <span className="ui-card__mark"><FontAwesomeIcon icon={mark} aria-hidden="true" /></span>}
+          {mark && <span className="ui-card__mark"><Icon name={mark} /></span>}
           {title && <span className="ui-card__title">{title}</span>}
           {badges}
         </div>

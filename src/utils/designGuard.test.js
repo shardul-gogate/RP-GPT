@@ -142,68 +142,66 @@ test("the input row's Reply length label is not larger than body text (V2-S15 re
   expect(bodyOf(read("components", "ui", "ui.css"), ".game-state .ui-field__label")).toMatch(/font-size:\s*var\(--fs-body\)/);
 });
 
-// V2-S13: the four themes.
-const themes = read("themes.css").replace(/\/\*[\s\S]*?\*\//g, "");
+// V2-S17: one look, Tavern Parchment. The rules of the skin are in ui.css; the tokens are in :root of App.css.
+const uiCss = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
-test("themes.css holds custom properties only (a block of --name: value lines, nothing else)", () => {
-  const blocks = [...themes.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-  expect(blocks.map((b) => b[1].trim())).toEqual([
-    ':root[data-theme="tavern"]', ':root[data-theme="tavern"] .canvas', ':root[data-theme="hud"]', ':root[data-theme="terminal"]',
-  ]);
-  for (const [, , body] of blocks) {
-    const lines = body.split(";").map((l) => l.trim()).filter(Boolean);
-    expect(lines.length).toBeGreaterThan(5);
-    for (const line of lines) expect(line).toMatch(/^--[a-z0-9-]+\s*:/);
-  }
-  expect(themes.replace(/([^{}]+)\{([^{}]*)\}/g, "").trim()).toBe("");
+test("ui.css uses tokens only: no hex, no rgb or rgba (a colour is written in :root of App.css and nowhere else)", () => {
+  expect(uiCss).not.toMatch(/rgba?\(/);
+  expect(uiCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  expect(read("App.css").replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root\s*\{[^}]*\}/g, "")).not.toMatch(/rgba?\(/);
 });
 
-test("there is no fifth theme: only the three blocks exist (Storybook is :root), and the picker offers four ids", () => {
-  expect([...new Set([...themes.matchAll(/data-theme="([a-z]+)"/g)].map((m) => m[1]))].sort()).toEqual(["hud", "tavern", "terminal"]);
-  expect(read("utils", "constants.js")).toMatch(/ThemeLimits = \{ "themes": \["tavern", "hud", "storybook", "terminal"\], "default": "storybook" \}/);
+test("the checker itself: it finds an rgba and an inline colour", () => {
+  expect(/rgba?\(/.test("a { box-shadow: 0 0 2px rgba(0,0,0,.5) }")).toBe(true);
+  expect(inlineColour.test('<div style={{ color: "#fff" }} />')).toBe(true);
+  expect(inlineColour.test('<div style={{ backgroundColor: "var(--surface-1)" }} />')).toBe(false);
 });
 
-test("ui.css skin rules for a theme sit under a [data-theme] selector and use tokens only (no hex, no rgb)", () => {
-  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  expect(css).not.toMatch(/rgba?\(/);
-  expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+// A component or a screen sets no colour inline: a literal colour in a style prop is a one-off style. A token (var(--x)) is fine.
+const inlineColour = /style=\{\{[^}]*\b(?:color|background|backgroundColor|borderColor|border|outline|boxShadow|fill|stroke)\s*:\s*["'`](?:[^"'`]*?)(?:#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\b(?:white|black|red|green|blue|gray|grey|yellow|orange)\b)/;
+test.each([...screens, ...jsxFiles("components/ui")])("%s has no inline colour", (file) => {
+  expect(inlineColour.test(read(file))).toBe(false);
 });
 
-test("the only animation that is not a spinner is the HUD pulse, it sits under [data-theme=\"hud\"], and reduced motion stops it (the * rule)", () => {
-  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  const uses = [...css.matchAll(/([^{}]+)\{[^{}]*animation:\s*ui-pulse/g)].map((m) => m[1].trim());
-  expect(uses).toEqual(['[data-theme="hud"] .ui-chip--pending']);
-  const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+test("the old themes are gone: no data-theme, ThemeLimits, applyTheme, themes.css or ThemePicker in the source", () => {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const files = [...walk(src), ...walk(path.join(src, "..", ".storybook")), ...walk(path.join(src, "..", "e2e")), ...walk(path.join(src, "..", "public"))].filter((f) => /\.(js|jsx|css|html|json|mjs)$/.test(f) && !/designGuard\.test\.js$/.test(f));
+  for (const f of files) expect([f, fs.readFileSync(f, "utf8")].join(": ").slice(0, 400)).not.toMatch(/data-theme|ThemePicker|themes\.css|ThemeLimits|applyTheme|globals=theme/);
+  for (const gone of ["themes.css", "utils/theme.js", "components/ThemePicker.jsx"]) expect([gone, fs.existsSync(path.join(src, gone))]).toEqual([gone, false]);
+});
+
+test("the only animations are the spinners and the loading ring, and reduced motion stops all of them (the * rule)", () => {
+  const names = [...new Set([...uiCss.matchAll(/animation:\s*([a-z-]+)/g)].map((m) => m[1]))].filter((n) => n !== "none").sort();
+  expect(names).toEqual(["loading-indicator", "ui-spin"]);
+  const block = uiCss.slice(uiCss.indexOf("@media (prefers-reduced-motion: reduce)"));
   expect(block).toMatch(/\*, \*::before, \*::after\s*\{[^}]*animation:\s*none\s*!important/);
+  expect(block).toMatch(/\*, \*::before, \*::after\s*\{[^}]*transition:\s*none\s*!important/);
 });
 
-test("every theme rule is under one of the three theme selectors", () => {
-  const css = read("components", "ui", "ui.css");
-  for (const m of css.matchAll(/^(\[data-theme="[a-z]+"\][^{]*)\{/gm)) expect(m[1]).toMatch(/^\[data-theme="(tavern|hud|terminal)"\]/);
-});
-
-test("a phone control in every theme keeps the touch size: the skin sets no min-height or height smaller than --touch on buttons", () => {
-  const css = read("components", "ui", "ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  const skin = css.slice(css.indexOf("body {\n    background-image"));
+test("the skin sets no min-height or height on buttons, chips and fields (a phone control keeps the touch size)", () => {
+  const raw = read("components", "ui", "ui.css");
+  expect(raw).toContain("---- Tavern Parchment: the skin");
+  const skin = raw.slice(raw.indexOf("---- Tavern Parchment: the skin")).replace(/\/\*[\s\S]*?\*\//g, "");
   expect(skin.length).toBeGreaterThan(1000);
   for (const m of skin.matchAll(/\.ui-(btn|chip|input|select|check-row)[^{]*\{([^}]*)\}/g)) expect(m[2]).not.toMatch(/(min-)?height:\s*\d/);
 });
 
-test("the phone font override names html:root[data-theme], so it beats every theme block (review r1 N3)", () => {
-  expect(phoneBlocks(read("App.css"))).toMatch(/:root,\s*html:root\[data-theme\]\s*\{[^}]*--fs-story:/);
+test("your own turn has the label \"You\" (CSS content, so the turn's text is unchanged) and the first reply has a drop cap", () => {
+  expect(bodyOf(uiCss, '.canvas-message[data-role="user"]::before')).toMatch(/content:\s*"You"/);
+  expect(bodyOf(uiCss, ".canvas-message--first-reply::first-letter")).toMatch(/float:\s*left/);
+  expect(bodyOf(uiCss, ".canvas-message--first-reply")).toMatch(/display:\s*block/); // ::first-letter does not apply to an inline element
 });
 
-test("the world panel scrolls and its cards keep their height, so every card and Edit are reachable in every theme (review r1 N2)", () => {
+test("the world panel scrolls and its cards keep their height, so every card and Edit are reachable (review r1 N2)", () => {
   const css = read("App.css");
   expect(bodyOf(css, ".world-panel")).toMatch(/overflow-y:\s*auto/);
   expect(bodyOf(css, ".world-panel > \\*")).toMatch(/flex-shrink:\s*0/);
   expect(bodyOf(css, ".story-row")).toMatch(/min-height:\s*0/);
 });
 
-test("the Reply length label takes the theme's label tokens like every other label (review r1 N5)", () => {
+test("the Reply length label takes the label tokens like every other label", () => {
   const body = bodyOf(read("components", "ui", "ui.css"), ".game-state .ui-field__label");
   expect(body).toMatch(/text-transform:\s*var\(--label-case\)/);
   expect(body).toMatch(/letter-spacing:\s*var\(--label-ls\)/);
   expect(body).toMatch(/font-variant:\s*var\(--label-variant\)/);
-  expect(bodyOf(read("themes.css"), ':root[data-theme="tavern"]')).toMatch(/--label-variant:\s*small-caps/);
 });

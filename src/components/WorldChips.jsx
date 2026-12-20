@@ -1,4 +1,3 @@
-import { faChevronUp } from "@fortawesome/free-solid-svg-icons"
 import { Button, IconButton } from "./ui/Button"
 import { Chip } from "./ui/Chip"
 import { Popover } from "./ui/Popover"
@@ -24,7 +23,7 @@ function QuickReview({ proposals, ctx, busy, onAccept, onDecline, onOpenInbox, d
       label="Quick review"
       defaultOpen={defaultOpen}
       empty={groups.length === 0 ? "Nothing to review." : undefined}
-      trigger={(props) => <IconButton icon={faChevronUp} iconSize="sm" label="Quick review" {...props} />}
+      trigger={(props) => <IconButton icon="up" label="Quick review" {...props} />}
     >
       {(close) => (
         <>
